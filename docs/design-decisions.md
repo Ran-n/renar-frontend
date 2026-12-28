@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 07:30:12.182779
++ Revised: 	2026/12/28 08:39:22.837823
 -->
 
 # Design decisions
@@ -3507,7 +3507,13 @@ takes nothing any more.
 
 Marks, grades, pages and status of one entry go one after the other, whichever screen they come from (`write_entry` in
 `ui/shared/src/entries.rs`), so the last one asked for is the one that stays. An answer without the whole entry has it
-read again, once for several in a row. Entries don't wait for each other.
+read again, once for several in a row. So has one that failed, unless the entry or the session is gone: marking the next
+episode takes two or three requests, and the first may have been done. Entries don't wait for each other.
+
+A read of an entry can be older than a write and answer after it, and would undo it on screen. `AsOf` notes the moment of
+the question and says whether the answer still holds: nothing was written to that entry since, from any screen, nor is on
+its way. A title's page then waits for the write and asks again.
+**Why no limit of rounds:** each one takes another write of the reader's, so it ends when they stop.
 
 ### An import belongs to the app, not to its screen (Rust app)
 
@@ -3515,6 +3521,16 @@ The file goes on being sent, and the server being asked, when the screen is left
 reader is, and its numbers wait on the Import screen until it was opened once. The device remembers that an import was
 sent (`renar.import_untold.<account>`), so one that ended while the app was closed is told too, for as long as the server
 remembers it (10 minutes).
+
+The download of an export (`ui/data/src/export/download.rs`) belongs to the app too. It is kept by the number of the
+session, not the account's: somebody who signs out and in again starts anew, and what the old session was fetching is
+neither saved nor told.
+
+### Grades that couldn't be loaded keep their place in the share sheet (Rust app)
+
+When one source's grades fail, the grid of the others can still be sent. The one that failed says "Could not load episode
+grades" where the picture goes, with "Try again". **Why it doesn't change to another source by itself:** the reader would
+take one source's grades for another's, as in the grid. Only when nothing at all came is the picture the poster again.
 
 ### A list is loaded again as far as the reader has come (Rust app)
 

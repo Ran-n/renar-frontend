@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.946692
-+ Revised: 	2026/12/28 07:30:18.637091
++ Revised: 	2026/12/28 08:39:27.184353
 */
 
 //! A button that does one thing when pressed and another when held down. The keyboard has the second one too, on the
@@ -90,9 +90,79 @@ pub fn HoldButton(
 
 #[cfg(test)]
 mod tests {
-    use dioxus::prelude::*;
+    use std::any::Any;
+    use std::cell::Cell;
+    use std::rc::Rc;
 
-    use super::is_hold;
+    use dioxus::core::{ElementId, Mutation};
+    use dioxus::prelude::*;
+    use dioxus_html::{
+        PlatformEventData, SerializedHtmlEventConverter, SerializedKeyboardData,
+        SerializedMouseData, set_event_converter,
+    };
+
+    use super::{HoldButton, is_hold};
+
+    thread_local! {
+        static HAS_MORE: Cell<bool> = const { Cell::new(false) };
+        /// How often it was pressed, and held.
+        static DONE: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
+    }
+
+    /// A button that has something to hold only later, as an episode's check once it is watched.
+    #[component]
+    fn Check() -> Element {
+        let hold = use_callback(|()| DONE.set((DONE.get().0, DONE.get().1 + 1)));
+        rsx! {
+            HoldButton {
+                label: "Mark watched", onhold: HAS_MORE.get().then_some(hold),
+                onclick: move |()| DONE.set((DONE.get().0 + 1, DONE.get().1)),
+            }
+        }
+    }
+
+    fn act(dom: &VirtualDom, button: ElementId, name: &str, data: impl Any) {
+        let event = Rc::new(PlatformEventData::new(Box::new(data)));
+        let event = Event::new(event as Rc<dyn Any>, true);
+        dom.runtime().handle_event(name, event, button);
+    }
+
+    /// Presses the button, holds it with the keyboard, and presses it again.
+    fn use_it(dom: &VirtualDom, button: ElementId) {
+        act(dom, button, "click", SerializedMouseData::default());
+        let (key, code) = (Key::ContextMenu, Code::ContextMenu);
+        let (at, none) = (Location::Standard, Modifiers::empty());
+        let held = SerializedKeyboardData::new(key, code, at, false, none, false);
+        act(dom, button, "keydown", held);
+        act(dom, button, "click", SerializedMouseData::default());
+    }
+
+    /// A handler that comes to a part drawn without one ends the app when it is called.
+    #[test]
+    fn a_button_that_gets_something_to_hold_can_be_pressed_and_held() {
+        set_event_converter(Box::new(SerializedHtmlEventConverter));
+        let mut dom = VirtualDom::new(Check);
+        let drawn = dom.rebuild_to_vec();
+        let button = drawn.edits.iter().find_map(|edit| match edit {
+            Mutation::NewEventListener { id, .. } => Some(*id),
+            _ => None,
+        });
+        let button = button.expect("the button listens");
+        for (has_more, done) in [
+            (false, (2, 0)),
+            (true, (4, 1)),
+            (false, (6, 1)),
+            (true, (8, 2)),
+        ] {
+            HAS_MORE.set(has_more);
+            for _ in 0..2 {
+                dom.mark_dirty(ScopeId::APP);
+                dom.render_immediate_to_vec();
+            }
+            use_it(&dom, button);
+            assert_eq!(DONE.get(), done, "something to hold: {has_more}");
+        }
+    }
 
     #[test]
     fn the_keyboard_holds_with_two_keys_and_presses_with_the_others() {

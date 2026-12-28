@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.322251
-+ Revised: 	2026/12/28 07:30:17.697725
++ Revised: 	2026/12/28 08:39:25.843976
 */
 
 //! One episode's page: its picture, what the reader did with it, what it tells, its guests, and what others say.
@@ -22,7 +22,7 @@ use renar_ui_talk::{Comments, Failure, Ratings};
 
 use crate::asks::{Ask, Asked};
 use crate::banner::EditPicture;
-use crate::bar::BarName;
+use crate::bar::{BarName, ShareButton};
 use crate::episodes::AirLine;
 use crate::history::Spot;
 use crate::page::{Answer, Page, use_page, use_this_page};
@@ -64,7 +64,7 @@ fn Bar(spot: Spot) -> Element {
     let page = use_this_page();
     let label = use_label(spot);
     let name = format!("{} · {label}", page.shown_name());
-    let share = move |_: MouseEvent| {
+    let share = move |()| {
         // nothing to share until the episode is there
         if let Answer::Came(episode) = found(&page, spot) {
             page.share_episode(episode, label.clone());
@@ -78,7 +78,7 @@ fn Bar(spot: Spot) -> Element {
                 onclick: move |_| nav.go(Screen::Title(Box::new(page.as_opening()))),
                 BarName { name }
             }
-            IconButton { symbol: Symbol::Share, label: "Share", onclick: share }
+            ShareButton { label: "Share", onshare: share }
         }
     }
 }

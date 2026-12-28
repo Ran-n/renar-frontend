@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.235919
-+ Revised: 	2026/12/28 07:30:17.515086
++ Revised: 	2026/12/28 08:39:25.641665
 */
 
 //! The bar on top: back, the title's name, and what can be done with it as a whole.
@@ -24,6 +24,21 @@ pub fn BarName(name: String) -> Element {
     rsx! { h1 { class: if long { "title-long" }, dir: "auto", {name} } }
 }
 
+/// A button that opens the share sheet. It is dim while what goes in it is on its way.
+#[component]
+pub fn ShareButton(
+    label: &'static str,
+    #[props(default)] disabled: bool,
+    onshare: EventHandler,
+) -> Element {
+    let page = use_this_page();
+    rsx! {
+        span { class: "title-share", aria_busy: page.is_busy(Job::Share),
+            IconButton { symbol: Symbol::Share, label, disabled, onclick: move |_| onshare.call(()) }
+        }
+    }
+}
+
 /// The bar of a title's page.
 #[component]
 pub fn Bar() -> Element {
@@ -35,7 +50,7 @@ pub fn Bar() -> Element {
             IconButton { symbol: Symbol::Back, label: "Back", onclick: move |_| nav.back() }
             BarName { name: page.shown_name() }
             IconButton { symbol: Symbol::ListAdd, label: "Add to list", onclick: move |_| page.open(Ask::List) }
-            IconButton { symbol: Symbol::Share, label: "Share", onclick: move |_| page.share() }
+            ShareButton { label: "Share", onshare: move |()| page.share() }
             if let Some(favourite) = favourite {
                 Favourite { favourite }
             }

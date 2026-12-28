@@ -1,17 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.432242
-+ Revised: 	2026/12/27 05:31:35.970907
++ Revised: 	2026/12/28 08:39:26.048249
 */
 
 //! The row over the episodes: which season, and what can be done with all of it.
 
 use dioxus::prelude::*;
 use renar_model_i18n::fill;
-use renar_ui_shared::{Icon, IconButton, Symbol, Words, use_words};
+use renar_ui_shared::{Icon, Symbol, Words, use_words};
 use renar_ui_talk::RatingArc;
 
 use crate::asks::Ask;
+use crate::bar::ShareButton;
 use crate::facts::is_all_marked;
 use crate::history::Mark;
 use crate::marks::spot;
@@ -39,7 +40,7 @@ pub fn Tools() -> Element {
                 MarkShow {}
                 RateSeason {}
             }
-            IconButton { symbol: Symbol::Share, label: "Share season", onclick: move |_| page.share_season() }
+            ShareButton { label: "Share season", onshare: move |()| page.share_season() }
         }
     }
 }

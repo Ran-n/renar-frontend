@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.481279
-+ Revised: 	2026/12/28 07:30:12.308909
++ Revised: 	2026/12/28 08:39:23.097665
 */
 
 //! Spanish. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -778,6 +778,7 @@ pub static ES: &[(&str, &str)] = &[
         "Explora para encontrar películas y series que seguir.",
     ),
     ("Export failed: {error}", "Falló la exportación: {error}"),
+    ("Export saved", "Exportación guardada"),
     ("Export your data", "Exportar tus datos"),
     ("Extra app themes", "Temas adicionales de la app"),
     ("Family", "Familiar"),

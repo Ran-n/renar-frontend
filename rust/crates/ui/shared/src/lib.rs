@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/28 07:30:15.013831
++ Revised: 	2026/12/28 08:39:24.921350
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
@@ -42,7 +42,7 @@ pub use card::{Card, Tone};
 pub use changes::{Change, Changes, use_changes};
 pub use confirming::{Confirming, Password, Why};
 pub use dialog::{Dialog, Dialogs, use_dialog_focus};
-pub use entries::write_entry;
+pub use entries::{AsOf, write_entry, written};
 pub use form::{Field, Holds, Loading, Problem, Submit};
 pub use half_done::{HalfDone, forget_half_done, half_done, use_half_done};
 pub use home_button::HomeButton;

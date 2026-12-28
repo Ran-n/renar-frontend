@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 05:31:36.323083
-+ Revised: 	2026/12/27 15:55:40.039064
++ Revised: 	2026/12/28 08:39:26.340116
 */
 
 //! A series' grades for the share sheet. They are loaded on their own, apart from the page they are asked from: it may
@@ -160,4 +160,42 @@ fn drawable(list: &[Season], known: &Known, entry: Option<i64>) -> Option<Series
         Some((source.key, (card, grades_grid(&numbered, grades.came()?))))
     });
     Some(grids.collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_model_api::Episode;
+    use renar_ui_shared::testing::use_app;
+
+    use super::*;
+
+    /// The sheet tells whose didn't come by their not being there, and shares the others.
+    #[test]
+    fn the_grades_that_failed_leave_the_others_their_grid() {
+        fn app() -> Element {
+            use_app();
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let list = [Season {
+            season: 1,
+            episode_count: 1,
+            ..Season::default()
+        }];
+        let episode = Rc::new(Episode {
+            season: 1,
+            episode: 1,
+            ..Episode::default()
+        });
+        let known = Known {
+            seasons: &BTreeMap::from([(1, Answer::Came(Rc::new(vec![episode])))]),
+            history: &Answer::Came(crate::history::History::default()),
+            asked: &BTreeMap::from([("renar", Answer::Failed)]),
+        };
+        let drawn = dom.in_scope(ScopeId::APP, || drawable(&list, &known, Some(7)));
+        let whose = drawn.map(|drawn| drawn.into_keys().collect::<Vec<_>>());
+        assert_eq!(whose, Some(vec!["own"]), "the mean lacks Renar's too");
+    }
 }

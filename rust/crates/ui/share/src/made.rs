@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.471398
-+ Revised: 	2026/12/28 05:51:21.154997
++ Revised: 	2026/12/28 08:39:24.330484
 */
 
 //! What the sheet is about to send, made again with every choice: the title's name is looked up, the card drawn off
@@ -73,6 +73,8 @@ enum Outcome {
     Made(Rc<Ready>),
     /// The reader has been told.
     Failed,
+    /// The grades picked couldn't be loaded; those of somebody else may be there.
+    Missing,
 }
 
 /// What the last choices made, and the choices of now.
@@ -81,6 +83,7 @@ pub struct Made {
     /// `None` while something it needs is on its way.
     last: Resource<Option<(For, Outcome)>>,
     picks: Picks,
+    grades: Grades,
 }
 
 impl Made {
@@ -88,8 +91,18 @@ impl Made {
     pub fn ready(self) -> Option<Rc<Ready>> {
         match self.outcome()? {
             Outcome::Made(ready) => Some(ready),
-            Outcome::Failed => None,
+            Outcome::Failed | Outcome::Missing => None,
         }
+    }
+
+    /// Whether the grades picked couldn't be loaded. [`Self::load_again`] asks for them once more.
+    pub fn lacks_grades(self) -> bool {
+        self.outcome() == Some(Outcome::Missing)
+    }
+
+    /// Asks for the grades again. Those that are there stay.
+    pub fn load_again(mut self) {
+        self.grades.asking.set(true);
     }
 
     /// Whether it is still being made, or what it needs is on its way.
@@ -112,15 +125,22 @@ pub fn use_made(asked: &Rc<Asked>, picks: Picks) -> Made {
     let asked = asked.clone();
     let last = use_resource(move || {
         let (asked, wanted) = (asked.clone(), picks.now());
-        let (art, grades) = (fetched.art(wanted.0.picture), grades.read().clone());
+        let art = fetched.art(wanted.0.picture);
+        let card = grades.picked_card(&asked, wanted);
         async move {
-            let card = picked_card(&asked, wanted, grades.as_deref())?;
+            let Ok(card) = card? else {
+                return Some((wanted, Outcome::Missing));
+            };
             let ready = make((&asked, card), wanted, art?, picks.name).await;
             let outcome = ready.map_or(Outcome::Failed, |ready| Outcome::Made(Rc::new(ready)));
             Some((wanted, outcome))
         }
     });
-    Made { last, picks }
+    Made {
+        last,
+        picks,
+        grades,
+    }
 }
 
 /// The file of a picture that was asked for, unless it couldn't be had.
@@ -196,24 +216,41 @@ impl Pictures {
     }
 }
 
-/// The series' grades, loaded the first time their grid is picked. When they can't be had the reader is told, and the
+/// The series' grades, as far as they came.
+#[derive(Clone, Copy, PartialEq)]
+struct Grades {
+    /// `None` until they were loaded once. Whose grades aren't in it couldn't be had.
+    came: Signal<Option<Rc<SeriesGrades>>>,
+    /// They are being asked for, or are the next time the grid is picked.
+    asking: Signal<bool>,
+}
+
+/// The grades picked couldn't be had.
+struct Missing;
+
+/// The series' grades, loaded the first time their grid is picked. When none of it can be had the reader is told, and the
 /// picture is the poster again.
-fn use_grades(asked: &Rc<Asked>, picks: Picks) -> Signal<Option<Rc<SeriesGrades>>> {
-    let (mut choices, mut grades) = (picks.choices, use_signal(|| None));
+fn use_grades(asked: &Rc<Asked>, picks: Picks) -> Grades {
+    let mut choices = picks.choices;
+    let mut grades = Grades {
+        came: use_signal(|| None),
+        asking: use_signal(|| true),
+    };
     let wanted = use_memo(move || choices().picture == Picture::Grades);
     let asked = asked.clone();
     use_resource(move || {
-        let of = asked
-            .grades
-            .clone()
-            .filter(|_| wanted() && grades.peek().is_none());
+        let is_needed = wanted() && (grades.asking)();
+        let of = asked.grades.clone().filter(|_| is_needed);
         async move {
             let Some(of) = of else { return };
-            if let Some(came) = of.load().await {
-                grades.set(Some(Rc::new(came)));
+            let came = of.load().await;
+            if came.is_none() {
+                complain("Could not load episode grades");
+            }
+            if came.is_some() || grades.came.peek().is_some() {
+                grades.take(came.unwrap_or_default());
                 return;
             }
-            complain("Could not load episode grades");
             let poster = choices.peek().with_picture(Picture::Poster);
             choices.set(poster);
         }
@@ -221,17 +258,29 @@ fn use_grades(asked: &Rc<Asked>, picks: Picks) -> Signal<Option<Rc<SeriesGrades>
     grades
 }
 
-/// The card the picks ask for; `None` while the grades of a grid are on their way, or when those are missing.
-fn picked_card(
-    asked: &Asked,
-    (choices, _, whose): For,
-    grades: Option<&SeriesGrades>,
-) -> Option<Card> {
-    if choices.picture != Picture::Grades {
-        return Some(asked.card.clone());
+impl Grades {
+    /// Takes over `new`; what isn't in it stays as it was.
+    fn take(&mut self, new: SeriesGrades) {
+        let before = self.came.peek().clone();
+        let mut all = before.map_or_else(SeriesGrades::new, Rc::unwrap_or_clone);
+        all.extend(new);
+        self.came.set(Some(Rc::new(all)));
+        self.asking.set(false);
     }
-    let (card, seasons) = grades?.get(whose)?.clone();
-    Some(Card::Grades(card, seasons))
+
+    /// The card the picks ask for; `None` while the grades of a grid are on their way.
+    fn picked_card(self, asked: &Asked, (choices, _, whose): For) -> Option<Result<Card, Missing>> {
+        if choices.picture != Picture::Grades {
+            return Some(Ok(asked.card.clone()));
+        }
+        let came = self.came.read();
+        let picked = came.as_ref().and_then(|came| came.get(whose));
+        match picked.cloned() {
+            Some((card, seasons)) => Some(Ok(Card::Grades(card, seasons))),
+            None if (self.asking)() => None,
+            None => Some(Err(Missing)),
+        }
+    }
 }
 
 /// `card` of `asked` as the picks have it. `None`, and the reader is told, when it can't be made: a name that can't be looked up
@@ -308,37 +357,4 @@ async fn drawn(card: Card, art: Art) -> Option<(Vec<u8>, String)> {
 }
 
 #[cfg(test)]
-mod tests {
-    use dioxus::prelude::*;
-
-    use super::{Came, Pictures};
-    use crate::choices::Picture;
-
-    #[test]
-    fn a_choice_waits_only_for_the_pictures_it_shows() {
-        fn app() -> Element {
-            rsx! {}
-        }
-        let mut dom = VirtualDom::new(app);
-        dom.rebuild_in_place();
-        dom.in_scope(ScopeId::APP, || {
-            let mut pictures = Pictures {
-                poster: Signal::new(None),
-                backdrop: Signal::new(None),
-            };
-            let waits = |pictures: Pictures| {
-                Picture::ALL.map(|picture| (picture, pictures.art(picture).is_none()))
-            };
-            for (picture, waits) in waits(pictures) {
-                assert_eq!(waits, picture != Picture::Without, "{picture:?}");
-            }
-            pictures.poster.set(Some(Came(Some(vec![1]))));
-            for (picture, waits) in waits(pictures) {
-                let is_large = matches!(picture, Picture::Header | Picture::Grades);
-                assert_eq!(waits, is_large, "{picture:?}");
-            }
-            pictures.backdrop.set(Some(Came(None))); // it couldn't be had: a stand-in is drawn
-            assert!(waits(pictures).iter().all(|(_, waits)| !waits));
-        });
-    }
-}
+mod tests;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.727043
-+ Revised: 	2026/12/28 06:59:47.640257
++ Revised: 	2026/12/28 08:39:24.064440
 */
 
 //! Taking a file the reader picks and saving one where they choose, with what is said when it can't be done.
@@ -48,17 +48,17 @@ fn refusal(error: &FileError, words: Words) -> String {
     }
 }
 
-/// Lets the reader choose where `file`, of the MIME type `kind`, goes. Closing the dialog is no failure.
+/// Lets the reader choose where `file`, of the MIME type `kind`, goes. Closing the dialog is no failure, and saves nothing.
 ///
 /// # Errors
 /// The line to show.
-pub async fn save_file(file: File, kind: &'static str, words: Words) -> Result<(), String> {
+pub async fn save_file(file: File, kind: &'static str, words: Words) -> Result<Saved, String> {
     // not the screen's own work: leaving it must neither cut the copy short nor leave the file in the cache
     let saving = outlive_or(save_through_cache(file, kind), |_| {
         tracing::info!("the screen that saved a file is gone");
     });
     match saving.await {
-        Some(Some(_)) => Ok(()),
+        Some(Some(saved)) => Ok(saved),
         _ => Err(words.tr("Could not save the file").to_owned()),
     }
 }

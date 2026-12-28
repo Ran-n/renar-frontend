@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.827615
-+ Revised: 	2026/12/28 05:51:21.543463
++ Revised: 	2026/12/28 08:39:24.832503
 */
 
 //! Work that goes on after the screen that asked for it has closed, and screens that hear when they are open again.
@@ -58,6 +58,11 @@ impl Turns {
         W: Future<Output = T> + 'static,
     {
         self.outlive_or(work, drop)
+    }
+
+    /// Waits until everything asked for so far has ended.
+    pub(crate) async fn ended(&self) {
+        drop(self.0.lock().await);
     }
 
     /// Runs `work` as [`outlive_or`] does, once everything asked for before it has ended.

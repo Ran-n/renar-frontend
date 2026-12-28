@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.573106
-+ Revised: 	2026/12/28 05:51:21.335465
++ Revised: 	2026/12/28 08:39:24.443595
 */
 
 //! The sheet a title is shared from: a preview, and what goes with it. It opens as it was last sent, so sharing as the
@@ -14,6 +14,7 @@ use renar_model_i18n::Lang;
 use renar_platform_settings::Settings;
 use renar_ui_profile::SwitchRow;
 use renar_ui_shared::{Account, Dialog, Loading, Symbol, use_words};
+use renar_ui_talk::Failure;
 
 use crate::asked::{Asked, First};
 use crate::choices::{CHOICES, Choices, Picture};
@@ -182,6 +183,9 @@ fn Preview(made: Made) -> Element {
         div { class: "share-preview", aria_busy: made.is_waiting(),
             if made.is_waiting() {
                 Loading {}
+            }
+            if made.lacks_grades() {
+                Failure { text: words.tr("Could not load episode grades"), onretry: move |()| made.load_again() }
             }
             if let Some(ready) = &ready {
                 if let Some(preview) = &ready.preview {

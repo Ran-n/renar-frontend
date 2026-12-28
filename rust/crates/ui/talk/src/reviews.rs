@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.675609
-+ Revised: 	2026/12/25 02:50:44.675609
++ Revised: 	2026/12/28 08:39:25.424622
 */
 
 //! The reviews under a title: longer texts with a rating, by the readers who may write them. The others see no button
@@ -100,7 +100,7 @@ fn Asked(shelf: Shelf, asking: Asking) -> Element {
             }
         },
         Asking::Block { author, name } => rsx! {
-            BlockDialog { user: author, username: name, onblocked: move |()| shelf.reload(), onclose: close }
+            BlockDialog { user: author, username: name, onblocked: |()| {}, onclose: close }
         },
         Asking::More {
             review,

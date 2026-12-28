@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.656749
-+ Revised: 	2026/12/28 05:51:24.058211
++ Revised: 	2026/12/28 08:39:26.621660
 */
 
 //! What a title's page and an episode's page know, and how they keep up with the other screens. What the opener knew is
@@ -18,7 +18,7 @@ use renar_model_api::{
 };
 use renar_model_i18n::Lang;
 use renar_platform_api::{Api, ApiError, TitleRef};
-use renar_ui_shared::{Change, Opening, Toasts, Words, spawn_in, unsent, use_changes};
+use renar_ui_shared::{AsOf, Change, Opening, Toasts, Words, spawn_in, unsent, use_changes};
 use renar_ui_watch::{Here, change, complain, use_here};
 
 use crate::asks::Ask;
@@ -105,6 +105,8 @@ pub enum Job {
     Episode(Spot),
     /// Going to the next or the previous episode.
     Step,
+    /// Gathering what the share sheet opens with.
+    Share,
 }
 
 /// What a screen loads when it opens, and again when anything may have changed.
@@ -154,8 +156,6 @@ pub struct Page {
     pub(crate) loads: CopyValue<Loads>,
     /// Counts loads: an older one that answers late is dropped.
     pub(crate) load: Signal<u32>,
-    /// Counts writes: a history asked for before one of them is out of date.
-    writes: Signal<u32>,
 }
 
 /// The state of a page opened with `opening`, provided to everything on it and kept up with the other screens.
@@ -184,7 +184,6 @@ pub fn use_page(opening: &Opening, only: Option<Spot>) -> Page {
         scope: use_hook(current_scope_id),
         loads: use_hook(|| CopyValue::new(Loads::Page)),
         load: use_signal(|| 0),
-        writes: use_signal(|| 0),
     };
     use_root_context(Recent::default);
     use_changes(move |change| page.hear(change));
@@ -269,15 +268,22 @@ impl Page {
     }
 
     /// Runs `work` unless the same `job` is still on its way.
-    pub fn once(mut self, job: Job, work: impl Future<Output = ()> + 'static) {
+    pub fn once(self, job: Job, work: impl Future<Output = ()> + 'static) {
+        // it may read first and write only then: closing the app waits for all of it
+        let held = unsent().hold();
+        self.once_reading(job, async move {
+            let _held = held;
+            work.await;
+        });
+    }
+
+    /// As [`Self::once`], for `work` that saves nothing: closing the app doesn't wait for it.
+    pub fn once_reading(mut self, job: Job, work: impl Future<Output = ()> + 'static) {
         if self.busy.peek().contains(&job) {
             return;
         }
         self.busy.write().insert(job);
-        // it may read first and write only then: closing the app waits for all of it
-        let held = unsent().hold();
         self.run(async move {
-            let _held = held;
             work.await;
             self.busy.write().remove(&job);
         });
@@ -303,15 +309,13 @@ impl Page {
     }
 
     /// Writes to the entry, and says so when that fails.
-    pub async fn send<T, F>(mut self, write: impl FnOnce(Api, i64) -> F) -> Option<T>
+    pub async fn send<T, F>(self, write: impl FnOnce(Api, i64) -> F) -> Option<T>
     where
         T: 'static,
         F: Future<Output = Result<T, ApiError>> + 'static,
     {
         let entry = self.entry_id()?;
-        self.writes += 1;
         let done = change(entry, |api| write(api, entry)).await;
-        self.writes += 1;
         done.inspect_err(|error| complain(error, None)).ok()
     }
 
@@ -388,16 +392,18 @@ impl Page {
         }
     }
 
-    /// Reads again what the reader has watched. Dropped when something is written meanwhile: that write asks again.
+    /// Reads again what the reader has watched. Dropped when something is written meanwhile, on any screen: that write
+    /// asks again.
     pub async fn read_again(mut self) {
         let Some(entry) = self.entry_id() else { return };
-        let writes = *self.writes.peek();
+        let asked = AsOf::now(entry);
         let api = consume_context::<Api>();
-        let (watched, ()) =
-            futures_util::future::join(api.watched(entry), self.load_watches()).await;
-        if *self.writes.peek() != writes || self.entry_id() != Some(entry) {
+        let (watched, film) =
+            futures_util::future::join(api.watched(entry), self.ask_watches()).await;
+        if !asked.holds() || self.entry_id() != Some(entry) {
             return;
         }
+        self.show_watches(film);
         match watched {
             Ok(watched) => {
                 let history = Answer::Came(History::from(watched));

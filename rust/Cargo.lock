@@ -4646,6 +4646,7 @@ dependencies = [
  "renar-ui-auth",
  "renar-ui-shared",
  "renar-ui-watch",
+ "tokio",
  "tracing",
 ]
 
@@ -4693,6 +4694,7 @@ dependencies = [
  "renar-ui-talk",
  "renar-ui-watch",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 
@@ -4733,6 +4735,7 @@ name = "renar-ui-watch"
 version = "0.32.0"
 dependencies = [
  "dioxus",
+ "dioxus-html",
  "jiff",
  "renar-model-api",
  "renar-model-i18n",

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.525037
-+ Revised: 	2026/12/25 10:20:10.143697
++ Revised: 	2026/12/28 08:39:25.083780
 */
 
 //! Another reader's profile: who they are, their badges and what they saved.
@@ -11,7 +11,7 @@ use renar_model_api::PublicUser;
 use renar_model_i18n::fill;
 use renar_platform_api::Post;
 use renar_ui_profile::{Avatar, CrewLine, Header, Username};
-use renar_ui_shared::{Change, Changes, Icon, IconButton, Loading, Nav, Screen, Symbol, use_words};
+use renar_ui_shared::{Icon, IconButton, Loading, Nav, Screen, Symbol, use_words};
 use renar_ui_stats::{BadgeShelf, Failure, Page, Scroll, use_fresh, watch_time};
 use renar_ui_talk::{BlockDialog, ReportDialog, Reported};
 use renar_ui_watch::use_here;
@@ -121,7 +121,6 @@ fn About(person: Person, user: PublicUser) -> Element {
 #[component]
 fn Question(person: Person, user: PublicUser, asking: Signal<Asking>) -> Element {
     let nav = use_context::<Nav>();
-    let changes = use_context::<Changes>();
     let (mut known, mut asking) = (person.user, asking);
     let onclose = move |()| asking.set(Asking::Nothing);
     match asking() {
@@ -140,11 +139,8 @@ fn Question(person: Person, user: PublicUser, asking: Signal<Asking>) -> Element
         Asking::Block => rsx! {
             BlockDialog {
                 user: user.id, username: user.username, onclose,
-                // nobody sees the profile of someone they blocked, nor what they wrote
-                onblocked: move |()| {
-                    nav.back();
-                    changes.note(Change::Everything);
-                },
+                // nobody sees the profile of someone they blocked
+                onblocked: move |()| nav.back(),
             }
         },
     }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 00:27:49.137090
-+ Revised: 	2026/12/28 07:30:12.496494
++ Revised: 	2026/12/28 08:39:23.377500
 */
 
 //! Brazilian Portuguese. Written by `scripts/texts.py`: change `scripts/brazilian.json` and run it again.
@@ -793,6 +793,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Explore para encontrar filmes e séries para acompanhar.",
     ),
     ("Export failed: {error}", "A exportação falhou: {error}"),
+    ("Export saved", "Exportação salva"),
     ("Export your data", "Exportar seus dados"),
     ("Extra app themes", "Temas extras do app"),
     ("Family", "Família"),

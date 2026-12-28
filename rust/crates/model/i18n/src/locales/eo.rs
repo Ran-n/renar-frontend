@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/28 07:30:12.250776
++ Revised: 	2026/12/28 08:39:23.005101
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -721,6 +721,7 @@ pub static EO: &[(&str, &str)] = &[
         "Esploru por trovi filmojn kaj seriojn por sekvi.",
     ),
     ("Export failed: {error}", "Eksporto malsukcesis: {error}"),
+    ("Export saved", "Eksporto konservita"),
     ("Export your data", "Eksportu viajn datumojn"),
     ("Extra app themes", "Pliaj etosoj de la aplikaĵo"),
     ("Family", "Familia"),

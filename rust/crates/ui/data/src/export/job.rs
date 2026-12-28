@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.857916
-+ Revised: 	2026/12/28 05:51:18.431613
++ Revised: 	2026/12/28 08:39:23.772193
 */
 
 //! Where the copy is, and what can be done about it.
@@ -11,18 +11,15 @@ use std::time::Duration;
 use dioxus::prelude::*;
 use renar_model_api::ExportStatus;
 use renar_platform_api::{Api, ApiError};
-use renar_platform_files::File;
 use renar_ui_auth::ended;
-use renar_ui_profile::save_file;
-use renar_ui_shared::{Toasts, Words, use_words};
+use renar_ui_shared::{Words, use_words};
 
+use super::download::{Download, download};
 use super::state::{Action, Shown, Stage, read};
 use crate::patience::Patience;
 
 /// How often the server is asked while it works.
 const EVERY: Duration = Duration::from_secs(2);
-/// The kind of file the copy is.
-const KIND: &str = "application/x-7z-compressed";
 
 /// The copy.
 #[derive(Clone, Copy, PartialEq)]
@@ -35,8 +32,8 @@ pub struct Job {
     pub renewable: Signal<bool>,
     /// One is being asked for or made.
     pub busy: Signal<bool>,
-    /// It is being downloaded.
-    pub downloading: Signal<bool>,
+    /// Its download.
+    download: Download,
     words: Words,
 }
 
@@ -47,7 +44,7 @@ pub fn use_job() -> Job {
         action: use_signal(|| Action::Request),
         renewable: use_signal(|| false),
         busy: use_signal(|| false),
-        downloading: use_signal(|| false),
+        download: use_hook(download),
         words: use_words(),
     };
     use_future(move || job.open());
@@ -94,7 +91,7 @@ impl Job {
 
     /// Whether the main button can do something: not before the server has said how far the copy is.
     pub fn can_act(self) -> bool {
-        !(self.busy)() && !(self.downloading)() && *self.shown.read() != Shown::Loading
+        !(self.busy)() && !self.download.is_under_way() && *self.shown.read() != Shown::Loading
     }
 
     fn fail(mut self, error: &ApiError) {
@@ -142,32 +139,8 @@ impl Job {
     }
 
     /// Downloads the copy and lets the reader choose where to save it.
-    pub fn download(mut self) {
-        if *self.downloading.peek() {
-            return;
-        }
-        self.downloading.set(true);
-        spawn(async move {
-            let problem = self.fetch().await;
-            self.downloading.set(false);
-            if let Some(problem) = problem {
-                consume_context::<Toasts>().complain(problem);
-            }
-        });
-    }
-
-    /// What to tell the reader, if anything.
-    async fn fetch(self) -> Option<String> {
-        let copy = match consume_context::<Api>().download_export().await {
-            Ok(copy) => copy,
-            Err(error) if ended(&error) => return None,
-            Err(error) => return Some(self.words.error(&error)),
-        };
-        let file = File {
-            name: copy.name,
-            bytes: copy.bytes,
-        };
-        save_file(file, KIND, self.words).await.err()
+    pub fn download(self) {
+        self.download.start();
     }
 }
 

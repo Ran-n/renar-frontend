@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:30.798583
-+ Revised: 	2026/12/28 06:59:49.513005
++ Revised: 	2026/12/28 08:39:26.906440
 */
 
 //! The pictures a title's page shares: the title's own card, a season's and an episode's. Each says what the page says,
@@ -25,7 +25,7 @@ use renar_ui_share::{
 };
 use renar_ui_watch::today;
 
-use crate::page::{Page, words};
+use crate::page::{Job, Page, words};
 
 /// What the server answered, or nothing with a warning; a session that ended leads to signing in.
 fn heard<T>(answer: Result<T, ApiError>, what: &'static str) -> Option<T> {
@@ -85,21 +85,33 @@ impl Page {
         show_status(state.as_deref(), last_year, words().lang())
     }
 
+    /// Gathers what the share sheet opens with, once at a time, and has `open` open it, unless the reader has gone to
+    /// another screen or another episode meanwhile.
+    fn gather<T: 'static>(
+        self,
+        gathering: impl Future<Output = T> + 'static,
+        open: impl FnOnce(T) + 'static,
+    ) {
+        let only = *self.only.peek();
+        self.once_reading(Job::Share, async move {
+            let gathered = gathering.await;
+            if self.here.is_open() && *self.only.peek() == only {
+                open(gathered);
+            }
+        });
+    }
+
     /// Shares the title's card.
     pub fn share(self) {
-        self.run(async move {
-            let (card, about, own) = self.card().await;
-            match self.grades() {
-                Some(grades) => share_series((card, own), about, grades),
-                None => share_title(card, about, own),
-            }
+        self.gather(self.card(), move |(card, about, own)| match self.grades() {
+            Some(grades) => share_series((card, own), about, grades),
+            None => share_title(card, about, own),
         });
     }
 
     /// Opens the sheet on the grid of the series' grades, with those of the source kept under `whose`.
     pub fn share_grades(self, whose: &'static str) {
-        self.run(async move {
-            let (card, about, own) = self.card().await;
+        self.gather(self.card(), move |(card, about, own)| {
             if let Some(grades) = self.grades() {
                 share_grades((card, own), about, grades.starting_with(whose));
             }
@@ -158,9 +170,8 @@ impl Page {
             return;
         };
         let (name, count) = (info.name.clone(), info.episode_count);
-        self.run(async move {
+        self.gather(self.all_of([season]), move |loaded| {
             let lang = words().lang();
-            let loaded = self.all_of([season]).await;
             let Some(episodes) = loaded.into_iter().find_map(|(_, episodes)| episodes) else {
                 return self.warn(lang.tr("Could not load episodes"));
             };
@@ -226,10 +237,9 @@ impl Page {
     /// Shares the card of `episode`, which the reader calls `label` ("3×01"). Its backdrop is its still, the reader's
     /// own first; its grade blends Renar's average and the catalog's.
     pub fn share_episode(self, episode: Rc<Episode>, label: String) {
-        self.run(async move {
+        let spot = (episode.season, episode.episode);
+        self.gather(self.about_episode(spot), move |(ratings, details)| {
             let lang = words().lang();
-            let spot = (episode.season, episode.episode);
-            let (ratings, details) = self.about_episode(spot).await;
             let ours = ratings.map_or((None, 0), |ratings| (ratings.average, ratings.count));
             let grade = episode_grade(ours, (episode.vote_average, episode.vote_count));
             let air = episode_air(episode.air_date.as_deref(), today(), lang);
@@ -258,5 +268,65 @@ impl Page {
             };
             share_title(card, self.about(details.as_deref(), paths), own);
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_model_api::Kind;
+    use renar_platform_settings::Settings;
+    use renar_ui_share::{ShareSheet, use_sharer};
+    use renar_ui_shared::testing::{settle, use_app};
+    use renar_ui_shared::{Dialogs, Nav, Opening, Screen};
+
+    use crate::page::{Job, Page, use_page};
+
+    #[component]
+    fn App() -> Element {
+        use_app();
+        use_context_provider(Settings::default);
+        use_sharer();
+        let film = Opening {
+            kind: Kind::Film,
+            title_id: Some(1),
+            name: "Winter Meridian".into(),
+            poster: None,
+            entry: None,
+            isbn: None,
+        };
+        let page = use_page(&film, None);
+        use_context_provider(|| page);
+        rsx! {
+            ShareSheet {}
+        }
+    }
+
+    /// Presses Share twice and does `then`. Whether the sheet opened.
+    fn opens_after(then: impl FnOnce()) -> bool {
+        let mut dom = VirtualDom::new(App);
+        dom.rebuild_in_place();
+        settle(&mut dom);
+        let page = dom.in_scope(ScopeId::APP, consume_context::<Page>);
+        let is_busy = |dom: &VirtualDom| dom.in_scope(ScopeId::APP, || page.is_busy(Job::Share));
+        dom.in_scope(ScopeId::APP, || {
+            page.share();
+            page.share();
+            then();
+        });
+        assert!(is_busy(&dom), "it shows that it is on its way");
+        settle(&mut dom);
+        assert!(!is_busy(&dom));
+        dom.in_scope(ScopeId::APP, || {
+            consume_context::<Dialogs>().close_newest(consume_context::<Nav>())
+        })
+    }
+
+    #[test]
+    fn the_sheet_opens_only_over_the_screen_it_was_asked_from() {
+        assert!(opens_after(|| {}));
+        assert!(!opens_after(|| consume_context::<Nav>().go(Screen::About)));
+        let next = || consume_context::<Page>().only.set(Some((1, 2)));
+        assert!(!opens_after(next), "they slid on to the next episode");
     }
 }

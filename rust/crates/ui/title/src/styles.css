@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.911117
-+ Revised: 	2026/12/27 05:31:36.131301
++ Revised: 	2026/12/28 08:39:26.998377
 */
 
 /* the page of a title and of an episode; what it shares with the other screens is in the shared stylesheet */
@@ -47,7 +47,7 @@
 .title-actions { display: flex; flex-wrap: wrap; align-items: center; margin: 8px -4px; min-height: 56px; }
 .title-actions > * { margin: 4px; }
 .title-add { color: var(--text-primary); }
-.title-add[aria-busy="true"] { opacity: .5; pointer-events: none; }
+.title-add[aria-busy="true"], .title-share[aria-busy="true"] { opacity: .5; pointer-events: none; }
 .title-select { position: relative; display: block; }
 .title-select > span { position: absolute; top: -8px; left: 10px; padding: 0 4px; font-size: 12px; background: var(--page);
   color: var(--on-surface-variant); }

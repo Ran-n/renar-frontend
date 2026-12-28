@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 05:31:36.243431
-+ Revised: 	2026/12/27 19:43:09.886928
++ Revised: 	2026/12/28 08:39:26.235300
 */
 
 //! The grades of every episode of a series at a glance: a column a season, a row an episode, each cell in its grade's
@@ -23,7 +23,7 @@ use renar_ui_shared::{
 };
 use renar_ui_talk::Failure;
 
-use crate::bar::BarName;
+use crate::bar::{BarName, ShareButton};
 use crate::marks::spot;
 use crate::page::{Answer, use_page, use_this_page};
 use grid::{Column, Grid, entry_of, use_grid};
@@ -80,12 +80,11 @@ fn Bar() -> Element {
         grid.page.shown_name(),
         words.tr("Episode grades")
     );
-    let share = use_callback(move |_: MouseEvent| grid.share());
     rsx! {
         header { class: "bar",
             IconButton { symbol: Symbol::Back, label: "Back", onclick: move |_| nav.back() }
             BarName { name }
-            IconButton { symbol: Symbol::Share, label: "Share episode grades", disabled: !(grid.whole)(), onclick: share }
+            ShareButton { label: "Share episode grades", disabled: !(grid.whole)(), onshare: move |()| grid.share() }
         }
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/28 07:56:18.977877
++ Revised: 	2026/12/28 08:39:23.504430
 */
 
 //! The one client every request goes through: its session, its retries, and what the last writes were.
@@ -120,6 +120,12 @@ impl Api {
     #[must_use]
     pub fn has_session(&self) -> bool {
         self.memory().session().token.is_some()
+    }
+
+    /// The number of the session: another one after each sign-in and each sign-out, and the same when the password changes.
+    #[must_use]
+    pub fn session_number(&self) -> u64 {
+        self.memory().session().number
     }
 
     /// Whether a write of this session is under way or has just ended: the server then tells every device of the

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.622323
-+ Revised: 	2026/12/28 06:59:49.448379
++ Revised: 	2026/12/28 08:39:26.528775
 */
 
 //! Marking episodes as watched, and everything that hangs on it: rewatches, grades, and catching up with what was skipped.
@@ -17,6 +17,7 @@ use renar_ui_watch::is_future;
 use crate::asks::Ask;
 use crate::history::{Lots, Mark, Spot, count, markable, summary_of};
 use crate::page::{Page, words};
+use crate::seasons::before;
 
 /// Where `episode` is in its series.
 pub fn spot(episode: &Episode) -> Spot {
@@ -316,7 +317,12 @@ impl Page {
     async fn offer_earlier(self, here: Spot) {
         let mut lots = Lots::new();
         let mut unreadable = Vec::new();
-        let earlier = self.all_of(1..here.0).await;
+        let earlier = {
+            let details = self.details.peek();
+            let seasons = details.came().and_then(|details| details.seasons.as_ref());
+            before(seasons.map(Vec::as_slice), here.0)
+        };
+        let earlier = self.all_of(earlier).await;
         if !self.is_about(here) {
             return;
         }
@@ -326,11 +332,11 @@ impl Page {
                 unreadable.push(season);
                 continue;
             };
-            let before = (season == here.0).then_some(here.1);
+            let until = (season == here.0).then_some(here.1);
             let history = self.history.peek();
             let missing = history
                 .came()
-                .map(|history| history.missing(episodes.iter().map(Rc::as_ref), before));
+                .map(|history| history.missing(episodes.iter().map(Rc::as_ref), until));
             lots.extend(
                 missing
                     .filter(|missing| !missing.is_empty())

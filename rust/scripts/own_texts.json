@@ -705,5 +705,12 @@
     "pt-BR": "Branco",
     "es": "Blanco",
     "eo": "Blanka"
+  },
+  "Export saved": {
+    "gl": "Exportación gardada",
+    "pt": "Exportação guardada",
+    "pt-BR": "Exportação salva",
+    "es": "Exportación guardada",
+    "eo": "Eksporto konservita"
   }
 }

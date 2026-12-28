@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/28 04:18:26.656503
++ Revised: 	2026/12/28 08:39:26.430867
 */
 
 //! Asking for everything on a page at once.
@@ -11,8 +11,9 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::StreamExt;
 use futures_util::future::{join, join3, join5};
-use renar_model_api::{Entry, Kind, Status};
+use renar_model_api::{Entry, Kind, Status, WatchEvent};
 use renar_platform_api::{Api, ApiError, Part};
+use renar_ui_shared::{AsOf, written};
 
 use crate::history::History;
 use crate::page::{Answer, EpisodeList, Loads, Page, Recent, words};
@@ -102,40 +103,91 @@ impl Page {
         *self.load.peek() != load
     }
 
-    /// Finds the reader's entry. One that another device removed may be there again as a new one, or not at all.
-    async fn load_entry(self, load: u32) {
-        let api = consume_context::<Api>();
-        if let Some(entry) = self.entry_id() {
-            let reading = join3(api.entry(entry), api.watched(entry), self.load_watches());
-            let (answer, watched, ()) = reading.await;
-            if self.is_old(load) {
-                return;
+    /// What `ask` answers about `entry`, asked again when something was written to it meanwhile: an answer from before a
+    /// write would undo it on screen. Each new round takes another write, so it ends. `None` once `load` is no longer the
+    /// last one, or the page has another entry.
+    async fn newest<T, F>(self, (entry, load): (i64, u32), ask: impl Fn() -> F) -> Option<T>
+    where
+        F: Future<Output = T>,
+    {
+        while !self.is_old(load) {
+            let asked = AsOf::now(entry);
+            let answer = Box::pin(ask()).await;
+            if self.is_old(load) || self.entry_id() != Some(entry) {
+                return None;
             }
-            let is_gone = matches!(&answer, Err(error) if error.is_missing());
-            if !is_gone {
-                self.show_history(watched.map(History::from));
-                self.show_answer(answer.map(Some), Some(entry)).await;
-                return;
+            if asked.holds() {
+                return Some(answer);
             }
-            self.forget();
+            tracing::debug!("the entry was changed while it was being read: it is read again");
+            written(entry).await;
         }
+        None
+    }
+
+    /// Loads the reader's entry, or finds it. One that another device removed may be there again as a new one, or not at
+    /// all.
+    pub(crate) async fn load_entry(self, load: u32) {
+        let Some(entry) = self.entry_id() else {
+            return self.find_entry(load).await;
+        };
+        let ask = move || async move {
+            let api = consume_context::<Api>();
+            join3(api.entry(entry), api.watched(entry), self.ask_watches()).await
+        };
+        let Some((answer, watched, film)) = self.newest((entry, load), ask).await else {
+            return;
+        };
+        if matches!(&answer, Err(error) if error.is_missing()) {
+            self.forget();
+            return self.find_entry(load).await;
+        }
+        self.show_history(watched.map(History::from));
+        self.show_watches(film);
+        self.show_answer(answer.map(Some), Some(entry));
+        // the opener may not have known that the film is finished
+        if self.finished_film().is_some() != self.watches.peek().is_some()
+            && let Some(film) = self.newest((entry, load), || self.ask_watches()).await
+        {
+            self.show_watches(film);
+        }
+    }
+
+    /// Looks for the title in the library.
+    async fn find_entry(self, load: u32) {
         let found = match self.title_id() {
-            Some(title) => api.entry_of(title).await,
+            Some(title) => consume_context::<Api>().entry_of(title).await,
             None => Ok(None),
         };
-        if !self.is_old(load) {
-            self.show_answer(found, None).await;
+        if self.is_old(load) {
+            return;
+        }
+        let entry = found.iter().flatten().next().map(|entry| entry.id);
+        self.show_answer(found, None);
+        let Some(entry) = entry else { return };
+        let ask = move || async move {
+            join(consume_context::<Api>().watched(entry), self.ask_watches()).await
+        };
+        if let Some((watched, film)) = self.newest((entry, load), ask).await {
+            self.show_history(watched.map(History::from));
+            self.show_watches(film);
         }
     }
 
     /// Shows the entry the server has, or that there is none. `before` is the one that was asked for.
-    pub async fn show_answer(
-        mut self,
-        found: Result<Option<Entry>, ApiError>,
-        before: Option<i64>,
-    ) {
+    pub fn show_answer(mut self, found: Result<Option<Entry>, ApiError>, before: Option<i64>) {
+        // the question was on its way when the reader added it
+        if before.is_none() && self.entry_id().is_some() {
+            return;
+        }
         match found {
-            Ok(entry) => self.show_entry(entry, before).await,
+            Ok(entry) => {
+                if *self.entry.peek() != entry {
+                    self.entry.set(entry);
+                }
+                self.settled.set(true);
+                self.pick_season();
+            }
             Err(ApiError::SessionOver) => {}
             Err(error) if renar_ui_auth::ended(&error) => {}
             // what the reader did with the title stays in their hands, with what is known of it
@@ -145,26 +197,6 @@ impl Page {
             }
             Err(error) => self.problem.set(Some(error)),
         }
-    }
-
-    async fn show_entry(mut self, entry: Option<Entry>, before: Option<i64>) {
-        // the question was on its way when the reader added it
-        if entry.is_none() && self.entry_id().is_some() {
-            return;
-        }
-        let found = entry.as_ref().map(|entry| entry.id);
-        if *self.entry.peek() != entry {
-            self.entry.set(entry);
-        }
-        self.settled.set(true);
-        if let Some(entry) = found.filter(|_| before.is_none()) {
-            let api = consume_context::<Api>();
-            let (watched, ()) = join(api.watched(entry), self.load_watches()).await;
-            self.show_history(watched.map(History::from));
-        } else if self.watches.peek().is_none() {
-            self.load_watches().await; // the opener didn't know that the film is finished
-        }
-        self.pick_season();
     }
 
     fn show_history(mut self, history: Result<History, ApiError>) {
@@ -228,28 +260,33 @@ impl Page {
         }
     }
 
-    /// The watches of a finished film, for its date and place.
-    pub async fn load_watches(mut self) {
-        let finished = {
-            let entry = self.entry.peek();
-            let finished = entry
-                .as_ref()
-                .filter(|entry| entry.status == Status::Completed);
-            finished
-                .filter(|entry| entry.media_type == Kind::Film)
-                .map(|entry| entry.id)
+    /// The reader's entry, when it is a finished film.
+    fn finished_film(self) -> Option<i64> {
+        let entry = self.entry.peek();
+        let entry = entry.as_ref()?;
+        let is_finished = entry.media_type == Kind::Film && entry.status == Status::Completed;
+        is_finished.then_some(entry.id)
+    }
+
+    /// The watches of a finished film, for its date and place. Of anything else there are none to show.
+    pub async fn ask_watches(self) -> Answer<Vec<WatchEvent>> {
+        let Some(entry) = self.finished_film() else {
+            return Answer::Nothing;
         };
-        let watches = match finished {
-            None => None,
-            Some(entry) => {
-                let answer = consume_context::<Api>()
-                    .watch_events(entry, Part::Whole)
-                    .await;
-                match Answer::read(answer, "the film's watches") {
-                    Some(Answer::Came(watches)) => Some(watches),
-                    _ => return,
-                }
-            }
+        let api = consume_context::<Api>();
+        let answer = api.watch_events(entry, Part::Whole).await;
+        match Answer::read(answer, "the film's watches") {
+            Some(Answer::Came(watches)) => Answer::Came(watches),
+            _ => Answer::Failed,
+        }
+    }
+
+    /// Shows a film's watches. Those that couldn't be read leave the ones on screen.
+    pub fn show_watches(mut self, answer: Answer<Vec<WatchEvent>>) {
+        let watches = match answer {
+            Answer::Came(watches) => Some(watches),
+            Answer::Nothing => None,
+            Answer::Waiting | Answer::Failed => return,
         };
         if *self.watches.peek() != watches {
             self.watches.set(watches);

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 07:56:18.949857
++ Revised: 	2026/12/28 08:39:22.742607
 -->
 
 # Changelog
@@ -156,6 +156,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A photo can be placed with the arrow keys, not only by dragging it
 - Small buttons (a poster's menu, "Add" in Explore, the faces and reactions of comments, the place of a watch, the metals of the badges, the arrows of a list, the circles of colours) are 44 pixels for a finger; only the circles, the arrows and the place of a watch stand a little further apart on a phone
 - The ISBN field opens Android's whole keyboard, so an ISBN that ends in X can be typed
+- A title opened on a slow connection keeps what is changed while it loads: the heart, the status, the grades and the marks of episodes and seasons went back to what they were, for as long as the page was open
+- A series' grades that couldn't be loaded say so in the share sheet, with "Try again", and the others' can still be shared. The sheet waited for them forever
+- Marking an episode offers the ones skipped before it also in a series whose seasons don't start at 1 or leave a number out. It complained that it couldn't load seasons that don't exist
+- Blocking somebody from a comment takes away their reviews too, and the other way round, on every screen and also when the page was left before the server had answered
+- Home and the Library no longer go on offering an episode that was marked when the answer after it was lost
+- "Share" on a title, an episode, a season and a series' grades shows that it is working, opens the sheet once however often it is pressed, and not over another screen
+- The download of "Export your data" goes on when its screen is left, and how it ended is told wherever the reader is, unless they signed out. Leaving stopped it without a word
 
 ## [0.31.1] - 2026-12-27
 

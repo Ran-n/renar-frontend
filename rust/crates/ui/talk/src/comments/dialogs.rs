@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.691536
-+ Revised: 	2026/12/25 14:19:37.329942
++ Revised: 	2026/12/28 08:39:25.351821
 */
 
 //! The questions about one comment, drawn over the discussion.
@@ -29,7 +29,7 @@ pub fn Asked(talk: Talk, asking: Asking) -> Element {
             }
         },
         Asking::Block { author, name } => rsx! {
-            BlockDialog { user: author, username: name, onblocked: move |()| talk.refresh(), onclose: close }
+            BlockDialog { user: author, username: name, onblocked: |()| {}, onclose: close }
         },
         Asking::More {
             comment,

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.587409
-+ Revised: 	2026/12/28 05:36:14.300133
++ Revised: 	2026/12/28 08:39:23.887775
 */
 
 //! Marking the next episode watched, from Home's cards or the library's menu, without opening the show.
@@ -101,10 +101,16 @@ fn kept_progress(entry: &Entry, summary: &RatingsSummary) -> EntryChange {
 
 #[cfg(test)]
 mod tests {
-    use renar_model_api::{EntryChange, RatingsSummary, Status};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use dioxus::prelude::*;
+    use renar_model_api::{Entry, EntryChange, RatingsSummary, Status};
+    use renar_platform_api::Api;
+    use renar_ui_shared::testing::{live, serve, settle, use_app_on};
+    use renar_ui_shared::{Change, use_changes, write_entry, written};
     use serde_json::json;
 
-    use super::{counted_by_hand, is_caught_up, kept_progress};
+    use super::{counted_by_hand, is_caught_up, kept_progress, mark_next};
     use crate::testing::entry;
 
     fn summary(status: &str, watched: i32) -> RatingsSummary {
@@ -163,6 +169,73 @@ mod tests {
         assert_eq!(
             kept(paused, summary("completed", 1)),
             EntryChange::default()
+        );
+    }
+
+    #[component]
+    fn App(server: String) -> Element {
+        use_app_on(&server);
+        let mut told = use_context_provider(|| Signal::new(Vec::new()));
+        use_context_provider(|| Signal::new(None::<bool>));
+        use_changes(move |change| told.write().push(change));
+        rsx! {}
+    }
+
+    /// Marks the third episode of a series whose entry the server then answers with each status of `reads`, one a time.
+    /// Whether the reader was told it was done, and what the screens were.
+    async fn mark(reads: &'static [u16]) -> (bool, Vec<Change>) {
+        let asked = AtomicUsize::new(0);
+        let server = serve(move |request| {
+            if request == "PUT /media/1/episodes/1/3" {
+                let summary = serde_json::to_string(&summary("watching", 3));
+                return (200, summary.expect("written"));
+            }
+            assert_eq!(request, "GET /media/1");
+            let at = asked.fetch_add(1, Ordering::SeqCst);
+            let read = serde_json::to_string(&show(3));
+            (reads[at], read.expect("written"))
+        });
+        let mut dom = VirtualDom::new_with_props(App, AppProps { server });
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let api = consume_context::<Api>();
+            let marking = async move { mark_next(&api, &show(2)).await };
+            let marking = write_entry(1, marking, |marked| Some(marked));
+            spawn(async move {
+                let is_done = marking.await.is_ok();
+                written(1).await; // the screens have been told by then
+                consume_context::<Signal<Option<bool>>>().set(Some(is_done));
+            });
+        });
+        let is_done = |dom: &VirtualDom| {
+            dom.in_scope(ScopeId::APP, || {
+                *consume_context::<Signal<Option<bool>>>().peek()
+            })
+        };
+        live(&mut dom, |dom| is_done(dom).is_some()).await;
+        settle(&mut dom);
+        let told = dom.in_scope(ScopeId::APP, || {
+            consume_context::<Signal<Vec<Change>>>().peek().clone()
+        });
+        (is_done(&dom) == Some(true), told)
+    }
+
+    /// A series with `watched` episodes of its first season.
+    fn show(watched: i32) -> Entry {
+        let next = watched + 1;
+        entry(&json!({"episodes_watched": watched, "next_season": 1, "next_episode": next}))
+    }
+
+    /// Home went on offering the episode that was marked already.
+    #[tokio::test]
+    async fn an_episode_that_is_marked_is_told_when_its_entry_can_t_be_read_at_first() {
+        let read = || vec![Change::Entry(Box::new(show(3)))];
+        assert_eq!(mark(&[200]).await, (true, read()));
+        assert_eq!(mark(&[500, 200]).await, (false, read()));
+        assert_eq!(
+            mark(&[404]).await,
+            (false, vec![]),
+            "it is gone: nothing more is asked"
         );
     }
 

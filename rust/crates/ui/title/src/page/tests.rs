@@ -1,18 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 20:41:46.815453
-+ Revised: 	2026/12/28 04:18:26.818091
++ Revised: 	2026/12/28 08:39:26.724097
 */
 
 //! What each screen of a title loads again when anything may have changed.
 
 use std::rc::Rc;
+use std::sync::{Arc, Condvar, Mutex};
 
 use dioxus::prelude::*;
-use renar_model_api::{Details, Entry, Kind};
-use renar_ui_shared::testing::{settle, use_app};
-use renar_ui_shared::{Change, Changes, Opening};
-use serde_json::json;
+use renar_model_api::{Details, Entry, EntryChange, Episode, Kind};
+use renar_ui_shared::testing::{live, serve, settle, use_app, use_app_on};
+use renar_ui_shared::{Change, Changes, Opening, use_changes, written};
+use serde_json::{Value, json};
 
 use super::{Answer, Loads, Page, use_page};
 
@@ -131,12 +132,15 @@ fn a_reload_that_fails_leaves_the_reader_s_controls() {
 }
 
 fn entry() -> Entry {
-    let entry = json!({
+    serde_json::from_value(entry_text()).expect("an entry")
+}
+
+fn entry_text() -> Value {
+    json!({
         "id": 7, "media_type": "tv_show", "title": "Winter Meridian", "display_title": "Winter Meridian", "title_id": 1,
         "status": "want_to_watch", "episodes_watched": 0, "is_favorite": false, "created_at": "2026-01-01T00:00:00Z",
         "updated_at": "2026-01-01T00:00:00Z", "authors": [], "genres": [], "pages_read": 0,
-    });
-    serde_json::from_value(entry).expect("an entry")
+    })
 }
 
 /// The catalog answered after the reader had added the series: the episodes never came, only the wheel.
@@ -166,8 +170,164 @@ fn an_answer_from_before_the_title_was_added_doesn_t_take_it_away() {
     dom.in_scope(ScopeId::APP, || {
         let mut held = page.entry;
         held.set(Some(entry()));
-        page.run(page.show_answer(Ok(None), None));
+        page.show_answer(Ok(None), None);
     });
     settle(&mut dom);
     assert!(dom.in_scope(ScopeId::APP, || page.entry.peek().is_some()));
+}
+
+/// What the server has of the entry, and how often it was asked for its two parts.
+#[derive(Default)]
+struct Kept {
+    is_favorite: bool,
+    is_watched: bool,
+    entries: u32,
+    histories: u32,
+    lets_go: bool,
+}
+
+impl Kept {
+    fn entry(&self) -> Value {
+        let mut entry = entry_text();
+        entry["is_favorite"] = json!(self.is_favorite);
+        entry
+    }
+}
+
+/// A server whose first answers, as the entry was before any write, come only when the test lets them go.
+#[derive(Clone, Default)]
+struct Slow(Arc<(Mutex<Kept>, Condvar)>);
+
+impl Slow {
+    fn change<T>(&self, change: impl FnOnce(&mut Kept) -> T) -> T {
+        let changed = change(&mut self.0.0.lock().expect("whole"));
+        self.0.1.notify_all();
+        changed
+    }
+
+    /// Holds up the answer when it is the first one, until the test lets it go.
+    fn hold(&self, number: u32) {
+        if number == 1 {
+            let kept = self.0.0.lock().expect("whole");
+            let waiting = self.0.1.wait_while(kept, |kept| !kept.lets_go);
+            drop(waiting.expect("whole"));
+        }
+    }
+
+    fn answer(&self, asked: &str) -> (u16, String) {
+        let summary = |watched: bool| {
+            json!({
+                "rated_episodes": 0, "rewatch_count": 0, "item_status": "watching",
+                "item_episodes_watched": i32::from(watched),
+            })
+        };
+        let body = match asked {
+            "GET /media/7" => {
+                let (body, number) = self.change(|kept| {
+                    kept.entries += 1;
+                    (kept.entry(), kept.entries)
+                });
+                self.hold(number);
+                body
+            }
+            "GET /media/7/episodes" => {
+                let (watched, number) = self.change(|kept| {
+                    kept.histories += 1;
+                    (kept.is_watched, kept.histories)
+                });
+                self.hold(number);
+                let mut body = summary(watched);
+                let one = json!({ "season": 1, "episode": 1, "rewatch_count": 0 });
+                body["watched"] = if watched { json!([one]) } else { json!([]) };
+                body
+            }
+            "PATCH /media/7" => self.change(|kept| {
+                kept.is_favorite = true;
+                kept.entry()
+            }),
+            "PUT /media/7/episodes/1/1" => {
+                self.change(|kept| kept.is_watched = true);
+                summary(true)
+            }
+            _ => return (404, "{}".into()),
+        };
+        (200, body.to_string())
+    }
+}
+
+#[component]
+fn Known(server: String) -> Element {
+    use_app_on(&server);
+    let series = Opening::from(entry());
+    let page = use_page(&series, None);
+    let mut is_loaded = use_signal(|| false);
+    use_hook(|| {
+        page.run(async move {
+            page.load_entry(0).await;
+            is_loaded.set(true);
+        });
+    });
+    use_context_provider(|| Shown { page, is_loaded });
+    let mut heard = use_context_provider(|| Heard(Signal::new(false))).0;
+    use_changes(move |change| {
+        if change == Change::Removed(0) {
+            heard.set(true);
+        }
+    });
+    rsx! {}
+}
+
+/// Whether every screen has heard of both writes.
+#[derive(Clone, Copy)]
+struct Heard(Signal<bool>);
+
+#[derive(Clone, Copy)]
+struct Shown {
+    page: Page,
+    is_loaded: Signal<bool>,
+}
+
+/// The heart and the check went back to what they were, for as long as the page was open.
+#[tokio::test]
+async fn an_answer_from_before_a_write_doesn_t_undo_it() {
+    let slow = Slow::default();
+    let kept = slow.clone();
+    let server = serve(move |asked| slow.answer(asked));
+    let mut dom = VirtualDom::new_with_props(Known, KnownProps { server });
+    dom.rebuild_in_place();
+    let Shown { page, is_loaded } = dom.in_scope(ScopeId::APP, consume_context::<Shown>);
+    let both_asked = |_: &VirtualDom| kept.change(|kept| kept.entries == 1 && kept.histories == 1);
+    live(&mut dom, both_asked).await;
+    dom.in_scope(ScopeId::APP, || {
+        let heart = EntryChange {
+            is_favorite: Some(Some(true)),
+            ..EntryChange::default()
+        };
+        let first = Episode {
+            season: 1,
+            episode: 1,
+            ..Episode::default()
+        };
+        page.run(async move {
+            page.change_entry(heart).await;
+            page.check(Rc::new(first)).await;
+            written(7).await;
+            consume_context::<Changes>().note(Change::Removed(0)); // the test waits for it
+        });
+    });
+    let is_written =
+        |dom: &VirtualDom| dom.in_scope(ScopeId::APP, || *consume_context::<Heard>().0.peek());
+    live(&mut dom, is_written).await;
+    kept.change(|kept| kept.lets_go = true);
+    live(&mut dom, |dom| {
+        dom.in_scope(ScopeId::APP, || *is_loaded.peek())
+    })
+    .await;
+    dom.in_scope(ScopeId::APP, || {
+        let entry = page.entry.peek();
+        assert!(entry.as_ref().is_some_and(|entry| entry.is_favorite));
+        let history = page.history.peek();
+        let history = history.came().expect("what was watched");
+        assert!(history.watched.contains_key(&(1, 1)));
+    });
 }

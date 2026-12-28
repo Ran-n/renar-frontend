@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.873556
-+ Revised: 	2026/12/25 02:50:46.873556
++ Revised: 	2026/12/28 08:39:26.806528
 */
 
 //! Which season to open, and what a season's own dates say of it.
@@ -33,6 +33,17 @@ pub fn default_season(seasons: &[Season], history: Option<&History>) -> Option<i
     )
 }
 
+/// The seasons before `season`: those the catalog names, or while its `seasons` aren't known all from the first. Not every
+/// series numbers them one by one.
+pub fn before(seasons: Option<&[Season]>, season: i32) -> Vec<i32> {
+    let earlier = 1..season; // the specials come before nothing
+    let Some(seasons) = seasons else {
+        return earlier.collect();
+    };
+    let numbers = seasons.iter().map(|info| info.season);
+    numbers.filter(|number| earlier.contains(number)).collect()
+}
+
 /// The line of a season that hasn't begun: "Unaired" with its days. None for any other.
 pub fn unaired(episodes: &[impl AsRef<Episode>], words: Words) -> Option<String> {
     let days = episodes
@@ -57,7 +68,7 @@ pub fn unaired(episodes: &[impl AsRef<Episode>], words: Words) -> Option<String>
 mod tests {
     use renar_model_api::Season;
 
-    use super::default_season;
+    use super::{before, default_season};
     use crate::history::{History, Mark};
 
     fn seasons(counts: &[(i32, i32)]) -> Vec<Season> {
@@ -86,6 +97,17 @@ mod tests {
         let seasons = seasons(&[(1, 8), (2, 10)]);
         assert_eq!(default_season(&seasons, Some(&watched(1, 8))), Some(2));
         assert_eq!(default_season(&seasons, Some(&watched(2, 10))), Some(2));
+    }
+
+    /// A series that starts at its third season asked for two that aren't there, and offered nothing.
+    #[test]
+    fn the_seasons_before_one_are_the_catalog_s_own() {
+        let known = seasons(&[(0, 2), (3, 8), (5, 8), (6, 8)]);
+        assert_eq!(before(Some(&known), 6), [3, 5]);
+        assert_eq!(before(Some(&known), 3), [0; 0]);
+        let by_year = seasons(&[(2019, 200), (2020, 180)]);
+        assert_eq!(before(Some(&by_year), 2020), [2019]);
+        assert_eq!(before(None, 4), [1, 2, 3], "not known yet");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 14:25:05.972725
-+ Revised: 	2026/12/27 14:25:05.972725
++ Revised: 	2026/12/28 08:39:24.193498
 */
 
 //! A series' grades as the sheet gets them: whose there are, and how to load them once somebody picks their grid.
@@ -22,7 +22,8 @@ pub struct Whose {
     pub name: &'static str,
 }
 
-/// The card of the grid without the series' name, and its grades, by the key of whose they are.
+/// The card of the grid without the series' name, and its grades, by the key of whose they are. Whose couldn't be loaded
+/// isn't there.
 pub type SeriesGrades = BTreeMap<&'static str, (GridCard, Vec<SeasonGrades>)>;
 
 type Loading = Pin<Box<dyn Future<Output = Option<SeriesGrades>>>>;
@@ -36,8 +37,8 @@ pub struct GradesOf {
 }
 
 impl GradesOf {
-    /// The grades of `whose`, starting with those kept under `first`. `load` answers `None` when they can't be had; it
-    /// may be called after the screen that gave it is gone.
+    /// The grades of `whose`, starting with those kept under `first`. `load` answers `None` when none can be had. It
+    /// is called again when the reader asks for those that are missing, and may be after the screen that gave it is gone.
     pub fn new(
         whose: Vec<Whose>,
         first: &'static str,

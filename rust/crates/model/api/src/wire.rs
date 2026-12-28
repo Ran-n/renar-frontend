@@ -15,6 +15,8 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use serde::de::value::Error as Unread;
+use serde::de::{DeserializeOwned, IntoDeserializer};
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Tells a field sent as null, `Some(None)`, from one that wasn't sent.
@@ -22,6 +24,13 @@ fn sent<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     field: D,
 ) -> Result<Option<Option<T>>, D::Error> {
     Option::deserialize(field).map(Some)
+}
+
+/// The word of a field that may be empty; one that a newer server has and this app doesn't is none.
+fn known<'de, D: Deserializer<'de>, T: DeserializeOwned>(field: D) -> Result<Option<T>, D::Error> {
+    let word: Option<String> = Option::deserialize(field)?;
+    Ok(word
+        .and_then(|word| T::deserialize(IntoDeserializer::<Unread>::into_deserializer(word)).ok()))
 }
 
 /// The server's `CatalogAdaptationOut`.
@@ -47,10 +56,13 @@ pub enum AdaptationMatch {
     Part,
     #[serde(rename = "whole")]
     Whole,
+    /// One a newer server has.
+    #[serde(other)]
+    Unknown,
 }
 
 impl AdaptationMatch {
-    /// All of them, in the server's order.
+    /// All of them this app knows, in the server's order.
     pub const ALL: [Self; 3] = [Self::Direct, Self::Part, Self::Whole];
 
     /// The server's word for it.
@@ -60,6 +72,7 @@ impl AdaptationMatch {
             Self::Direct => "direct",
             Self::Part => "part",
             Self::Whole => "whole",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -217,10 +230,13 @@ pub enum CatalogKind {
     Series,
     #[serde(rename = "book")]
     Book,
+    /// One a newer server has.
+    #[serde(other)]
+    Unknown,
 }
 
 impl CatalogKind {
-    /// All of them, in the server's order.
+    /// All of them this app knows, in the server's order.
     pub const ALL: [Self; 3] = [Self::Film, Self::Series, Self::Book];
 
     /// The server's word for it.
@@ -230,6 +246,7 @@ impl CatalogKind {
             Self::Film => "film",
             Self::Series => "series",
             Self::Book => "book",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -446,7 +463,9 @@ pub struct DiaryEntry {
     pub poster_url: Option<String>,
     pub watched_at: Timestamp,
     pub utc_offset_minutes: Option<i32>,
+    #[serde(default, deserialize_with = "known")]
     pub date_origin: Option<DateOrigin>,
+    #[serde(default, deserialize_with = "known")]
     pub screen: Option<WatchScreen>,
     pub provider_id: Option<i64>,
     pub rating: Option<i32>,
@@ -543,6 +562,7 @@ pub struct Entry {
     pub pages_total: Option<i32>,
     pub progress_percent: Option<i32>,
     pub edition: Option<Edition>,
+    #[serde(default, deserialize_with = "known")]
     pub edition_source: Option<EditionSource>,
     pub is_favorite: bool,
     pub created_at: Timestamp,
@@ -830,10 +850,13 @@ pub enum Kind {
     TvShow,
     #[serde(rename = "book")]
     Book,
+    /// One a newer server has.
+    #[serde(other)]
+    Unknown,
 }
 
 impl Kind {
-    /// All of them, in the server's order.
+    /// All of them this app knows, in the server's order.
     pub const ALL: [Self; 3] = [Self::Film, Self::TvShow, Self::Book];
 
     /// The server's word for it.
@@ -843,6 +866,7 @@ impl Kind {
             Self::Film => "film",
             Self::TvShow => "tv_show",
             Self::Book => "book",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -1378,10 +1402,13 @@ pub enum Status {
     Completed,
     #[serde(rename = "dropped")]
     Dropped,
+    /// One a newer server has.
+    #[serde(other)]
+    Unknown,
 }
 
 impl Status {
-    /// All of them, in the server's order.
+    /// All of them this app knows, in the server's order.
     pub const ALL: [Self; 5] = [
         Self::WantToWatch,
         Self::Watching,
@@ -1399,6 +1426,7 @@ impl Status {
             Self::Paused => "paused",
             Self::Completed => "completed",
             Self::Dropped => "dropped",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -1572,6 +1600,7 @@ pub struct User {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct UsernameAvailability {
     pub available: bool,
+    #[serde(default, deserialize_with = "known")]
     pub reason: Option<NameProblem>,
     pub message: Option<String>,
 }
@@ -1596,7 +1625,9 @@ pub struct WatchEvent {
     pub rating: Option<i32>,
     pub is_initial: bool,
     pub utc_offset_minutes: Option<i32>,
+    #[serde(default, deserialize_with = "known")]
     pub date_origin: Option<DateOrigin>,
+    #[serde(default, deserialize_with = "known")]
     pub screen: Option<WatchScreen>,
     pub provider_id: Option<i64>,
 }
@@ -1709,6 +1740,7 @@ pub struct WatchedEpisode {
     pub rewatch_count: i32,
     pub watched_at: Option<Timestamp>,
     pub utc_offset_minutes: Option<i32>,
+    #[serde(default, deserialize_with = "known")]
     pub screen: Option<WatchScreen>,
     pub provider_id: Option<i64>,
 }
@@ -1722,10 +1754,13 @@ pub enum DiaryKind {
     Episode,
     #[serde(rename = "book")]
     Book,
+    /// One a newer server has.
+    #[serde(other)]
+    Unknown,
 }
 
 impl DiaryKind {
-    /// All of them, in the server's order.
+    /// All of them this app knows, in the server's order.
     pub const ALL: [Self; 3] = [Self::Film, Self::Episode, Self::Book];
 
     /// The server's word for it.
@@ -1735,6 +1770,7 @@ impl DiaryKind {
             Self::Film => "film",
             Self::Episode => "episode",
             Self::Book => "book",
+            Self::Unknown => "unknown",
         }
     }
 }

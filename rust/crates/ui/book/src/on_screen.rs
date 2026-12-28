@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.367358
-+ Revised: 	2026/12/25 10:20:09.172121
++ Revised: 	2026/12/28 05:36:14.069478
 */
 
 //! The films and series made from the book.
@@ -98,7 +98,7 @@ pub fn OnScreen(title: i64) -> Element {
 
 const fn fit_label(fit: AdaptationMatch) -> Option<&'static str> {
     match fit {
-        AdaptationMatch::Direct => None,
+        AdaptationMatch::Direct | AdaptationMatch::Unknown => None,
         AdaptationMatch::Part => Some("Based on part of this book"),
         AdaptationMatch::Whole => Some("Based on the full work"),
     }

@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:42:16.783916
-+ Revised: 	2026/12/25 13:43:03.608850
++ Revised: 	2026/12/28 05:36:13.035517
 */
 
 //! The Flet app's saved session on Android, as `flutter_secure_storage` 10.0.0 (Renar 0.22) to 10.3.1 kept it: the
 //! token under AES/GCM in one settings file, and that AES key, wrapped by an RSA key of the Android Keystore, in
 //! another. Only the token is taken. The old copy goes once this app has a session that reads back; when anything
-//! fails it stays, and the reader signs in.
+//! fails it stays for the next starts to try again, and the reader signs in.
 
 use std::fs;
 use std::io::{self, ErrorKind};
@@ -16,6 +16,7 @@ use std::path::Path;
 use renar_platform_vault::Secret;
 
 use super::xml::{attribute, plain};
+use crate::store::contents;
 
 /// Next to the app's own files.
 const PREFS: &str = "../shared_prefs";
@@ -90,17 +91,38 @@ pub fn has_session(folder: &Path) -> bool {
     folder.join(PREFS).join(VALUES).is_file()
 }
 
-/// Makes the session saved beside `folder` this app's, unless it has one already.
-pub fn hand_over(folder: &Path, phone: &impl Phone) {
+/// Makes the session saved beside `folder` this app's, unless it has one already. Answers whether nothing is left to
+/// try.
+pub fn hand_over(folder: &Path, phone: &impl Phone) -> bool {
     if !has_session(folder) {
-        return;
+        return true;
     }
     let prefs = folder.join(PREFS);
     match take(&prefs, phone) {
         Ok(true) => remove(&prefs, phone),
         Ok(false) => tracing::info!("the old app had no session"),
-        Err(error) => tracing::error!(%error, "the old app's session couldn't be taken over"),
+        Err(error) => {
+            tracing::error!(%error, "the old app's session couldn't be taken over");
+            return false;
+        }
     }
+    true
+}
+
+/// Deletes the old copy beside `folder` once this app has a session of its own, and never takes it over. Answers whether
+/// none is left.
+pub fn forget(folder: &Path, phone: &impl Phone) -> bool {
+    if !has_session(folder) {
+        return true;
+    }
+    let own = phone.load().unwrap_or_else(|error| {
+        tracing::warn!(%error, "whether the app has a session isn't known");
+        None
+    });
+    if own.is_some() {
+        remove(&folder.join(PREFS), phone);
+    }
+    !has_session(folder)
 }
 
 /// Whether this app now has a session: its own, else the old app's.
@@ -126,12 +148,18 @@ fn take(prefs: &Path, phone: &impl Phone) -> Result<bool, String> {
 
 /// The encrypted token and its key, or `None` when nobody was signed in.
 fn sealed(prefs: &Path) -> io::Result<Option<Sealed>> {
-    let Some(token) = text_of(&fs::read_to_string(prefs.join(VALUES))?, TOKEN) else {
+    let Some(token) = text_of(&text_in(&prefs.join(VALUES))?, TOKEN) else {
         return Ok(None);
     };
-    let key = text_of(&fs::read_to_string(prefs.join(KEYS))?, KEY)
+    let key = text_of(&text_in(&prefs.join(KEYS))?, KEY)
         .ok_or_else(|| io::Error::other("its key is missing"))?;
     Ok(Some(Sealed { key, token }))
+}
+
+/// The text of `file`, which has to be there.
+fn text_in(file: &Path) -> io::Result<String> {
+    let text = contents(file)?.ok_or(ErrorKind::NotFound)?;
+    Ok(String::from_utf8_lossy(&text).into_owned())
 }
 
 /// The text saved as `name` in one of Android's settings files.

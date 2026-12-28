@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.587409
-+ Revised: 	2026/12/25 02:50:29.587409
++ Revised: 	2026/12/28 05:36:14.300133
 */
 
 //! Marking the next episode watched, from Home's cards or the library's menu, without opening the show.
@@ -20,7 +20,7 @@ use crate::wording::media::has_ended;
 /// # Errors
 /// [`ApiError`] as any call; the episode may be marked and only its entry unread.
 pub async fn mark_next(api: &Api, entry: &Entry) -> Result<Entry, ApiError> {
-    if entry.media_type == Kind::Film {
+    if matches!(entry.media_type, Kind::Film | Kind::Unknown) {
         return api.change_entry(entry.id, &finished()).await;
     }
     let (Some(season), Some(episode)) = (entry.next_season, entry.next_episode) else {

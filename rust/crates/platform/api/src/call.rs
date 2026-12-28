@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.696725
-+ Revised: 	2026/12/27 23:00:17.110422
++ Revised: 	2026/12/28 05:36:11.645658
 */
 
 //! One request being put together, and its answer.
@@ -26,6 +26,8 @@ pub(crate) const FILE: Duration = Duration::from_mins(30);
 pub(crate) enum Bearer<'a> {
     /// The signed-in reader, or nobody when signed out.
     Session,
+    /// The signed-in reader, asking for another token for the session, with `Memory::renewal` held.
+    Renewal,
     /// Nobody, also when there is a session.
     Nobody,
     /// Someone half way through signing in.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.786595
-+ Revised: 	2026/12/27 23:00:17.330360
++ Revised: 	2026/12/28 05:36:12.257445
 */
 
 //! The server's news: one open stream a session, which names what changed on any of the reader's devices.
@@ -205,8 +205,21 @@ impl Api {
         heard(event);
     }
 
+    /// The server's answer to opening a connection. One refused because the token was replaced meanwhile is asked for
+    /// again with the new one.
     async fn stream(&self) -> Result<Response, ApiError> {
-        let token = self.memory().session().token.unwrap_or_default();
+        loop {
+            let session = self.memory().session();
+            let token = session.token.as_deref().unwrap_or_default();
+            let answer = self.stream_as(token).await?;
+            let refused = answer.status() == StatusCode::UNAUTHORIZED;
+            if !refused || self.memory().renewed(&session).await.is_none() {
+                return Ok(answer);
+            }
+        }
+    }
+
+    async fn stream_as(&self, token: &str) -> Result<Response, ApiError> {
         let request = self
             .http()
             .get(format!("{}/events", self.address()))

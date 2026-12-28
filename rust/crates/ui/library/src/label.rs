@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.730995
-+ Revised: 	2026/12/26 19:40:37.714044
++ Revised: 	2026/12/28 05:36:14.790943
 */
 
 //! What a title on the shelf says about itself: where the reader is in it, and its status.
@@ -60,7 +60,7 @@ impl EpisodeStyle {
 /// The small line over a title's name: the episode or the page the reader is at, else the status.
 pub fn place(entry: &Entry, style: EpisodeStyle, lang: Lang) -> String {
     let place = match entry.media_type {
-        Kind::Film => None,
+        Kind::Film | Kind::Unknown => None,
         Kind::TvShow => entry
             .current_season
             .zip(entry.current_episode)

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 18:59:30.136675
-+ Revised: 	2026/12/26 19:45:04.994855
++ Revised: 	2026/12/28 05:36:11.525602
 */
 
 //! How far the reader is in a title, counted the same way on every screen: an episode that hasn't aired isn't one they
@@ -95,7 +95,7 @@ impl Facts {
     fn bar(&self) -> Option<Progress> {
         let share = match (self.kind, self.status) {
             (_, Status::Completed) => 1.0,
-            (Kind::Film, _) | (Kind::TvShow, Status::WantToWatch) => return None,
+            (Kind::Film | Kind::Unknown, _) | (Kind::TvShow, Status::WantToWatch) => return None,
             (Kind::TvShow, _) => self.episodes?.share(),
             (Kind::Book, _) => {
                 let (read, last) = self.pages;

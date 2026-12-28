@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.626831
-+ Revised: 	2026/12/25 10:20:10.230458
++ Revised: 	2026/12/28 05:36:15.220357
 */
 
 //! One watch in the diary.
@@ -39,6 +39,7 @@ fn subtitle(entry: &DiaryEntry, style: EpisodeStyle, words: Words) -> String {
     let (season, episode) = match entry.kind {
         DiaryKind::Film => return words.tr("Film").to_owned(),
         DiaryKind::Book => return words.tr("Book").to_owned(),
+        DiaryKind::Unknown => return words.tr("Other").to_owned(),
         DiaryKind::Episode => (entry.season, entry.episode),
     };
     let (season, episode) = (season.unwrap_or_default(), episode.unwrap_or_default());

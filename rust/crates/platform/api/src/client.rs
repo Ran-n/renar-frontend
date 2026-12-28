@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/28 04:18:25.888759
++ Revised: 	2026/12/28 05:36:12.062823
 */
 
 //! The one client every request goes through: its session, its retries, and what the last writes were.
@@ -169,17 +169,17 @@ impl Api {
 
     /// Starts the session of `token`.
     pub(crate) fn enter(&self, token: String) {
-        self.save(&token);
+        self.save(token.clone());
         self.memory().begin(Some(token));
     }
 
     /// Goes on with `token`, which the server gave in place of the session's.
     pub(crate) fn renew(&self, token: String) {
-        self.save(&token);
+        self.save(token.clone());
         self.memory().renew(token);
     }
 
-    fn save(&self, token: &str) {
+    fn save(&self, token: String) {
         if self.0.saved {
             token::save(token);
         }
@@ -262,7 +262,8 @@ impl Api {
     }
 
     /// Sends `request` and reads the whole answer. A session's request is sent again when its token was replaced
-    /// meanwhile (a password change), and answers [`ApiError::SessionOver`] when the session ended meanwhile.
+    /// meanwhile (a password change), and answers [`ApiError::SessionOver`] when the session ended meanwhile. The server
+    /// refuses the old token before the new one is here, so a refusal waits for a change that is under way.
     pub(crate) async fn exchange(
         &self,
         request: Request,
@@ -271,20 +272,22 @@ impl Api {
         let _writing = self.note_write(&request);
         let before = self.memory().session();
         let mut token = match bearer {
-            Bearer::Session => before.token.clone(),
+            Bearer::Session | Bearer::Renewal => before.token.clone(),
             Bearer::Nobody => None,
             Bearer::Proof(proof) => Some(proof.to_owned()),
         };
         let spare = request.try_clone();
         let mut answer = self.send(request, token.as_deref()).await;
-        if !matches!(bearer, Bearer::Session) {
+        if !matches!(bearer, Bearer::Session | Bearer::Renewal) {
             return answer;
         }
-        let now = self.memory().session();
-        let replaced = now.number == before.number && now.token.is_some() && now.token != token;
-        if let (true, true, Some(spare)) = (replaced, refuses_session(&answer), spare) {
-            token.clone_from(&now.token);
-            answer = self.send(spare, token.as_deref()).await;
+        if matches!(bearer, Bearer::Session)
+            && refuses_session(&answer)
+            && let Some(new) = self.memory().renewed(&before).await
+            && let Some(spare) = spare
+        {
+            answer = self.send(spare, Some(&new)).await;
+            token = Some(new);
         }
         let now = self.memory().session();
         if now.number != before.number || (refuses_session(&answer) && now.token != token) {

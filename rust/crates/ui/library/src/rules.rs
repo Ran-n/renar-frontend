@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132942
-+ Revised: 	2026/12/26 19:40:37.806731
++ Revised: 	2026/12/28 05:36:14.883945
 */
 
 //! What the menu of a title may do: the statuses it can go to, and what asks before it is done.
@@ -29,7 +29,7 @@ pub fn next_statuses(entry: &Entry) -> Vec<Status> {
         Status::WantToWatch => &[Status::Watching, Status::Dropped],
         Status::Watching => &[Status::Paused, Status::Completed, Status::Dropped],
         Status::Paused => &[Status::Completed, Status::Dropped],
-        Status::Completed | Status::Dropped => &[],
+        Status::Completed | Status::Dropped | Status::Unknown => &[],
     };
     let offered = |status: &Status| *status != Status::Completed || !goes_on(entry);
     next.iter().copied().filter(offered).collect()

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 05:34:27.215786
++ Revised: 	2026/12/28 05:36:10.826165
 -->
 
 # Design decisions
@@ -317,6 +317,12 @@ new token.
 **Why:** a slow answer that landed after signing out refilled the result cache
 the sign-out had emptied, so the next account's first paint showed the
 previous one's data, and a late 401 of the old token signed the new one out.
+
+**In the Rust app** a 401 also waits for a password change that is under way
+(`Memory::renewal`, `rust/crates/platform/api/src/session.rs`), because the
+server refuses the old token before the new one has arrived. The server's news
+open again with the new token in the same way. Only the change itself doesn't
+wait: its own 401 is a mistyped password.
 
 ### Comment threads load after the embedding page paints
 
@@ -1516,10 +1522,11 @@ update that runs without a window only logs it.
 
 ### A crash is logged without what it was about (Rust app)
 
-`rust/crates/app/renar/src/crash.rs` logs each panic with its place and its backtrace, then lets it go on as before. A
+`rust/crates/app/renar/src/crash.rs` logs each panic with its place and its backtrace; what then becomes of the program is as without it. A
 message is cut where it starts to quote: an error's own text can hold the address of a search, and a text cut in the wrong
 place is quoted whole, which may be a comment. A release has no names in its backtrace, so the address of one known
-function goes along.
+function goes along. A release prints the cut message too, and not Rust's own whole one: on Android what is printed is in
+the phone's log.
 
 ### Nothing of the app goes to Google's backup (Rust app)
 
@@ -1756,6 +1763,12 @@ filesystem access to the app's data directory, which on a rooted Android device
 or a macOS sandbox escape is trivially attainable. The OS keystore gives
 hardware-backed encryption at rest with no meaningful usability cost (same
 async API, same single-field round-trip).
+
+**The Rust app** writes to the store on one thread of its own, in the order asked
+(`rust/crates/platform/vault/src/queue.rs`): Windows takes about 25 ms to save a secret, which held up the screen, and
+with a single queue a slow save can't come after the sign-out that followed it. Closing the app waits for the queue
+(`Settings::flush`). A token that can't be deleted is tried again after a moment and then replaced by an empty one,
+which counts as none (`Secret::erase`), so a failed sign-out no longer signs the next start in.
 
 ### Session restore: 401 clears the token; network errors do not
 
@@ -2230,6 +2243,14 @@ its version unauthenticated at `/` for reachability checks. The backend's
 `/admin` panel (HTTP-Basic, not tied to user accounts) already covers real
 admin needs; adding a per-user admin role to the `User` model just to gate
 a version string would be schema/auth churn for no security benefit.
+
+### A word only a newer server knows doesn't lose the answer (Rust app)
+
+Kinds of title, statuses and the like are enums, and one unknown word used to make a whole library unreadable. In a
+field that always has one, such a word is `Unknown`: the row is shown as "Other", with a plain icon, and it is in no list
+of choices. In a field that may be empty (where something was watched, how its date is known) it is none. The
+row stays because pages are counted by their rows. `rust/scripts/wire.py` (`GROWS`) names the enums; those of answers
+the app doesn't read have none of this.
 
 ## Navigation
 

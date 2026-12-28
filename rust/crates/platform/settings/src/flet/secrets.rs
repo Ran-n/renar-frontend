@@ -1,15 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:15.409662
-+ Revised: 	2026/12/25 13:52:15.409662
++ Revised: 	2026/12/28 05:36:13.360525
 */
 
 //! The Flet app's saved session on Windows: `flutter_secure_storage.dat` beside its settings, one JSON object of
 //! texts that Windows encrypted for this user (DPAPI, no extra secret). Only the session's token is taken: the account
 //! kept beside it is fetched again, and a confirmation code's address lasts minutes.
 
-use std::fs;
-use std::io::{self, ErrorKind};
+use std::io;
 use std::path::Path;
 use std::ptr::{null, null_mut};
 
@@ -20,32 +19,32 @@ use windows_sys::Win32::Security::Cryptography::{
     CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptUnprotectData,
 };
 
+use crate::store::contents;
+
 const FILE: &str = "flutter_secure_storage.dat";
 /// The Flet app's name for the session's token.
 const TOKEN: &str = "renar.token";
 /// Where this app keeps it (`platform/api/src/token.rs` reads the same name).
 const SESSION: Secret = Secret("session");
 
-/// The token of the session saved in `folder`; `None` when there is none or it can't be read (logged, never the
-/// content).
-pub fn token(folder: &Path) -> Option<String> {
-    let sealed = match fs::read(folder.join(FILE)) {
-        Ok(sealed) => sealed,
-        Err(error) if error.kind() == ErrorKind::NotFound => return None,
-        Err(error) => {
-            tracing::error!(%error, "the old app's session can't be read");
-            return None;
-        }
+/// The token of the session saved in `folder`; `None` when there is none. The error never holds the content.
+pub fn token(folder: &Path) -> Result<Option<String>, String> {
+    let sealed =
+        contents(&folder.join(FILE)).map_err(|error| format!("it can't be read: {error}"))?;
+    let Some(sealed) = sealed else {
+        return Ok(None);
     };
-    let plain = opened(&sealed)
-        .inspect_err(|error| tracing::error!(%error, "Windows couldn't open the old app's session"))
-        .ok()?;
+    let plain = opened(&sealed).map_err(|error| format!("Windows couldn't open it: {error}"))?;
     let Ok(Value::Object(secrets)) = serde_json::from_slice(&plain) else {
-        tracing::error!("the old app's session isn't what it used to write");
-        return None;
+        return Err("it isn't what the old app used to write".to_owned());
     };
-    let token = secrets.get(TOKEN)?.as_str()?;
-    (!token.is_empty()).then(|| token.to_owned())
+    let token = secrets.get(TOKEN).and_then(Value::as_str);
+    Ok(token.filter(|token| !token.is_empty()).map(str::to_owned))
+}
+
+/// This app's own session.
+pub fn own() -> Result<Option<String>, String> {
+    SESSION.load().map_err(|error| error.to_string())
 }
 
 /// Keeps `token` as this app's session.
@@ -152,19 +151,38 @@ pub mod tests {
     fn the_saved_session_s_token_is_read() {
         let folder = tempfile::tempdir().expect("a folder");
         write_secrets(folder.path(), &signed_in("made-up-token"));
-        assert_eq!(token(folder.path()), Some("made-up-token".to_owned()));
+        assert_eq!(token(folder.path()), Ok(Some("made-up-token".to_owned())));
     }
 
     #[test]
-    fn no_file_a_damaged_one_or_one_without_a_session_gives_none() {
+    fn a_file_an_antivirus_holds_for_a_moment_is_read_after_it() {
+        use std::os::windows::fs::OpenOptionsExt;
+
         let folder = tempfile::tempdir().expect("a folder");
-        assert_eq!(token(folder.path()), None);
+        write_secrets(folder.path(), &signed_in("made-up-token"));
+        let mut alone = std::fs::File::options();
+        let held = alone
+            .read(true)
+            .share_mode(0)
+            .open(folder.path().join(FILE));
+        let held = held.expect("nobody else has it");
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(60));
+            drop(held);
+        });
+        assert_eq!(token(folder.path()), Ok(Some("made-up-token".to_owned())));
+    }
+
+    #[test]
+    fn no_file_or_one_without_a_session_gives_none_and_a_damaged_one_an_error() {
+        let folder = tempfile::tempdir().expect("a folder");
+        assert_eq!(token(folder.path()), Ok(None));
         std::fs::write(folder.path().join(FILE), b"not what Windows wrote").expect("written");
-        assert_eq!(token(folder.path()), None);
+        assert!(token(folder.path()).is_err());
         write_secrets(
             folder.path(),
             r#"{"renar.confirm_code_email": "reader@example.com"}"#,
         );
-        assert_eq!(token(folder.path()), None);
+        assert_eq!(token(folder.path()), Ok(None));
     }
 }

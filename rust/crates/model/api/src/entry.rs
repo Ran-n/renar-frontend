@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:11.160607
-+ Revised: 	2026/12/26 19:40:37.138202
++ Revised: 	2026/12/28 05:36:11.395403
 */
 
 //! One title in the reader's library.
@@ -14,6 +14,7 @@ impl From<CatalogKind> for Kind {
             CatalogKind::Film => Self::Film,
             CatalogKind::Series => Self::TvShow,
             CatalogKind::Book => Self::Book,
+            CatalogKind::Unknown => Self::Unknown,
         }
     }
 }
@@ -24,6 +25,7 @@ impl From<Kind> for CatalogKind {
             Kind::Film => Self::Film,
             Kind::TvShow => Self::Series,
             Kind::Book => Self::Book,
+            Kind::Unknown => Self::Unknown,
         }
     }
 }
@@ -47,6 +49,7 @@ impl Status {
             Self::Paused => "Paused",
             Self::Completed => "Finished",
             Self::Dropped => "Dropped",
+            Self::Unknown => "Other",
         }
     }
 
@@ -73,6 +76,8 @@ impl Entry {
 
 #[cfg(test)]
 mod tests {
+    use crate::{DiaryEntry, DiaryKind, EditionSource, WatchScreen};
+
     use super::*;
 
     fn show(status: &str, watched: i32) -> Entry {
@@ -83,6 +88,42 @@ mod tests {
             "updated_at": "2026-12-24T21:15:30+01:00", "extra": "ignored"
         }))
         .expect("a library entry")
+    }
+
+    #[test]
+    fn what_a_newer_server_calls_something_leaves_the_rest_of_a_list_readable() {
+        let entry = |kind: &str, status: &str, source: &str| {
+            serde_json::json!({
+                "id": 1, "media_type": kind, "title": "A", "display_title": "A", "status": status,
+                "is_favorite": false, "episodes_watched": 0, "edition_source": source,
+                "created_at": "2026-12-24T20:15:30Z", "updated_at": "2026-12-24T20:15:30Z"
+            })
+        };
+        let list = serde_json::json!([
+            entry("concert", "attended", "cover"),
+            entry("book", "watching", "isbn")
+        ]);
+        let list: Vec<Entry> = serde_json::from_value(list).expect("a library");
+        let words = |entry: &Entry| (entry.media_type, entry.status, entry.edition_source);
+        assert_eq!(words(&list[0]), (Kind::Unknown, Status::Unknown, None));
+        let isbn = Some(EditionSource::Isbn);
+        assert_eq!(words(&list[1]), (Kind::Book, Status::Watching, isbn));
+        assert_eq!(list[0].status.label_of(list[0].media_type), "Other");
+    }
+
+    #[test]
+    fn a_watch_somewhere_new_is_one_with_no_place() {
+        let watch = |screen: &str| {
+            let watch = serde_json::json!({
+                "type": "visit", "item_id": 1, "title_id": 2, "media_type": "museum", "title": "A",
+                "watched_at": "2026-12-24T20:15:30Z", "date_origin": "guessed", "screen": screen
+            });
+            serde_json::from_value::<DiaryEntry>(watch).expect("a watch")
+        };
+        let new = watch("glasses");
+        let known = (new.kind, new.date_origin, new.screen);
+        assert_eq!(known, (DiaryKind::Unknown, None, None));
+        assert_eq!(watch("tv").screen, Some(WatchScreen::Tv));
     }
 
     #[test]

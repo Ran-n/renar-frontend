@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.622072
-+ Revised: 	2026/12/27 23:47:00.861859
++ Revised: 	2026/12/28 05:36:13.956391
 */
 
 //! The account as the server last answered it, kept for a start the server can't answer. It is personal, so it is in the
@@ -9,7 +9,7 @@
 
 use renar_model_api::User;
 use renar_platform_settings::Settings;
-use renar_platform_vault::Secret;
+use renar_platform_vault::{Secret, later, settle};
 use renar_ui_shared::Screen;
 
 use crate::account::first_screen;
@@ -17,7 +17,7 @@ use crate::account::first_screen;
 const ACCOUNT: Secret = Secret("account");
 const OPENS_HOME: &str = "renar.opens_home";
 
-/// Keeps `user` for the next start.
+/// Keeps `user` for the next start. The secret store is written in the background.
 pub fn save(user: &User, settings: &Settings) {
     settings.set(OPENS_HOME, &(first_screen(user) == Screen::Home));
     let text = match serde_json::to_string(user) {
@@ -27,14 +27,17 @@ pub fn save(user: &User, settings: &Settings) {
     if cfg!(test) {
         return; // the store is this computer's own
     }
-    if let Err(error) = ACCOUNT.save(&text) {
-        tracing::warn!(%error, "could not keep the account for a start without the server");
-    }
+    later(move || {
+        if let Err(error) = ACCOUNT.save(&text) {
+            tracing::warn!(%error, "could not keep the account for a start without the server");
+        }
+    });
 }
 
 /// The account kept, if there is one that can be read.
 #[must_use]
 pub fn load() -> Option<User> {
+    settle();
     let text = ACCOUNT.load().unwrap_or_else(|error| {
         tracing::warn!(%error, "could not read the account kept");
         None
@@ -51,9 +54,11 @@ pub fn load() -> Option<User> {
 /// Forgets it: signed out.
 pub fn forget(settings: &Settings) {
     settings.remove(OPENS_HOME);
-    if let Err(error) = ACCOUNT.forget() {
-        tracing::error!(%error, "could not forget the account kept");
-    }
+    later(|| {
+        if let Err(error) = ACCOUNT.erase() {
+            tracing::error!(%error, "could not forget the account kept");
+        }
+    });
 }
 
 /// The screen a saved session opens with, before anything answers.

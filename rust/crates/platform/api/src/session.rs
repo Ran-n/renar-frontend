@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.631345
-+ Revised: 	2026/12/25 14:19:34.165884
++ Revised: 	2026/12/28 05:36:12.374099
 */
 
 //! Who the app is signed in as, and which answers still belong to them.
@@ -9,6 +9,8 @@
 use std::fmt;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
+
+use tokio::sync::{Mutex as Turn, MutexGuard as Held};
 
 /// How long after a write of this session the server's news of a change still counts as its echo.
 const ECHO: Duration = Duration::from_secs(3);
@@ -58,7 +60,10 @@ struct State {
 
 /// What the client remembers between requests.
 #[derive(Default)]
-pub(crate) struct Memory(Mutex<State>);
+pub(crate) struct Memory {
+    state: Mutex<State>,
+    renewal: Turn<()>,
+}
 
 impl Memory {
     pub(crate) fn with_token(token: Option<String>) -> Self {
@@ -68,7 +73,7 @@ impl Memory {
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn session(&self) -> Session {
@@ -85,6 +90,21 @@ impl Memory {
     /// The same session goes on with another token.
     pub(crate) fn renew(&self, token: String) {
         self.state().session.token = Some(token);
+    }
+
+    /// Held by the call that gets the session another token, from before it is sent until the token is here: the server
+    /// may refuse the old one meanwhile.
+    pub(crate) async fn renewal(&self) -> Held<'_, ()> {
+        self.renewal.lock().await
+    }
+
+    /// The token the session `before` goes on with in place of its own, which the server refused; `None` when it has no
+    /// other. Waits for a [`Self::renewal`] under way.
+    pub(crate) async fn renewed(&self, before: &Session) -> Option<String> {
+        drop(self.renewal().await);
+        let now = self.session();
+        let new = now.token.filter(|_| now.number == before.number)?;
+        (Some(&new) != before.token.as_ref()).then_some(new)
     }
 
     /// Notes a write until the guard goes, also when its request is dropped half way.

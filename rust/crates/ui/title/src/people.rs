@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.693160
-+ Revised: 	2026/12/25 15:42:57.641451
++ Revised: 	2026/12/28 05:36:15.539239
 */
 
 //! Rows of people and of linked titles.
@@ -133,7 +133,7 @@ fn Linked(link: Adaptation) -> Element {
     let words = use_words();
     let nav = use_context::<Nav>();
     let fit = match link.fit {
-        AdaptationMatch::Direct => None,
+        AdaptationMatch::Direct | AdaptationMatch::Unknown => None,
         AdaptationMatch::Part => Some(words.tr("Based on part of this book")),
         AdaptationMatch::Whole => Some(words.tr("Based on the full work")),
     };

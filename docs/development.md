@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/28 05:34:27.586615
++ Revised: 	2026/12/28 05:36:11.015927
 -->
 
 # Development guide
@@ -127,7 +127,7 @@ RENAR_API_URL=http://127.0.0.1:8000 cargo run -p renar-rust --features desktop
 its settings in `%LOCALAPPDATA%\Renar trial` and its session under `renar-trial/`, apart from the installed app's.
 
 **The log:** a Windows release writes `renar.log` in `%LOCALAPPDATA%\Renar` (1 MB, and the one before it in
-`renar.old.log`), crashes included. `LOG_LEVEL=debug` tells more. Other builds write to the terminal, and Android to its own log.
+`renar.old.log`), crashes included. While another program holds either file it grows to 4 MB at most. `LOG_LEVEL=debug` tells more. Other builds write to the terminal, and Android to its own log.
 
 **A test APK** for one CPU, signed with Android's debug key, under its own id (`app.renar.rust`) so it installs
 beside the released app:
@@ -239,11 +239,12 @@ The first start takes over what the Flet program left, once, and only when the n
 
 - **Android:** the settings (`FlutterSharedPreferences.xml`) and the saved session, which the old app's plugin kept
   encrypted with a key in Android's keystore. The old files and the key are deleted once the session is in the new
-  vault. If it can't be read, the app opens at sign-in. Settings that are there and can't be read are left for the next
+  vault. If it can't be read, the app opens at sign-in, and tries again at the next two starts unless somebody signs in
+  meanwhile; what is left of it is deleted once the app has a session of its own. Settings that are there and can't be read are left for the next
   start, and nothing is written or deleted meanwhile.
 - **Windows:** the settings (`%APPDATA%\Breren\Renar\shared_preferences.json`, the keys starting `renar.`) and the
   session (`flutter_secure_storage.dat` beside it, which Windows decrypts for the same user), which goes into Windows
-  Credential Manager. Both old files stay, because the old program is still on the disk and can be opened. The new
+  Credential Manager, with the same tries. Both old files stay, because the old program is still on the disk and can be opened. The new
   program's own settings are `%LOCALAPPDATA%\Renar\settings.json`; a damaged file is kept once beside it, as
   `settings.damaged.json`.
 

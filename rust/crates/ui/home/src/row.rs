@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.739220
-+ Revised: 	2026/12/25 02:50:29.739220
++ Revised: 	2026/12/28 05:36:14.412758
 */
 
 //! A row of the rest that is under way. As with the large card, the setting's preview draws it without [`Actions`].
@@ -50,7 +50,7 @@ pub fn Row(face: Face, colours: ProgressColours, actions: Option<Actions>) -> El
 #[component]
 fn WatchIcon(kind: Kind, actions: Option<Actions>) -> Element {
     let words = use_words();
-    let name = if kind == Kind::Film {
+    let name = if matches!(kind, Kind::Film | Kind::Unknown) {
         words.tr("Mark as watched")
     } else {
         words.tr("Watched next episode")

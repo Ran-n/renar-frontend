@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 05:34:26.456000
++ Revised: 	2026/12/28 05:36:10.685559
 -->
 
 # Changelog
@@ -52,6 +52,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The development guide publishes the server first, and says which step reaches whom
 - The home page, not published yet, brings its own fonts instead of asking Google for them, and keeps its sections apart on a phone
 - The privacy policy says how long login times, request counts and one-time codes are kept, and what turning on an authenticator does and keeps
+- Changing the password no longer signs out the device it was changed on, which happened when something else was loading at that moment, and live updates go on afterwards
+- Signing out holds at the next start also when the system refuses at first to delete the saved session
+- The session of the app before 0.31 is tried again on the next two starts when it couldn't be taken over at the first, unless somebody signs in meanwhile. On Android what is left of it is deleted after signing in
+- Saving something of the account no longer holds up the screen for a moment on Windows
+- On Android, choosing a file from an app that doesn't tell its name no longer closes Renar
+- On Android, a "Save as" that fails no longer deletes an older file that was chosen to be replaced
+- A crash on Android no longer leaves what it was about in the phone's log
+- The Windows log goes on when another program holds it as it gets full, instead of losing every line, and never grows past 4 MB
+- Pictures shown on a device with no room to keep them no longer fill the memory
+- A kind of title or a status that only a newer server knows is shown as "Other", instead of leaving the whole library, diary or list empty
+- A release can't be built for a server on the same computer
 - The flame icon's right side was drawn out of its place
 - The user guide says how a Windows copy updates, which it can do since 0.31.0
 - The design decisions say how the Rust app updates itself on Windows, and why the administrator step checks the installer again

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.397885
-+ Revised: 	2026/12/28 05:51:23.869282
++ Revised: 	2026/12/28 12:19:21.521859
 */
 
 //! Going to the next episode or the one before, by sliding a finger or a pen across the page. A mouse that is dragged
@@ -52,14 +52,40 @@ async fn is_in_a_field((x, y): (f64, f64)) -> bool {
     })
 }
 
-/// The number beside `episode` in its season; `None` at the season's end.
-fn beside(episodes: &[Rc<Episode>], episode: i32, way: Way) -> Option<i32> {
+/// What is beside an episode in its season.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Beside {
+    Episode(i32),
+    /// Nothing: the season ends, or begins, there.
+    Edge,
+}
+
+/// What is beside `episode` in its season; `None` when the season doesn't have it.
+fn beside(episodes: &[Rc<Episode>], episode: i32, way: Way) -> Option<Beside> {
     let at = episodes.iter().position(|other| other.episode == episode)?;
     let to = match way {
-        Way::Next => at + 1,
-        Way::Before => at.checked_sub(1)?,
+        Way::Next => Some(at + 1),
+        Way::Before => at.checked_sub(1),
     };
-    episodes.get(to).map(|episode| episode.episode)
+    let other = to.and_then(|to| episodes.get(to));
+    Some(other.map_or(Beside::Edge, |other| Beside::Episode(other.episode)))
+}
+
+/// The season beside `season`: of those `known` to the catalog, which may leave numbers out, or else the number beside it.
+/// The specials are beside nothing.
+fn season_beside(known: Option<&[i32]>, season: i32, way: Way) -> Option<i32> {
+    let Some(known) = known else {
+        let other = match way {
+            Way::Next => season + 1,
+            Way::Before => season - 1,
+        };
+        return (other > 0).then_some(other);
+    };
+    let known = known.iter().copied().filter(|number| *number > 0);
+    match way {
+        Way::Next => known.filter(|number| *number > season).min(),
+        Way::Before => known.filter(|number| *number < season).max(),
+    }
 }
 
 impl Page {
@@ -67,19 +93,17 @@ impl Page {
         let Some((season, episode)) = *self.only.peek() else {
             return;
         };
+        // while the season is on its way, or didn't come, nobody knows whether it ends here
         let here = self.episodes_of(season);
-        if let Some(number) = here.and_then(|episodes| beside(&episodes, episode, way)) {
-            self.only.set(Some((season, number)));
-            return;
+        match here.and_then(|episodes| beside(&episodes, episode, way)) {
+            None => return,
+            Some(Beside::Episode(number)) => return self.only.set(Some((season, number))),
+            Some(Beside::Edge) => {}
         }
-        let other = match way {
-            Way::Next => season + 1,
-            Way::Before => season - 1,
+        let known = self.known_seasons().await;
+        let Some(other) = season_beside(known.as_deref(), season, way) else {
+            return self.say(words().tr("No more episodes"));
         };
-        if other < 1 {
-            self.say(words().tr("No more episodes"));
-            return;
-        }
         if self.episodes_of(other).is_none() {
             self.fetch_season(other).await;
         }
@@ -97,8 +121,9 @@ impl Page {
                 self.only.set(Some((other, number)));
             }
             (None, Some(Answer::Failed)) => self.warn(words().tr("Could not load episodes")),
+            // the session ended, which leads to signing in
+            (None, None | Some(Answer::Waiting)) => {}
             (None, Some(_)) => self.say(words().tr("No more episodes")),
-            (None, None) => {} // the session ended, which leads to signing in
         }
     }
 }
@@ -137,48 +162,4 @@ pub fn Swiped(children: Element) -> Element {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::rc::Rc;
-
-    use renar_model_api::Episode;
-
-    use super::{Way, beside, slides, way};
-
-    #[test]
-    fn a_mouse_selects_text_and_goes_nowhere() {
-        assert!(slides("touch") && slides("pen"));
-        assert!(!slides("mouse") && !slides(""));
-    }
-
-    #[test]
-    fn a_fast_drag_to_the_left_goes_on_and_to_the_right_goes_back() {
-        assert_eq!(way((-120.0, 10.0), 0.2), Some(Way::Next));
-        assert_eq!(way((120.0, -10.0), 0.2), Some(Way::Before));
-    }
-
-    #[test]
-    fn a_slow_a_steep_or_a_tiny_drag_goes_nowhere() {
-        for (moved, seconds) in [
-            ((-120.0, 0.0), 1.0),
-            ((-120.0, 200.0), 0.1),
-            ((-10.0, 0.0), 0.01),
-        ] {
-            assert_eq!(way(moved, seconds), None, "{moved:?} in {seconds}");
-        }
-    }
-
-    #[test]
-    fn the_episode_beside_follows_the_list_and_not_the_numbers() {
-        let season = [1, 2, 4].map(|episode| {
-            Rc::new(Episode {
-                episode,
-                ..Episode::default()
-            })
-        });
-        assert_eq!(beside(&season, 2, Way::Next), Some(4));
-        assert_eq!(beside(&season, 4, Way::Before), Some(2));
-        assert_eq!(beside(&season, 4, Way::Next), None);
-        assert_eq!(beside(&season, 1, Way::Before), None);
-        assert_eq!(beside(&season, 9, Way::Next), None);
-    }
-}
+mod tests;

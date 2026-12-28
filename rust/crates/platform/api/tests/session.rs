@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.265955
-+ Revised: 	2026/12/28 06:06:53.159653
++ Revised: 	2026/12/28 12:19:21.023583
 */
 
 //! Whose answer it is: retries, sessions that end or change under a request, and the server's news.
@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use renar_model_api::PasswordChange;
 use renar_platform_api::{Api, ApiError, Credentials, Event};
 use serde_json::json;
-use wiremock::matchers::{header, method, path};
+use wiremock::matchers::{body_json, header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 const WHO: Credentials<'_> = Credentials {
@@ -217,6 +217,36 @@ async fn only_a_write_that_got_through_moves_home() {
     assert_eq!(api.writes_under_way(), 0);
 }
 
+/// Explore asks for its ratings with a POST: for three seconds after it what other devices changed wasn't shown.
+#[tokio::test]
+async fn a_question_sent_as_a_post_is_no_write_and_each_gets_its_own_answer() {
+    let server = MockServer::start().await;
+    for title in [1, 2] {
+        let given = json!({ title.to_string(): { "average": title, "count": 1 } });
+        let answer = ResponseTemplate::new(200).set_body_json(given);
+        Mock::given(path("/media/ratings/batch"))
+            .and(body_json(json!({ "title_ids": [title] })))
+            .respond_with(answer.set_delay(Duration::from_millis(200)))
+            .mount(&server)
+            .await;
+    }
+    let api = Api::at(&server.uri(), Some("token"));
+    let meanwhile = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        (api.writes_under_way(), api.wrote_recently())
+    };
+    let (one, two, during) =
+        futures_util::future::join3(api.ratings_of(&[1]), api.ratings_of(&[2]), meanwhile).await;
+    assert_eq!((during, api.wrote_recently()), ((0, false), false));
+    for (title, answer) in [("1", one), ("2", two)] {
+        let ratings = answer.expect("ratings");
+        assert_eq!(
+            ratings[title].average.map(|it| it.to_string()).as_deref(),
+            Some(title)
+        );
+    }
+}
+
 #[tokio::test]
 async fn the_news_is_heard_until_the_server_refuses_the_session() {
     let server = MockServer::start().await;
@@ -244,46 +274,6 @@ async fn the_news_is_heard_until_the_server_refuses_the_session() {
     let once = [Event::Library, Event::Badge];
     let again = [Event::Reconnected, Event::Library, Event::Badge];
     assert_eq!(all, [&once[..], &again].concat());
-}
-
-/// What is heard when the line answers with each of `statuses` in turn, and the reader comes back twice.
-async fn heard_on_coming_back(statuses: [u16; 3]) -> Vec<Event> {
-    let server = MockServer::start().await;
-    for status in statuses {
-        Mock::given(path("/events"))
-            .respond_with(ResponseTemplate::new(status))
-            .up_to_n_times(1)
-            .mount(&server)
-            .await;
-    }
-    let api = Api::at(&server.uri(), Some("token"));
-    let mut heard = Vec::new();
-    let coming_back = async {
-        for tries in 1..=2 {
-            // on a busy computer the line may take longer than any fixed time to be refused
-            while server.received_requests().await.map_or(0, |all| all.len()) < tries {
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-            tokio::time::sleep(Duration::from_millis(300)).await;
-            api.note_return();
-        }
-    };
-    let both = futures_util::future::join(api.listen(|event| heard.push(event)), coming_back);
-    let ended = tokio::time::timeout(Duration::from_millis(1900), both).await;
-    assert!(ended.is_ok(), "it waited its two seconds");
-    heard
-}
-
-#[tokio::test]
-async fn a_reader_who_comes_back_does_not_wait_for_the_next_try() {
-    let heard = heard_on_coming_back([503, 200, 401]).await;
-    assert_eq!(heard, [Event::Reconnected]);
-}
-
-#[tokio::test]
-async fn a_reader_who_comes_back_is_answered_when_no_line_opens() {
-    let heard = heard_on_coming_back([503, 503, 401]).await;
-    assert_eq!(heard, [Event::Unheard]);
 }
 
 /// How often a server that drops every line at once is asked by `ask`.

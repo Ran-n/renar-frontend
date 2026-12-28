@@ -2,13 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:21.194427
-Revised: 2026/12/28 07:30:18.984961
+Revised: 2026/12/28 12:19:21.908758
 
 The screens a reader looks at: statistics, the diary, badges, what comes next, the feed, the pages about the app; and
 taking everything out of Renar and bringing it back.
 """
 
 from window_backend import Account
+from window_proxy import wait_until
 from window_reader import Reader
 from window_stage import Stage
 
@@ -79,14 +80,24 @@ def _badges(reader: Reader) -> None:
     reader.sees_screen("Badge")
 
 
+def _past_is_offered(reader: Reader) -> bool:
+    """Whether the way to the past shows. The page may not yet have heard the wheel, so each look turns it again."""
+    reader.page.mouse.wheel(0, -200)
+    return reader.is_there("Load older")
+
+
 def _upcoming(reader: Reader) -> None:
     reader.tab("Upcoming")
     for kind in ("Films", "TV Shows", "All"):
         reader.press(kind)
     reader.press("All", nth=1)  # in whatever state the reader has it
-    if reader.is_there("Load older"):
-        reader.press("Load older")
-    reader.press_on(reader.page.locator(".upcoming-what:visible").first)
+    rows = reader.page.locator(".upcoming-what:visible")
+    reader.page.locator(".upcoming-list:visible").hover()
+    wait_until(lambda: _past_is_offered(reader), "the way to the past, at the top of the list")
+    to_come = rows.count()
+    reader.press("Load older")
+    wait_until(lambda: rows.count() > to_come, "what is out already")
+    reader.press_on(rows.first)
     reader.sees_screen("Episode")
 
 

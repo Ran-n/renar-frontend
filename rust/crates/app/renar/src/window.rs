@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:57:07.845970
-+ Revised: 	2026/12/28 10:41:39.718242
++ Revised: 	2026/12/28 13:58:25.498948
 */
 
 //! The window's size and place, remembered between runs under the Flet app's key. It opens where it was as long as a
@@ -89,6 +89,13 @@ impl Place {
         fits.then_some(place)
     }
 
+    /// What a window that fills `screen` goes back to: the place it was at, if that is on this screen. The keys that move a
+    /// window to another one leave the old place behind.
+    fn to_go_back_to(known: Option<Self>, screen: Area, scale: f64) -> Self {
+        let known = known.filter(|known| known.is_seen_on(screen, scale));
+        known.unwrap_or_else(|| Self::first_on(screen, scale))
+    }
+
     /// The first size in the middle of `screen`, whose pixels are `scale` times the page's.
     fn first_on(screen: Area, scale: f64) -> Self {
         let (width, height) = (FIRST.width, FIRST.height);
@@ -167,8 +174,7 @@ pub fn use_remembered() {
             }
             WindowEvent::CloseRequested => {
                 remember(&window(), &settings);
-                settings.flush();
-                unsent.send();
+                send_and_save(&unsent, &settings);
                 if unsent.is_waiting(&api) {
                     window().set_close_behavior(WindowCloseBehaviour::WindowHides);
                     let unsent = unsent.clone();
@@ -178,6 +184,14 @@ pub fn use_remembered() {
             _ => {}
         }
     });
+}
+
+/// Sends what is kept back, and has everything on this device before it returns: the app may end right after. Sending comes
+/// first, because it can change what is saved: a sign-in nobody saw the recovery codes of ends with it, and its session
+/// left in the system's store would open the account at the next start.
+fn send_and_save(unsent: &Unsent, settings: &Settings) {
+    unsent.send();
+    settings.flush();
 }
 
 /// Closes the hidden window for good once everything is sent.
@@ -195,12 +209,14 @@ fn remember(window: &Window, settings: &Settings) {
     if window.is_maximized() {
         let known = settings.get::<String>(KEY);
         let known = known.as_deref().and_then(Place::read);
-        // the very first time it may fill the screen before any place was saved
-        let first = || {
-            let monitor = window.current_monitor()?;
-            Some(Place::first_on(Area::of(&monitor), monitor.scale_factor()))
+        let place = match window.current_monitor() {
+            Some(monitor) => {
+                let (screen, scale) = (Area::of(&monitor), monitor.scale_factor());
+                Some(Place::to_go_back_to(known, screen, scale))
+            }
+            None => known,
         };
-        if let Some(place) = known.or_else(first) {
+        if let Some(place) = place {
             place.filling_the_screen().save(settings);
         }
         return;
@@ -222,9 +238,15 @@ fn remember(window: &Window, settings: &Settings) {
 
 #[cfg(test)]
 mod tests {
-    use renar_platform_settings::Settings;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
 
-    use super::{Area, KEY, Place};
+    use dioxus::prelude::*;
+    use renar_platform_settings::Settings;
+    use renar_ui_shared::{unsent, use_unsent};
+
+    use super::{Area, KEY, Place, send_and_save};
 
     const SCREEN: Area = Area {
         left: 0.0,
@@ -253,6 +275,44 @@ mod tests {
     fn the_first_place_is_the_middle_of_the_screen_at_any_scale() {
         assert_eq!(Place::first_on(SCREEN, 1.0), at(720.0, 115.0));
         assert_eq!(Place::first_on(SCREEN, 1.5), at(600.0, 0.0));
+    }
+
+    /// A write to the secret store that takes its time.
+    fn write_slowly(done: Arc<AtomicBool>) {
+        renar_platform_vault::later(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            done.store(true, Ordering::SeqCst);
+        });
+    }
+
+    /// The sign-in without its codes was forgotten in the background, which the end of the app could cut short.
+    #[test]
+    fn what_sending_leaves_to_be_saved_is_saved_before_the_window_closes() {
+        fn app() -> Element {
+            let done = use_context_provider(|| Arc::new(AtomicBool::new(false)));
+            use_unsent(move |()| write_slowly(done.clone()));
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            send_and_save(&unsent(), &Settings::default());
+            assert!(consume_context::<Arc<AtomicBool>>().load(Ordering::SeqCst));
+        });
+    }
+
+    /// It opened on the first screen, though it had been left filling the second.
+    #[test]
+    fn a_window_filling_another_screen_goes_back_to_a_place_on_that_one() {
+        let second = Area {
+            left: 1920.0,
+            ..SCREEN
+        };
+        let known = Some(at(10.0, 20.0).filling_the_screen());
+        assert_eq!(Some(Place::to_go_back_to(known, SCREEN, 1.0)), known);
+        let moved = Place::to_go_back_to(known, second, 1.0);
+        assert_eq!(moved, at(2640.0, 115.0));
+        assert_eq!(Place::to_go_back_to(None, SCREEN, 1.0), at(720.0, 115.0));
     }
 
     #[test]

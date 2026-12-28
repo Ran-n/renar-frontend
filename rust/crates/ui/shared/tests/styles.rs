@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:56:32.643287
-+ Revised: 	2026/12/28 07:30:15.407058
++ Revised: 	2026/12/28 12:19:21.337611
 */
 
 //! The stylesheet runs on Chrome 83, the stock `WebView` of an Android 11 phone that never updated it. It drops a rule it
@@ -113,6 +113,34 @@ fn no_text_takes_its_colour_from_a_fill() {
         let fill = colours.find(|name| FILLS.iter().any(|fill| name.starts_with(fill)));
         assert!(is_drawing || fill.is_none(), "{fill:?} in {rule}");
     }
+}
+
+/// A surface with a colour of its own is measured with the text made for it (model/theme/tests/looks.rs). What the page
+/// around it happens to give may not read there: "Try again" under an error had the grey of the error, at 3.45 to 1.
+#[test]
+fn a_filled_surface_names_the_colour_of_its_text() {
+    let rules = rules();
+    let split = |rule: &str| {
+        let (selector, body) = rule.split_once('{')?;
+        Some((selector.trim().to_owned(), body.to_owned()))
+    };
+    let rules: Vec<_> = rules.iter().filter_map(|rule| split(rule)).collect();
+    let mut checked = 0;
+    // a press lasts a moment
+    for (selector, body) in rules.iter().filter(|rule| !rule.0.contains(":active")) {
+        for role in ["primary", "secondary", "tertiary", "error"] {
+            if !body.contains(&format!("background: var(--{role}-container)")) {
+                continue;
+            }
+            checked += 1;
+            let text = format!(" color: var(--on-{role}-container)");
+            let names_it = |(other, body): &(String, String)| {
+                other.split(", ").any(|one| one == selector) && body.contains(&text)
+            };
+            assert!(rules.iter().any(names_it), "{selector} has no {text}");
+        }
+    }
+    assert!(checked > 10, "only {checked} were checked");
 }
 
 #[test]

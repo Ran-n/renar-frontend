@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.507616
-+ Revised: 	2026/12/28 09:28:27.417871
++ Revised: 	2026/12/28 12:19:21.611603
 */
 
 //! What the reader has watched of a title, and what they gave its episodes and seasons.
@@ -142,6 +142,13 @@ impl History {
                 }
             }
         }
+    }
+
+    /// How many episodes of `season` are watched.
+    pub fn watched_in(&self, season: i32) -> usize {
+        self.watched
+            .range((season, i32::MIN)..=(season, i32::MAX))
+            .count()
     }
 
     /// The watched episodes after `spot`, in its season or a later one.

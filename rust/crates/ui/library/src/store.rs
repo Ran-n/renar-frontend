@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.786035
-+ Revised: 	2026/12/28 09:28:27.136446
++ Revised: 	2026/12/28 12:19:21.250196
 */
 
 //! What the library screen has loaded. It lives above the screen.
@@ -62,6 +62,8 @@ pub struct Library {
     pub(crate) seen: CopyValue<Vec<(LibraryFilter, Vec<Row>)>>,
     /// Counts loads: an older one that answers late is dropped.
     pub(crate) load: CopyValue<u64>,
+    /// Counts the times the unread notifications were asked for, for the same.
+    count: CopyValue<u64>,
     /// The newest load hasn't answered.
     pub(crate) loading: CopyValue<bool>,
     /// The newest load or next page, which the one after it ends.
@@ -98,6 +100,7 @@ impl Library {
             marking: CopyValue::new(Vec::new()),
             seen: CopyValue::new(Vec::new()),
             load: CopyValue::new(0),
+            count: CopyValue::new(0),
             loading: CopyValue::new(false),
             task: CopyValue::new(None),
             stale: CopyValue::new(false),
@@ -224,8 +227,14 @@ impl Library {
 
     /// Asks how many notifications are unread.
     pub fn count_unread(mut self) {
+        let count = self.count.cloned() + 1;
+        self.count.set(count);
         self.go(async move {
-            match consume_context::<Api>().unread().await {
+            let unread = consume_context::<Api>().unread().await;
+            if self.count.cloned() != count {
+                return;
+            }
+            match unread {
                 Ok(unread) => self.unread.set(unread),
                 Err(error) => tracing::warn!(%error, "could not count the unread notifications"),
             }
@@ -314,9 +323,20 @@ impl Library {
             self.at_the_end.set(true);
             return;
         }
-        if !self.tail.peek().can_load() {
-            return;
+        if self.tail.peek().can_load() {
+            self.fetch_next();
         }
+    }
+
+    /// A row left: a next page on its way would start one place too far on and skip a title, so it is asked for again.
+    pub(crate) fn ask_from_the_end(self) {
+        if !self.loading.cloned() && *self.tail.peek() == Tail::Loading {
+            self.fetch_next();
+        }
+    }
+
+    /// Asks for the page after the rows there are.
+    fn fetch_next(mut self) {
         self.tail.set(Tail::Loading);
         let load = self.load.cloned();
         self.go_instead(async move {
@@ -348,77 +368,4 @@ impl Default for Library {
 }
 
 #[cfg(test)]
-mod tests {
-    use dioxus::prelude::*;
-    use renar_platform_settings::Settings;
-    use renar_ui_shared::testing::{settle, use_app};
-    use renar_ui_shared::{Change, Nav, Screen};
-
-    use super::{Library, Tail};
-
-    /// How often the shelf was asked for.
-    fn loads(dom: &VirtualDom) -> u64 {
-        dom.in_scope(ScopeId::APP, || consume_context::<Library>().load.cloned())
-    }
-
-    /// The next page was dropped for the load, and the reader at the end had to scroll away and back.
-    #[test]
-    fn a_page_on_its_way_follows_the_load_that_takes_its_place() {
-        fn app() -> Element {
-            use_app();
-            use_context_provider(Settings::default);
-            use_context_provider(Library::new);
-            rsx! {}
-        }
-        let mut dom = VirtualDom::new(app);
-        dom.rebuild_in_place();
-        dom.in_scope(ScopeId::APP, || {
-            let mut library = consume_context::<Library>();
-            library.rows.set(Some(Vec::new()));
-            library.tail.set(Tail::More);
-            library.load();
-            assert!(!library.at_the_end.cloned());
-            library.loading.set(false);
-            library.load_more();
-            library.load();
-            assert!(library.at_the_end.cloned());
-            library.start();
-            assert!(
-                !library.at_the_end.cloned(),
-                "another shelf begins at its top"
-            );
-        });
-    }
-
-    #[test]
-    fn a_change_elsewhere_loads_the_shelf_once_when_the_reader_returns() {
-        fn app() -> Element {
-            use_app();
-            use_context_provider(Settings::default);
-            use_context_provider(Library::new);
-            rsx! {}
-        }
-        let mut dom = VirtualDom::new(app);
-        dom.rebuild_in_place();
-        dom.in_scope(ScopeId::APP, || {
-            consume_context::<Nav>().go(Screen::Stats);
-            let library = consume_context::<Library>();
-            library.heard(Change::Everything);
-            library.heard(Change::Everything);
-        });
-        settle(&mut dom);
-        assert_eq!(loads(&dom), 0, "nobody sees it");
-        for _ in 0..2 {
-            dom.in_scope(ScopeId::APP, || {
-                consume_context::<Nav>().go(Screen::Library);
-                consume_context::<Library>().returned();
-            });
-            settle(&mut dom);
-        }
-        assert_eq!(loads(&dom), 1, "and only if something changed");
-        dom.in_scope(ScopeId::APP, || {
-            consume_context::<Library>().heard(Change::Everything);
-        });
-        assert_eq!(loads(&dom), 2, "an open one at once");
-    }
-}
+mod tests;

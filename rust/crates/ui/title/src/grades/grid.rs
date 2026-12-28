@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 05:31:36.282098
-+ Revised: 	2026/12/28 05:51:23.962800
++ Revised: 	2026/12/28 12:19:21.560611
 */
 
 //! What the grid of a series' grades knows: its columns, whose grades it shows, and what is still on its way.
@@ -58,6 +58,15 @@ fn lacks_episodes(seasons: &BTreeMap<i32, Answer<EpisodeList>>) -> bool {
     seasons.values().any(|answer| *answer == Answer::Failed)
 }
 
+/// Which answer about a source's grades is the newest: two loads can answer the other way round.
+#[derive(Default)]
+struct Order {
+    /// The number of the last load.
+    asked: u32,
+    /// The load each source's grades came with.
+    taken: BTreeMap<&'static str, u32>,
+}
+
 /// The grid's state, shared with everything on its screen.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Grid {
@@ -65,6 +74,7 @@ pub struct Grid {
     /// The key of the source the reader picked.
     pick: Signal<String>,
     asked: Signal<BTreeMap<&'static str, Answer<Grades>>>,
+    order: CopyValue<Order>,
     pub columns: Memo<Vec<Column>>,
     pub grades: Memo<Answer<Grades>>,
     /// Whether every season and the grades are there.
@@ -90,6 +100,7 @@ pub fn use_grid(page: &Page) -> Grid {
     let page = *page;
     let pick = use_signal(kept);
     let asked = use_signal(BTreeMap::new);
+    let order = use_hook(|| CopyValue::new(Order::default()));
     let grades = use_memo(move || {
         let source = picked(&pick.read(), entry_of(&page));
         known(&page, asked, source)
@@ -118,6 +129,7 @@ pub fn use_grid(page: &Page) -> Grid {
         page,
         pick,
         asked,
+        order,
         columns,
         grades,
         whole,
@@ -178,23 +190,33 @@ impl Grid {
     }
 
     /// Asks every source that has a request of its own.
-    pub fn ask(self) {
+    pub fn ask(mut self) {
         let Some(title) = self.page.title_id() else {
             return;
         };
+        let number = self.order.peek().asked + 1;
+        self.order.write().asked = number;
         for source in &SOURCES {
             let From::Server(ask) = source.from else {
                 continue;
             };
             let answer = ask(title);
-            let taken = async move { self.take(source.key, answer.await) };
+            let taken = async move { self.take((source.key, number), answer.await) };
             self.page.run(taken);
         }
     }
 
-    /// Takes over what the source `key` answered. What came before stays when the new answer has no grades.
-    fn take(mut self, key: &'static str, answer: Option<Answer<Grades>>) {
+    /// Takes over what the source `key` answered to the load `number`. What came before stays when the new answer has no
+    /// grades, or when it was asked for later.
+    fn take(mut self, (key, number): (&'static str, u32), answer: Option<Answer<Grades>>) {
         let Some(answer) = answer else { return };
+        let newest = self.order.peek().taken.get(key).copied();
+        if newest.is_some_and(|newest| newest > number) {
+            return;
+        }
+        if answer.came().is_some() {
+            self.order.write().taken.insert(key, number);
+        }
         let is_news = {
             let asked = self.asked.peek();
             let before = asked.get(key);
@@ -212,10 +234,48 @@ mod tests {
     use std::collections::BTreeMap;
     use std::rc::Rc;
 
-    use renar_model_api::{Episode, Season};
+    use dioxus::prelude::*;
+    use renar_model_api::{Episode, Kind, Season};
+    use renar_platform_settings::Settings;
+    use renar_ui_shared::Opening;
+    use renar_ui_shared::testing::use_app;
 
-    use super::{columns, lacks_episodes};
-    use crate::page::Answer;
+    use super::{Grid, columns, lacks_episodes, use_grid};
+    use crate::page::{Answer, use_page};
+
+    /// Trying again quickly could end with the grades of the first try.
+    #[test]
+    fn grades_asked_for_before_the_ones_that_came_are_dropped() {
+        fn app() -> Element {
+            use_app();
+            use_context_provider(Settings::default);
+            let series = Opening {
+                kind: Kind::TvShow,
+                title_id: Some(1),
+                name: "Winter Meridian".into(),
+                poster: None,
+                entry: None,
+                isbn: None,
+            };
+            use_grid(&use_page(&series, None));
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let grid = consume_context::<Grid>();
+            let came = |grade| Some(Answer::Came(BTreeMap::from([((1, 1), grade)])));
+            let shown = || grid.asked.peek().get("renar").cloned();
+            grid.take(("renar", 1), Some(Answer::Failed));
+            grid.take(("renar", 3), came(80));
+            grid.take(("renar", 2), came(70));
+            assert_eq!(shown(), came(80));
+            grid.take(("renar", 4), Some(Answer::Failed));
+            assert_eq!(shown(), came(80), "a failure takes nothing away");
+            grid.take(("renar", 5), came(90));
+            assert_eq!(shown(), came(90));
+        });
+    }
 
     #[test]
     fn a_season_the_catalog_has_nothing_on_leaves_the_others_their_grid() {

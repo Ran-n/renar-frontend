@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132975
-+ Revised: 	2026/12/25 10:20:09.703748
++ Revised: 	2026/12/28 12:19:21.204987
 */
 
 //! The rows of the shelf, and what one change does to them. No server and no screen here.
@@ -48,8 +48,10 @@ pub fn belongs(entry: &Entry, filter: &LibraryFilter) -> bool {
 /// What a changed entry did to the rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Put {
-    /// It took its place, or left it because it no longer belongs.
+    /// It took its place.
     Changed,
+    /// It left, because it no longer belongs.
+    Left,
     /// They were right already.
     Same,
     /// It belongs, and only the server knows where.
@@ -67,7 +69,7 @@ pub fn put(rows: &mut Vec<Row>, row: &Row, filter: &LibraryFilter) -> Put {
         }
         Some(at) => {
             rows.remove(at);
-            Put::Changed
+            Put::Left
         }
         None if stays => Put::Unplaced,
         None => Put::Same,
@@ -182,7 +184,7 @@ mod tests {
             status: Status::Completed,
             ..entry(2)
         });
-        assert_eq!(put(&mut rows, &finished, &watching()), Put::Changed);
+        assert_eq!(put(&mut rows, &finished, &watching()), Put::Left);
         assert_eq!(ids(&rows), [3, 1]);
         assert_eq!(put(&mut rows, &finished, &watching()), Put::Same);
     }

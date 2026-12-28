@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:08:47.043233
-+ Revised: 	2026/12/26 00:30:48.984535
++ Revised: 	2026/12/28 12:19:20.790095
 */
 
 //! The languages, looking a text up in one, and filling its placeholders.
@@ -87,6 +87,20 @@ impl Lang {
         match own.or_else(|| regions().next()) {
             Some((_, region)) if region.eq_ignore_ascii_case("BR") => Self::Brazilian,
             _ => Self::Portuguese,
+        }
+    }
+
+    /// `number` with one decimal, as this language writes it: "5.0" or "5,0".
+    #[must_use]
+    pub fn tenths(self, number: f64) -> String {
+        let text = format!("{number:.1}");
+        match self {
+            Self::English => text,
+            Self::Galician
+            | Self::Portuguese
+            | Self::Brazilian
+            | Self::Spanish
+            | Self::Esperanto => text.replace('.', ","),
         }
     }
 

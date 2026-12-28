@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.622323
-+ Revised: 	2026/12/28 09:28:27.474410
++ Revised: 	2026/12/28 12:19:21.713010
 */
 
 //! Marking episodes as watched, and everything that hangs on it: rewatches, grades, and catching up with what was skipped.
@@ -18,6 +18,12 @@ use crate::asks::Ask;
 use crate::history::{Lots, Mark, Spot, count, markable, summary_of};
 use crate::page::{Page, words};
 use crate::seasons::before;
+
+/// Seasons asked for to look for skipped episodes, at most. The server lets a computer ask 600 things a minute, and marking
+/// what is found takes as many writes again. A series with more to look through has "Mark show watched".
+const MOST_ASKED: usize = 60;
+/// Seasons named in a message, which has little room.
+const MOST_NAMED: usize = 8;
 
 /// Where `episode` is in its series.
 pub fn spot(episode: &Episode) -> Spot {
@@ -57,11 +63,12 @@ async fn mark_each(api: Api, entry: i64, (lots, mark): (Lots, Mark)) -> Result<M
 
 fn listed(mut seasons: Vec<i32>) -> String {
     seasons.sort_unstable();
-    seasons
-        .iter()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(", ")
+    let named = seasons.iter().take(MOST_NAMED);
+    let mut named: Vec<_> = named.map(ToString::to_string).collect();
+    if seasons.len() > MOST_NAMED {
+        named.push("…".to_owned());
+    }
+    named.join(", ")
 }
 
 impl Page {
@@ -313,14 +320,27 @@ impl Page {
         self.here.is_open() && self.only.peek().is_none_or(|only| only == spot)
     }
 
+    /// The seasons before `season` that may have an episode the reader skipped. `None` when the catalog can't be asked
+    /// which there are, or there are too many to look through.
+    async fn earlier_seasons(self, season: i32) -> Option<Vec<i32>> {
+        if season <= 1 {
+            return Some(Vec::new());
+        }
+        let mut earlier = before(&self.known_seasons().await?, season);
+        if let Some(history) = self.history.peek().came() {
+            earlier.retain(|season| !history.completed.contains(season));
+        }
+        let is_here = |season: &&i32| self.episodes_of(**season).is_some();
+        let asked = earlier.len() - earlier.iter().filter(is_here).count();
+        (asked <= MOST_ASKED).then_some(earlier)
+    }
+
     /// Offers to mark the episodes before `here` that aren't watched, in its season and the earlier ones.
     async fn offer_earlier(self, here: Spot) {
         let mut lots = Lots::new();
         let mut unreadable = Vec::new();
-        let earlier = {
-            let details = self.details.peek();
-            let seasons = details.came().and_then(|details| details.seasons.as_ref());
-            before(seasons.map(Vec::as_slice), here.0)
+        let Some(earlier) = self.earlier_seasons(here.0).await else {
+            return; // a count without those seasons would be wrong
         };
         let earlier = self.all_of(earlier).await;
         if !self.is_about(here) {
@@ -392,5 +412,7 @@ mod tests {
     #[test]
     fn seasons_are_named_in_order() {
         assert_eq!(listed(vec![10, 2, 1]), "1, 2, 10");
+        let many = listed((1..=90).collect());
+        assert_eq!(many, "1, 2, 3, 4, 5, 6, 7, 8, …");
     }
 }

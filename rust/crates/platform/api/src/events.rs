@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.786595
-+ Revised: 	2026/12/28 05:36:12.257445
++ Revised: 	2026/12/28 12:19:20.939195
 */
 
 //! The server's news: one open stream a session, which names what changed on any of the reader's devices.
@@ -78,7 +78,16 @@ struct Owed {
 impl Api {
     /// Hands each of the server's events to `heard` until the session ends, connecting again when the line drops. Start
     /// it once a session; dropping it closes the stream.
-    pub async fn listen(&self, mut heard: impl FnMut(Event)) {
+    pub async fn listen(&self, heard: impl FnMut(Event)) {
+        self.listen_pausing(heard, tokio::time::sleep).await;
+    }
+
+    /// [`Self::listen`], with `rest` for the waits between two connections.
+    async fn listen_pausing<Rest: Future<Output = ()>>(
+        &self,
+        mut heard: impl FnMut(Event),
+        rest: impl Fn(Duration) -> Rest,
+    ) {
         let session = self.memory().session().number;
         let (mut wait, mut owed) = (FIRST_WAIT, Owed::default());
         self.memory().lost_line();
@@ -99,7 +108,7 @@ impl Api {
             }
             let pause = spread(wait, RandomState::new().hash_one(session));
             tracing::info!(?pause, "the server's news ended; connecting again");
-            let pause = pin!(tokio::time::sleep(pause));
+            let pause = pin!(rest(pause));
             if let Either::Right(_) = select(pause, pin!(self.returned())).await {
                 owed.returned = true;
             }
@@ -246,9 +255,58 @@ fn is_dead(last: SystemTime, now: SystemTime) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::future::pending;
     use std::time::{Duration, SystemTime};
 
-    use super::{is_dead, spread};
+    use futures_util::future::join;
+    use tokio::sync::Notify;
+    use wiremock::matchers::path;
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::{Event, is_dead, spread};
+    use crate::Api;
+
+    /// What is heard when the line answers with each of `statuses` in turn, and the reader comes back in each of the two
+    /// waits. Those never end by themselves.
+    async fn heard_on_coming_back(statuses: [u16; 3]) -> Vec<Event> {
+        let server = MockServer::start().await;
+        for status in statuses {
+            Mock::given(path("/events"))
+                .respond_with(ResponseTemplate::new(status))
+                .up_to_n_times(1)
+                .mount(&server)
+                .await;
+        }
+        let api = Api::at(&server.uri(), Some("token"));
+        let (waits, mut heard) = (Notify::new(), Vec::new());
+        let coming_back = async {
+            for _ in 0..2 {
+                waits.notified().await;
+                api.note_return();
+            }
+        };
+        let rest = |_| async {
+            waits.notify_one();
+            pending::<()>().await;
+        };
+        let listening = api.listen_pausing(|event| heard.push(event), rest);
+        // longer than any computer takes, and no part of what is tested
+        let ended = tokio::time::timeout(Duration::from_secs(20), join(listening, coming_back));
+        assert!(ended.await.is_ok(), "it waited in spite of the return");
+        heard
+    }
+
+    #[tokio::test]
+    async fn a_reader_who_comes_back_does_not_wait_for_the_next_try() {
+        let heard = heard_on_coming_back([503, 200, 401]).await;
+        assert_eq!(heard, [Event::Reconnected]);
+    }
+
+    #[tokio::test]
+    async fn a_reader_who_comes_back_is_answered_when_no_line_opens() {
+        let heard = heard_on_coming_back([503, 503, 401]).await;
+        assert_eq!(heard, [Event::Unheard]);
+    }
 
     #[test]
     fn a_wait_is_spread_over_its_second_half() {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/28 08:39:23.504430
++ Revised: 	2026/12/28 12:19:20.903780
 */
 
 //! The one client every request goes through: its session, its retries, and what the last writes were.
@@ -14,7 +14,7 @@ use reqwest::header::{AUTHORIZATION, HeaderValue};
 use reqwest::{Certificate, Client, Method, Request, Response, StatusCode};
 use tokio::sync::Notify;
 
-use crate::call::{Answer, Bearer, Call, FILE};
+use crate::call::{Answer, Bearer, Call, Errand, FILE};
 use crate::flights::Flights;
 use crate::session::{Memory, Write, Writing};
 use crate::{ApiError, token};
@@ -255,9 +255,9 @@ impl Api {
     pub(crate) async fn exchange(
         &self,
         request: Request,
-        bearer: Bearer<'_>,
+        (bearer, errand): (Bearer<'_>, Errand),
     ) -> Result<Answer, ApiError> {
-        let _writing = self.note_write(&request);
+        let _writing = (errand == Errand::Write).then(|| self.note_write(&request));
         let before = self.memory().session();
         let mut token = match bearer {
             Bearer::Session | Bearer::Renewal => before.token.clone(),
@@ -265,7 +265,7 @@ impl Api {
             Bearer::Proof(proof) => Some(proof.to_owned()),
         };
         let spare = request.try_clone();
-        let mut answer = self.send(request, token.as_deref()).await;
+        let mut answer = self.send(request, (token.as_deref(), errand)).await;
         if !matches!(bearer, Bearer::Session | Bearer::Renewal) {
             return answer;
         }
@@ -274,7 +274,7 @@ impl Api {
             && let Some(new) = self.memory().renewed(&before).await
             && let Some(spare) = spare
         {
-            answer = self.send(spare, Some(&new)).await;
+            answer = self.send(spare, (Some(&new), errand)).await;
             token = Some(new);
         }
         let now = self.memory().session();
@@ -284,16 +284,19 @@ impl Api {
         answer
     }
 
-    fn note_write(&self, request: &Request) -> Option<Writing<'_>> {
-        let write = if sends_a_file(request) {
+    fn note_write(&self, request: &Request) -> Writing<'_> {
+        self.memory().writing(if sends_a_file(request) {
             Write::File
         } else {
             Write::Change
-        };
-        (request.method() != Method::GET).then(|| self.memory().writing(write))
+        })
     }
 
-    async fn send(&self, mut request: Request, token: Option<&str>) -> Result<Answer, ApiError> {
+    async fn send(
+        &self,
+        mut request: Request,
+        (token, errand): (Option<&str>, Errand),
+    ) -> Result<Answer, ApiError> {
         let headers = request.headers_mut();
         let bearer = token.and_then(|token| HeaderValue::from_str(&format!("Bearer {token}")).ok());
         if let Some(mut bearer) = bearer {
@@ -304,7 +307,7 @@ impl Api {
             headers.insert(CLOCK, HeaderValue::from(minutes));
         }
         // a file's time is long: who asked for it asks again
-        let retries = if request.method() == Method::GET && request.timeout().is_none() {
+        let retries = if errand == Errand::Read && request.timeout().is_none() {
             &RETRIES[..]
         } else {
             &[]

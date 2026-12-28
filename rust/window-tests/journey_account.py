@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:19.728537
-Revised: 2026/12/28 07:30:18.924167
+Revised: 2026/12/28 12:19:21.854931
 
 The reader's own account: name, address, photo, language, switches and the size of a page. The name is saved three ways,
 because its dialog outlives the screen it was opened from: that once closed the program.
@@ -112,8 +112,9 @@ def _settings(reader: Reader, me: Account) -> None:
     reader.press("My rating on share cards…")
     reader.press_on(reader.button("Theme…"))
     reader.press("Light")
+    before = me.me["theme"]
     reader.press_on(reader.here.locator(".profile-themes button").first)
-    reader.holds(lambda: me.me["theme"] != "default", "the theme")
+    reader.holds(lambda: me.me["theme"] != before, "the theme")
     reader.here.get_by_label("Library page size").select_option(index=0)
     reader.press("Language…")
     reader.press("Galego")

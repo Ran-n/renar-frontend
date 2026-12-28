@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 12:03:40.674571
++ Revised: 	2026/12/28 14:33:07.035055
 -->
 
 # Changelog
@@ -160,7 +160,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Changing the password asks for the authenticator's code as soon as the authenticator is on. When Security was left before pressing "I saved them", the form had no field for it and the server refused the change
 - A session that the server refuses after a right authenticator code is told, and signing in starts again at the password. The button did nothing from then on
 - Signing up on another server follows that server's rules, its invite code and its check that it is a person included, and an address changed on one of the two screens counts on the other. The rules of the server before stayed
-- A book looked up by its ISBN no longer opens after the panel was closed, nor takes the place of an edition picked meanwhile
+- A book looked up by its ISBN no longer opens after the panel was closed, nor takes the place of an edition picked meanwhile, from the list or with "Use this edition"
 - A discussion whose order couldn't be turned round stays as it was, and so does its button. The button said the other order, and "Load more comments" mixed the two
 - A book's editions start again from the first when the app's language has changed, and none is listed twice. The next page came in the order of the other language, with some missing
 - A book's page no longer goes back to the language before, nor loses "In your library" on a film or series just added, when two answers come in the wrong order

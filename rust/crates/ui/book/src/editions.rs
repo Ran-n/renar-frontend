@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.062388
-+ Revised: 	2026/12/28 12:03:41.800163
++ Revised: 	2026/12/28 14:33:11.497840
 */
 
 //! The edition the reader has, and choosing it: from the book's editions, or by its ISBN.
@@ -60,6 +60,12 @@ fn use_choosing(mut picker: Picker, saves: &Saves<Option<Choice>>) -> (Callback<
             isbn.close();
         }
     });
+    // a book found later would take the place of the edition that led here
+    use_effect(move || {
+        if (picker.book.switched)() > 0 {
+            isbn.close();
+        }
+    });
     (pick, isbn)
 }
 
@@ -109,5 +115,43 @@ fn Line(entry: Entry, open: bool, onpress: EventHandler) -> Element {
             }
             Icon { symbol: Symbol::Down, size: 18 }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_ui_explore::Isbn;
+    use renar_ui_shared::Opening;
+    use renar_ui_shared::testing::use_app;
+    use serde_json::json;
+
+    use super::picker::use_picker;
+    use super::{Choice, use_choosing};
+    use crate::saves::use_saves;
+    use crate::store::{Book, use_book};
+    use crate::testing::entry;
+
+    /// "Use this edition" left a lookup by ISBN under way, and the book it found took that edition's place.
+    #[test]
+    fn taking_the_edition_that_led_here_ends_a_lookup() {
+        fn app() -> Element {
+            use_app();
+            let book = use_book(&Opening::from(entry(&json!({}))));
+            let saves = use_saves(book, None::<Choice>, |_| None);
+            let (_, isbn) = use_choosing(use_picker(book), &saves);
+            use_context_provider(|| book);
+            use_context_provider(|| isbn);
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let isbn = dom.in_scope(ScopeId::APP, consume_context::<Isbn>);
+        dom.in_scope(ScopeId::APP, || isbn.toggle());
+        dom.render_immediate_to_vec();
+        assert!(dom.in_scope(ScopeId::APP, || isbn.is_shown()));
+        dom.in_scope(ScopeId::APP, || consume_context::<Book>().switch_edition());
+        dom.render_immediate_to_vec();
+        assert!(!dom.in_scope(ScopeId::APP, || isbn.is_shown()));
     }
 }

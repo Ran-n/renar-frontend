@@ -1,16 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:55:24.704829
-+ Revised: 	2026/12/27 06:01:46.997310
++ Revised: 	2026/12/28 16:33:08.506205
 */
 
 //! Android, through the activity's `pickFile`, `saveFile`, `share` and `copiedText` (packaging/android/MainActivity.kt).
 
+use std::fs;
 use std::path::Path;
 
 use jni::objects::{JObject, JString, JValue};
-use renar_platform_android::{Answer, JniError, request, with_activity};
+use renar_platform_android::{JniError, request, with_activity};
 
+use crate::disk::{aside, read};
 use crate::{File, FileError, Saved, Shared};
 
 fn refused(error: &JniError) -> FileError {
@@ -19,26 +21,32 @@ fn refused(error: &JniError) -> FileError {
 
 pub async fn pick(kinds: &[&str], limit: usize) -> Result<Option<File>, FileError> {
     let kinds = kinds.join(",");
-    let limit = i32::try_from(limit).unwrap_or(i32::MAX);
+    let most = i32::try_from(limit).unwrap_or(i32::MAX);
     let answer = request(move |env, activity, id| {
         let kinds = env.new_string(kinds)?;
         env.call_method(
             activity,
             "pickFile",
             "(JLjava/lang/String;I)V",
-            &[JValue::Long(id), JValue::Object(&kinds), JValue::Int(limit)],
+            &[JValue::Long(id), JValue::Object(&kinds), JValue::Int(most)],
         )?;
         Ok(())
     })
     .await
     .map_err(|error| refused(&error))?;
-    Ok(match answer {
-        Answer {
-            text: Some(name),
-            bytes: Some(bytes),
-        } => Some(File { name, bytes }),
-        _ => None,
+    // a copy in the cache folder, and the file's own name, which can hold anything
+    let Some((copy, name)) = answer.as_deref().and_then(|text| text.split_once('\n')) else {
+        return Ok(None);
+    };
+    let (copy, name) = (copy.to_owned(), name.to_owned());
+    aside(move || {
+        let file = read(Path::new(&copy), name, limit);
+        if let Err(error) = fs::remove_file(&copy) {
+            tracing::warn!(%error, "a picked file's copy couldn't be deleted");
+        }
+        file.map(Some)
     })
+    .await
 }
 
 pub async fn save(file: &Path, name: &str, kind: &str) -> Result<Saved, FileError> {
@@ -62,7 +70,7 @@ pub async fn save(file: &Path, name: &str, kind: &str) -> Result<Saved, FileErro
     .await
     .map_err(|error| refused(&error))?;
     // the document's address when it was saved
-    Ok(answer.text.map_or(Saved::Cancelled, |_| Saved::Done))
+    Ok(answer.map_or(Saved::Cancelled, |_| Saved::Done))
 }
 
 #[expect(

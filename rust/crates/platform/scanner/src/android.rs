@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:55:24.993384
-+ Revised: 	2026/12/24 23:00:21.179430
++ Revised: 	2026/12/28 16:33:08.618638
 */
 
 //! Android, through the activity's `scanBarcode` (packaging/android/MainActivity.kt).
@@ -25,6 +25,5 @@ pub async fn scan(look: &Look) -> Result<Option<String>, ScanError> {
         Ok(())
     })
     .await
-    .map(|answer| answer.text)
     .map_err(|error| ScanError(error.0))
 }

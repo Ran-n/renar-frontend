@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 05:31:36.243431
-+ Revised: 	2026/12/28 08:39:26.235300
++ Revised: 	2026/12/28 16:33:09.344213
 */
 
 //! The grades of every episode of a series at a glance: a column a season, a row an episode, each cell in its grade's
@@ -18,8 +18,8 @@ use dioxus::prelude::*;
 use renar_model_api::{Episode, Kind};
 use renar_ui_home::episode_label::{EPISODE_LETTER, EpisodeStyle, season_letter};
 use renar_ui_shared::{
-    Account, Icon, IconButton, Loading, Nav, Opening, Screen, Symbol, grade_band, use_return,
-    use_words,
+    Account, Change, Icon, IconButton, Loading, Nav, Opening, Screen, Symbol, grade_band,
+    use_changes, use_return, use_words,
 };
 use renar_ui_talk::Failure;
 
@@ -60,6 +60,12 @@ pub fn GradesScreen(title: Opening) -> Element {
     use_hook(|| grid.load());
     // a grade given on an episode's page counts here too
     use_return(Screen::Grades(Box::new(title)), move || grid.ask());
+    // the page loads the seasons again by itself, not the grades
+    use_changes(move |change| {
+        if change == Change::Everything {
+            grid.ask();
+        }
+    });
     rsx! {
         div { class: "screen",
             Bar {}

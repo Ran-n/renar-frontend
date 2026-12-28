@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.293098
-+ Revised: 	2026/12/28 12:03:41.624395
++ Revised: 	2026/12/28 16:33:08.654222
 */
 
 //! Making an account.
@@ -28,7 +28,9 @@ pub fn SignUpScreen() -> Element {
     let nav = use_context::<Nav>();
     let form = use_sign_up();
     let check = use_name_check();
-    use_future(move || form.load_rules());
+    use_future(move || async move {
+        form.load_rules().await;
+    });
     // a name brought along is checked once, and again when another server is asked
     use_effect(move || {
         let _ = form.server.address();

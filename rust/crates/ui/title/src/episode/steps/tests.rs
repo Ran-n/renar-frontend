@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 12:19:22.059507
-+ Revised: 	2026/12/28 12:19:22.059507
++ Revised: 	2026/12/28 16:33:09.260161
 */
 
 //! Which way a finger goes, and where that leads.
@@ -79,8 +79,8 @@ fn list(episodes: &[i32]) -> EpisodeList {
     Rc::new(episodes.iter().map(episode).collect())
 }
 
-/// Where a swipe to the next episode leads from 1x02, with the first season as in `first` and the second one here.
-fn next_from(first: Answer<EpisodeList>) -> Option<Spot> {
+/// The page of 1x02, with the first season as in `first` and the second one here.
+fn page_of_the_second(first: Answer<EpisodeList>) -> (VirtualDom, Page) {
     fn app() -> Element {
         use_app();
         let series = Opening {
@@ -102,10 +102,36 @@ fn next_from(first: Answer<EpisodeList>) -> Option<Spot> {
         seasons
             .write()
             .extend([(1, first), (2, Answer::Came(list(&[1, 2])))]);
-        page.run(page.step(Way::Next));
     });
+    (dom, page)
+}
+
+/// Where a swipe to the next episode leads from there.
+fn next_from(first: Answer<EpisodeList>) -> Option<Spot> {
+    let (mut dom, page) = page_of_the_second(first);
+    dom.in_scope(ScopeId::APP, || page.run(page.step(Way::Next)));
     settle(&mut dom);
     dom.in_scope(ScopeId::APP, || *page.only.peek())
+}
+
+/// The season stepped into kept the names of the language before, and never had a new episode.
+#[test]
+fn a_season_that_may_have_changed_is_asked_for_again_when_stepped_into() {
+    for (is_old, asked) in [(false, 0), (true, 1)] {
+        let (mut dom, page) = page_of_the_second(Answer::Came(list(&[1, 2])));
+        let count = |dom: &VirtualDom| dom.in_scope(ScopeId::APP, || page.stale.peek().count());
+        let before = count(&dom);
+        dom.in_scope(ScopeId::APP, || {
+            if is_old {
+                page.outdate_seasons();
+            }
+            page.run(page.step(Way::Next));
+        });
+        settle(&mut dom);
+        assert_eq!(count(&dom) - before, asked);
+        let shown = dom.in_scope(ScopeId::APP, || *page.only.peek());
+        assert_eq!(shown, Some((2, 1)), "what is known stays when that fails");
+    }
 }
 
 /// It went to the next season, over the episodes that hadn't come.

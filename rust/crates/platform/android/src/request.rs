@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:55:24.549119
-+ Revised: 	2026/12/24 23:00:20.490220
++ Revised: 	2026/12/28 16:33:08.426982
 */
 
 //! Requests the person answers later: the activity opens something (the document picker, the barcode camera), and its
@@ -12,22 +12,15 @@ use std::ffi::c_void;
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use futures_channel::oneshot;
-use jni::objects::{JByteArray, JObject, JString};
+use jni::objects::{JObject, JString};
 use jni::sys::jlong;
 use jni::{JNIEnv, NativeMethod};
 
 use crate::bridge::{JniError, with_activity};
 
-/// What came of a request. Both empty when the person closed it.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct Answer {
-    /// A picked file's name, or the barcode read.
-    pub text: Option<String>,
-    /// A picked file's contents.
-    pub bytes: Option<Vec<u8>>,
-}
-
-type Reply = Result<Answer, JniError>;
+/// What came of a request, `None` when the person closed it: where a copy of the picked file is with its name on the next
+/// line, a saved document's address, or the barcode read.
+type Reply = Result<Option<String>, JniError>;
 
 #[derive(Default)]
 struct Waiting {
@@ -74,7 +67,7 @@ fn listen(env: &mut JNIEnv, activity: &JObject) -> Result<(), JniError> {
     let class = env.get_object_class(activity)?;
     let method = NativeMethod {
         name: "answer".into(),
-        sig: "(JLjava/lang/String;[BLjava/lang/String;)V".into(),
+        sig: "(JLjava/lang/String;Ljava/lang/String;)V".into(),
         fn_ptr: answer as *mut c_void,
     };
     Ok(env.register_native_methods(class, &[method])?)
@@ -85,10 +78,9 @@ extern "system" fn answer(
     _activity: JObject,
     id: jlong,
     text: JString,
-    bytes: JByteArray,
     error: JString,
 ) {
-    let reply = read(&mut env, &text, &bytes, &error);
+    let reply = read(&mut env, &text, &error);
     let Some(sender) = waiting().senders.remove(&id) else {
         tracing::warn!(id, "an answer nobody waits for");
         return;
@@ -98,17 +90,11 @@ extern "system" fn answer(
     }
 }
 
-fn read(env: &mut JNIEnv, text: &JString, bytes: &JByteArray, error: &JString) -> Reply {
-    if let Some(why) = string(env, error)? {
-        return Err(JniError(why));
+fn read(env: &mut JNIEnv, text: &JString, error: &JString) -> Reply {
+    match string(env, error)? {
+        Some(why) => Err(JniError(why)),
+        None => string(env, text),
     }
-    let text = string(env, text)?;
-    let bytes = if bytes.is_null() {
-        None
-    } else {
-        Some(env.convert_byte_array(bytes)?)
-    };
-    Ok(Answer { text, bytes })
 }
 
 fn string(env: &mut JNIEnv, value: &JString) -> Result<Option<String>, JniError> {

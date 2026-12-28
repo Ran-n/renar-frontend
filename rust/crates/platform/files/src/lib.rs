@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:55:24.782283
-+ Revised: 	2026/12/27 06:01:47.033430
++ Revised: 	2026/12/28 16:33:08.544436
 */
 
 //! Files between Renar and other apps: the system's picker, its "save as", its share sheet, and the text on its
@@ -11,6 +11,8 @@ use std::path::Path;
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(any(target_os = "android", windows))]
+mod disk;
 #[cfg(not(any(target_os = "android", windows)))]
 mod unsupported;
 #[cfg(windows)]

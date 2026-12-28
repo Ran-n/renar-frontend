@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:54:42.368332
-+ Revised: 	2026/12/28 05:36:15.690538
++ Revised: 	2026/12/28 16:33:09.508099
 */
 
 // Renar's activity, copied over the one dx writes (activity.py) before Gradle runs.
@@ -46,7 +46,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import app.renar.rust.R
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -68,6 +67,7 @@ class MainActivity : WryActivity() {
         super.onCreate(savedInstanceState)
         if (runsApp) {
             appShown = true
+            reads.execute { forgetPicked() }
             LauncherIcon.follow(this, isDark(resources.configuration))
         } else {
             ending.removeCallbacksAndMessages(null) // ReopenActivity ends this process, once it is up itself
@@ -196,10 +196,10 @@ class MainActivity : WryActivity() {
     }
 
     /**
-     * The answer to the request `id`: what came (a file's name, a barcode) and its bytes, or why it failed. All null
-     * when the person closed it.
+     * The answer to the request `id`: what came (where the copy of a file is and, on the next line, its name; a barcode),
+     * or why it failed. Both null when the person closed it.
      */
-    private external fun answer(id: Long, text: String?, bytes: ByteArray?, error: String?)
+    private external fun answer(id: Long, text: String?, error: String?)
 
     /** The request waiting for the picker, and the most bytes it takes. */
     private var picking: Pair<Long, Int>? = null
@@ -208,7 +208,7 @@ class MainActivity : WryActivity() {
     /** Reads a picked file, and writes a saved one, off the UI thread. */
     private val reads = Executors.newSingleThreadExecutor()
 
-    private val saver = DocumentSaver(this, reads) { id, document, error -> answer(id, document, null, error) }
+    private val saver = DocumentSaver(this, reads) { id, document, error -> answer(id, document, error) }
 
     /** Lets the reader choose where a copy of the app's file at `path` goes, with `name` suggested. */
     @Keep
@@ -219,13 +219,13 @@ class MainActivity : WryActivity() {
     /** Opens the document picker for the comma-separated MIME types `mimes`, for a file of at most `limit` bytes. */
     @Keep
     fun pickFile(id: Long, mimes: String, limit: Int) = runOnUiThread {
-        picking?.let { (earlier, _) -> answer(earlier, null, null, null) }
+        picking?.let { (earlier, _) -> answer(earlier, null, null) }
         picking = id to limit
         try {
             picker.launch(mimes.split(',').toTypedArray())
         } catch (e: ActivityNotFoundException) {
             picking = null
-            answer(id, null, null, "no app picks files: ${e.message}")
+            answer(id, null, "no app picks files: ${e.message}")
         }
     }
 
@@ -233,34 +233,45 @@ class MainActivity : WryActivity() {
         val (id, limit) = picking ?: return
         picking = null
         if (uri == null) {
-            answer(id, null, null, null)
+            answer(id, null, null)
             return
         }
         reads.execute { read(id, uri, limit) }
     }
 
+    /** Deletes the copies nobody read: the app was ended before, or the screen that asked was gone. */
+    private fun forgetPicked() {
+        File(cacheDir, PICKED_FOLDER).listFiles()?.forEach { it.delete() }
+    }
+
+    /** Copies the file to the cache folder, where Rust reads and deletes it: the largest ones don't fit in Java's memory. */
     private fun read(id: Long, uri: Uri, limit: Int) {
-        val bytes = try {
-            contentResolver.openInputStream(uri)?.use { readAtMost(it, limit) }
+        forgetPicked()
+        val folder = File(cacheDir, PICKED_FOLDER)
+        val copy = File(folder, id.toString())
+        try {
+            if (!folder.isDirectory && !folder.mkdirs()) throw IOException("couldn't make $folder")
+            contentResolver.openInputStream(uri)?.use { copyAtMost(it, copy, limit) }
                 ?: throw IOException("the file couldn't be opened")
         } catch (e: Exception) { // a provider is another app: it can throw anything
             Log.e(TAG, "the picked file couldn't be read", e)
-            answer(id, null, null, e.toString())
+            copy.delete()
+            answer(id, null, e.toString())
             return
         }
-        answer(id, displayName(uri), bytes, null)
+        answer(id, "${copy.path}\n${displayName(uri)}", null)
     }
 
-    /** `input`'s bytes, stopping soon after `limit`, so Rust sees a file over it without all of it being read. */
-    private fun readAtMost(input: InputStream, limit: Int): ByteArray {
-        val out = ByteArrayOutputStream()
+    /** Writes `input` to `copy`, stopping soon after `limit` bytes, so Rust sees a file over it without all of it being copied. */
+    private fun copyAtMost(input: InputStream, copy: File, limit: Int) = copy.outputStream().use { out ->
         val buffer = ByteArray(64 * 1024)
-        while (out.size() <= limit) {
+        var written = 0L
+        while (written <= limit) {
             val read = input.read(buffer)
             if (read < 0) break
             out.write(buffer, 0, read)
+            written += read
         }
-        return out.toByteArray()
     }
 
     /** The file's name, or one made up when its provider doesn't tell it. */
@@ -326,13 +337,13 @@ class MainActivity : WryActivity() {
         val id = scanning
         scanning = null
         val error = result.data?.getStringExtra(ScanActivity.ERROR)
-        if (id != null) answer(id, result.data?.getStringExtra(ScanActivity.CODE), null, error)
+        if (id != null) answer(id, result.data?.getStringExtra(ScanActivity.CODE), error)
     }
 
     /** Opens the barcode camera (ScanActivity.kt) with its words and colours, `look` as JSON. */
     @Keep
     fun scanBarcode(id: Long, look: String) = runOnUiThread {
-        scanning?.let { answer(it, null, null, null) }
+        scanning?.let { answer(it, null, null) }
         scanning = id
         scanner.launch(Intent(this, ScanActivity::class.java).putExtra(ScanActivity.LOOK, look))
     }
@@ -376,6 +387,7 @@ class MainActivity : WryActivity() {
     private companion object {
         const val TAG = "renar"
         const val SHARED_FOLDER = "shared"
+        const val PICKED_FOLDER = "picked"
         const val LINK_OPENED = "window.dispatchEvent(new Event('renar-link'))"
         const val BARS_COLOUR = "bars_colour"
         const val BARS_LIGHT = "bars_light"

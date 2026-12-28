@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.405447
-+ Revised: 	2026/12/28 05:36:14.594266
++ Revised: 	2026/12/28 16:33:08.943544
 */
 
 //! The words for reading: a book's statuses and the page the reader is at.
@@ -35,7 +35,7 @@ fn known(total: Option<i32>) -> Option<i32> {
     total.filter(|&total| total > 0)
 }
 
-/// `page` of `total` as a whole percentage, never over 100; `None` when the length isn't known.
+/// `page` of `total` as a whole percentage, 100 only from the last page on; `None` when the length isn't known.
 #[must_use]
 pub fn percent(page: i32, total: Option<i32>) -> Option<i32> {
     let total = i64::from(known(total)?);
@@ -43,9 +43,8 @@ pub fn percent(page: i32, total: Option<i32>) -> Option<i32> {
     let (whole, rest) = (hundredfold.div_euclid(total), hundredfold.rem_euclid(total));
     // a half goes to the even number, as the server rounds
     let up = 2 * rest > total || (2 * rest == total && whole % 2 == 1);
-    i32::try_from(whole + i64::from(up))
-        .ok()
-        .map(|percent| percent.min(100))
+    let most = if i64::from(page) < total { 99 } else { 100 };
+    i32::try_from((whole + i64::from(up)).min(most)).ok()
 }
 
 /// `Page 50 of 500`, `Page 50` when the length isn't known, `None` before the first page.
@@ -127,6 +126,7 @@ mod tests {
         assert_eq!(percent(1, Some(200)), Some(0), "0.5 goes to the even 0");
         assert_eq!(percent(3, Some(200)), Some(2), "1.5 goes to the even 2");
         assert_eq!(percent(600, Some(500)), Some(100));
+        assert_eq!(percent(499, Some(500)), Some(99), "a page is left");
         assert_eq!((percent(5, None), percent(5, Some(0))), (None, None));
     }
 

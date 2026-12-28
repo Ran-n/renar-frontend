@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.784749
-+ Revised: 	2026/12/28 07:30:17.216957
++ Revised: 	2026/12/28 16:33:09.125780
 */
 
 //! Picking a colour: from the ones offered, or by its six digits.
@@ -43,25 +43,14 @@ fn is_same(one: &str, other: &str) -> bool {
 }
 
 /// What the digits typed say.
-#[derive(Debug, PartialEq, Eq)]
-enum Typed {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Typed {
     /// There are none.
     Nothing,
     /// A whole colour.
     Colour(String),
     /// They are no colour.
     Wrong,
-}
-
-impl Typed {
-    /// Tells `onedit` of a whole colour, or that there is none. Digits that are no colour are not told.
-    fn tell(self, onedit: EventHandler<Option<String>>) {
-        match self {
-            Self::Nothing => onedit.call(None),
-            Self::Colour(colour) => onedit.call(Some(colour)),
-            Self::Wrong => {}
-        }
-    }
 }
 
 /// What `digits` say.
@@ -77,13 +66,13 @@ fn read(digits: &str) -> Typed {
     }
 }
 
-/// The six digits of a colour, starting with those of `start`. `onedit` gets each whole colour typed, and `None` when
-/// the field is emptied.
+/// The six digits of a colour, starting with those of `start`. `onedit` is told what each edit leaves in
+/// the field.
 #[component]
 pub fn HexField(
     start: Option<String>,
     #[props(default)] label: Option<String>,
-    onedit: EventHandler<Option<String>>,
+    onedit: EventHandler<Typed>,
 ) -> Element {
     let words = use_words();
     let mut digits = use_signal(|| start.unwrap_or_default().trim_start_matches('#').to_owned());
@@ -99,7 +88,7 @@ pub fn HexField(
                         autocapitalize: "none", autocomplete: "off", spellcheck: "false", initial_value: digits.peek().clone(),
                         oninput: move |event| {
                             digits.set(event.value());
-                            read(&event.value()).tell(onedit);
+                            onedit.call(read(&event.value()));
                         },
                     }
                 }
@@ -107,7 +96,7 @@ pub fn HexField(
                     onclick: move |_| {
                         digits.set(String::new());
                         round += 1;
-                        onedit.call(None);
+                        onedit.call(Typed::Nothing);
                     },
                 }
             }

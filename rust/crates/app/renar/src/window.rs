@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:57:07.845970
-+ Revised: 	2026/12/28 13:58:25.498948
++ Revised: 	2026/12/28 16:33:08.294949
 */
 
 //! The window's size and place, remembered between runs under the Flet app's key. It opens where it was as long as a
@@ -68,6 +68,15 @@ impl Area {
         }
     }
 
+    /// How much of it is on `screen`, in pixels: a window lying across two is filled out on the one that has more of it.
+    fn shared_with(self, screen: Self) -> f64 {
+        let shown = |start: f64, length: f64, from: f64, room: f64| {
+            ((start + length).min(from + room) - start.max(from)).max(0.0)
+        };
+        shown(self.left, self.width, screen.left, screen.width)
+            * shown(self.top, self.height, screen.top, screen.height)
+    }
+
     /// Whether enough of it is on `screen` to be found and dragged.
     fn shows_on(self, screen: Self) -> bool {
         let shown = |start: f64, length: f64, from: f64, room: f64| {
@@ -89,10 +98,15 @@ impl Place {
         fits.then_some(place)
     }
 
-    /// What a window that fills `screen` goes back to: the place it was at, if that is on this screen. The keys that move a
-    /// window to another one leave the old place behind.
-    fn to_go_back_to(known: Option<Self>, screen: Area, scale: f64) -> Self {
-        let known = known.filter(|known| known.is_seen_on(screen, scale));
+    /// What a window that fills `screen` goes back to: the place it was at, if it shows on this screen and none of
+    /// `screens` has more of it. The keys that move a window to another one leave the old place behind.
+    fn to_go_back_to(known: Option<Self>, screen: Area, screens: &[Area], scale: f64) -> Self {
+        let known = known.filter(|known| {
+            let area = known.area(scale);
+            let here = area.shared_with(screen);
+            let is_most = screens.iter().all(|other| area.shared_with(*other) <= here);
+            is_most && area.shows_on(screen)
+        });
         known.unwrap_or_else(|| Self::first_on(screen, scale))
     }
 
@@ -120,15 +134,19 @@ impl Place {
         settings.set(KEY, &text);
     }
 
-    /// Whether it would be seen on `screen`, whose pixels are `scale` times the page's.
-    fn is_seen_on(self, screen: Area, scale: f64) -> bool {
-        let area = Area {
+    /// What it covers of the screens, whose pixels are `scale` times the page's.
+    fn area(self, scale: f64) -> Area {
+        Area {
             left: self.left,
             top: self.top,
             width: self.width * scale,
             height: self.height * scale,
-        };
-        area.shows_on(screen)
+        }
+    }
+
+    /// Whether it would be seen on `screen`, whose pixels are `scale` times the page's.
+    fn is_seen_on(self, screen: Area, scale: f64) -> bool {
+        self.area(scale).shows_on(screen)
     }
 }
 
@@ -212,7 +230,11 @@ fn remember(window: &Window, settings: &Settings) {
         let place = match window.current_monitor() {
             Some(monitor) => {
                 let (screen, scale) = (Area::of(&monitor), monitor.scale_factor());
-                Some(Place::to_go_back_to(known, screen, scale))
+                let screens: Vec<_> = window
+                    .available_monitors()
+                    .map(|monitor| Area::of(&monitor))
+                    .collect();
+                Some(Place::to_go_back_to(known, screen, &screens, scale))
             }
             None => known,
         };
@@ -309,10 +331,26 @@ mod tests {
             ..SCREEN
         };
         let known = Some(at(10.0, 20.0).filling_the_screen());
-        assert_eq!(Some(Place::to_go_back_to(known, SCREEN, 1.0)), known);
-        let moved = Place::to_go_back_to(known, second, 1.0);
+        let back = |known, screen| Place::to_go_back_to(known, screen, &[SCREEN, second], 1.0);
+        assert_eq!(Some(back(known, SCREEN)), known);
+        let moved = back(known, second);
         assert_eq!(moved, at(2640.0, 115.0));
-        assert_eq!(Place::to_go_back_to(None, SCREEN, 1.0), at(720.0, 115.0));
+        let across = Some(at(1600.0, 20.0)); // more of it on the first
+        assert_eq!(back(across, second), moved);
+        assert_eq!(back(None, SCREEN), at(720.0, 115.0));
+    }
+
+    /// It came back in the middle of the only screen, in the first size.
+    #[test]
+    fn a_window_mostly_over_the_edge_goes_back_to_where_it_was() {
+        let back = |known| Place::to_go_back_to(known, SCREEN, &[SCREEN], 1.0);
+        let over = Some(at(1700.0, 20.0));
+        assert_eq!(Some(back(over)), over);
+        assert_eq!(
+            back(Some(at(1900.0, 20.0))),
+            at(720.0, 115.0),
+            "out of reach"
+        );
     }
 
     #[test]

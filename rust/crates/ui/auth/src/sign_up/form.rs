@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:50:49.216382
-+ Revised: 	2026/12/28 12:03:41.693158
++ Revised: 	2026/12/28 16:33:08.690092
 */
 
 //! What the sign-up screen holds, and sending it.
@@ -100,13 +100,13 @@ pub fn use_sign_up() -> SignUp {
 }
 
 impl SignUp {
-    /// Asks who may sign up, and with what.
-    pub async fn load_rules(mut self) {
+    /// Asks who may sign up, and with what. Whether the server could be reached.
+    pub async fn load_rules(mut self) -> bool {
         let api = consume_context::<Api>();
         let asked = api.address();
         let answer = api.registration_status().await;
         if api.address() != asked {
-            return; // they are the server before's
+            return true; // they are the server before's
         }
         match answer {
             Ok(rules) => {
@@ -116,8 +116,12 @@ impl SignUp {
                 self.rules.set(rules);
                 self.heard.set(true);
             }
-            Err(error) => tracing::warn!(%error, "could not ask for the rules of signing up"),
+            Err(error) => {
+                tracing::warn!(%error, "could not ask for the rules of signing up");
+                return error != ApiError::Unreachable;
+            }
         }
+        true
     }
 
     fn complain(mut self, line: &'static str) {
@@ -204,9 +208,12 @@ impl SignUp {
     fn send_by_new_rules(mut self) {
         self.busy.set(true);
         spawn(async move {
-            self.load_rules().await;
+            let is_reached = self.load_rules().await;
             self.busy.set(false);
-            if self.rules.peek().registration_open {
+            if !is_reached {
+                // sending the form there would only double the wait
+                self.problem.set(self.words.error(&ApiError::Unreachable));
+            } else if self.rules.peek().registration_open {
                 self.send_filled();
             }
         });
@@ -298,7 +305,9 @@ mod tests {
         use_context_provider(Settings::default);
         let form = use_sign_up();
         use_context_provider(|| form);
-        use_future(move || form.load_rules());
+        use_future(move || async move {
+            form.load_rules().await;
+        });
         rsx! {}
     }
 

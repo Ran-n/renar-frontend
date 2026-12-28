@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 20:41:46.815453
-+ Revised: 	2026/12/28 14:48:51.285298
++ Revised: 	2026/12/28 16:33:09.469861
 */
 
 //! What each screen of a title loads again when anything may have changed.
@@ -226,6 +226,20 @@ fn a_season_opened_for_want_of_better_gives_way_to_the_reader_s_and_one_they_cho
     }
 }
 
+/// The error stayed in place of the status and the progress, though another screen had told where the reader is.
+#[test]
+fn an_entry_another_screen_tells_of_takes_the_place_of_the_error() {
+    let (mut dom, page) = series();
+    dom.in_scope(ScopeId::APP, || {
+        assert!(page.problem.peek().is_some());
+        consume_context::<Changes>().note(Change::Entry(Box::new(entry())));
+    });
+    settle(&mut dom);
+    dom.in_scope(ScopeId::APP, || {
+        assert!(page.problem.peek().is_none() && page.entry.peek().is_some());
+    });
+}
+
 /// The server was asked before the reader added it, and answers afterwards.
 #[test]
 fn an_answer_from_before_the_title_was_added_doesn_t_take_it_away() {
@@ -239,13 +253,21 @@ fn an_answer_from_before_the_title_was_added_doesn_t_take_it_away() {
     assert!(dom.in_scope(ScopeId::APP, || page.entry.peek().is_some()));
 }
 
-/// What the server has of the entry, and how often it was asked for its two parts.
+/// What the catalog has beside the series.
+#[derive(Default)]
+struct Catalog {
+    /// Whether the book the series comes from is in the library.
+    has_book: bool,
+    /// How often it was asked about the series.
+    details: u32,
+}
+
+/// What the server has of the entry, and how often it was asked for its parts.
 #[derive(Default)]
 struct Kept {
     is_favorite: bool,
     is_watched: bool,
-    /// Whether the book the series comes from is in the library.
-    has_book: bool,
+    catalog: Catalog,
     /// How the requests begin that are answered as if the entry were gone.
     missing: Option<&'static str>,
     entries: u32,
@@ -297,6 +319,24 @@ impl Slow {
         }
     }
 
+    /// What the catalog says of the series: only which book it comes from.
+    fn about(&self, asked: &str) -> (u16, String) {
+        self.change(|kept| match asked {
+            asked if asked.contains("/adaptations") => {
+                let book = json!([{
+                    "id": 5, "type": "book", "title": "Winter Meridian", "match": "direct",
+                    "in_library": kept.catalog.has_book,
+                }]);
+                (200, book.to_string())
+            }
+            asked if asked.starts_with("GET /catalog/1?") => {
+                kept.catalog.details += 1;
+                (503, "{}".into())
+            }
+            _ => (404, "{}".into()),
+        })
+    }
+
     fn answer(&self, asked: &str) -> (u16, String) {
         let missing = self.change(|kept| kept.missing);
         if missing.is_some_and(|start| asked.starts_with(start)) {
@@ -330,10 +370,7 @@ impl Slow {
                 self.change(|kept| kept.is_watched = true);
                 summary(1)
             }
-            asked if asked.contains("/adaptations") => json!([{
-                "id": 5, "type": "book", "title": "Winter Meridian", "match": "direct",
-                "in_library": self.change(|kept| kept.has_book),
-            }]),
+            asked if asked.starts_with("GET /catalog/1") => return self.about(asked),
             _ => return (404, "{}".into()),
         };
         (200, body.to_string())
@@ -480,14 +517,14 @@ async fn a_title_another_device_removed_can_be_added_again() {
 async fn a_linked_title_says_whether_it_is_in_the_library_now() {
     let slow = Slow::default();
     let (mut dom, page) = known(&slow).await;
-    slow.change(|kept| kept.has_book = true);
+    slow.change(|kept| kept.catalog.has_book = true);
     let own = |dom: &VirtualDom| {
         let read = || page.links.peek().first().map(|link| link.in_library);
         dom.in_scope(ScopeId::APP, read)
     };
     dom.in_scope(ScopeId::APP, || page.run(page.load_links(0)));
     live(&mut dom, |dom| own(dom) == Some(true)).await;
-    slow.change(|kept| kept.has_book = false);
+    slow.change(|kept| kept.catalog.has_book = false);
     let note = |change| move || consume_context::<Changes>().note(change);
     dom.in_scope(ScopeId::APP, note(Change::Removed(9)));
     live(&mut dom, |dom| own(dom) == Some(false)).await;
@@ -496,4 +533,25 @@ async fn a_linked_title_says_whether_it_is_in_the_library_now() {
     let book: Entry = serde_json::from_value(book).expect("an entry");
     dom.in_scope(ScopeId::APP, note(Change::Entry(Box::new(book))));
     live(&mut dom, |dom| own(dom) == Some(true)).await;
+}
+
+/// The bar kept the series' name in the language before, once a swipe or a mark had asked for the seasons.
+#[tokio::test]
+async fn an_episode_s_page_asks_again_for_the_details_it_has_and_only_then() {
+    let slow = Slow::default();
+    let (mut dom, page) = known(&slow).await;
+    for (known, asked) in [(Answer::Waiting, 0), (details(), 1)] {
+        let entries = slow.change(|kept| kept.entries);
+        dom.in_scope(ScopeId::APP, || {
+            let mut shown = page.details;
+            shown.set(known);
+            page.load_episode();
+        });
+        live(&mut dom, |_| {
+            slow.change(|kept| kept.entries > entries && kept.catalog.details >= asked)
+        })
+        .await;
+        settle(&mut dom);
+        assert_eq!(slow.change(|kept| kept.catalog.details), asked);
+    }
 }

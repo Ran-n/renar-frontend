@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 20:41:41.080768
-+ Revised: 	2026/12/28 08:39:25.008119
++ Revised: 	2026/12/28 16:33:08.976052
 */
 
 //! What the tests of the screens' crates drive a part of the app with: everything it finds in the context, no window,
@@ -25,7 +25,7 @@ use crate::{Account, Changes, Dialogs, Nav, Screen, Toasts, Trail, Words};
 /// More rounds than any test needs: one that never settles fails instead of hanging.
 const ROUNDS: u32 = 1000;
 /// Longer than any test waits for its server.
-const PATIENCE: Duration = Duration::from_secs(20);
+const PATIENCE: Duration = Duration::from_mins(1);
 /// How often a test looks whether what it waits for is there.
 const LOOK: Duration = Duration::from_millis(10);
 

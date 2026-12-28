@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.656749
-+ Revised: 	2026/12/28 14:48:51.234309
++ Revised: 	2026/12/28 16:33:09.427535
 */
 
 //! What a title's page and an episode's page know, and how they keep up with the other screens. What the opener knew is
@@ -367,6 +367,9 @@ impl Page {
                     self.entry.set(Some(*entry));
                 }
                 self.settled.set(true);
+                if self.problem.peek().is_some() {
+                    self.problem.set(None); // what couldn't be found out is known now
+                }
                 self.run(self.read_again());
             }
             Change::Removed(entry) if self.entry_id() == Some(entry) => {

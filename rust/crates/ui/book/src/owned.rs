@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.403099
-+ Revised: 	2026/12/26 19:40:37.341731
++ Revised: 	2026/12/28 16:33:08.813535
 */
 
 //! What the reader keeps of a book in their library, and the button that puts it there.
@@ -22,17 +22,22 @@ use crate::store::Book;
 pub fn Owned(book: Book) -> Element {
     let words = use_words();
     let entry = book.entry.read().clone();
+    let mut switched = use_signal(|| 0_u32);
     let finished = entry
         .as_ref()
         .is_some_and(|entry| entry.status == Status::Completed);
     rsx! {
         if book.other_isbn().is_some() {
-            button { class: "tonal book-button", r#type: "button", disabled: book.is_busy(), onclick: move |_| book.switch_edition(),
+            button { class: "tonal book-button", r#type: "button", disabled: book.is_busy(),
+                onclick: move |_| {
+                    switched += 1;
+                    book.switch_edition();
+                },
                 Icon { symbol: Symbol::Tick, size: 18 }
                 {words.tr("Use this edition")}
             }
         }
-        EditionPicker { book }
+        EditionPicker { book, switched }
         div { class: "book-standing",
             StatusPicker { book }
             Remove { book }

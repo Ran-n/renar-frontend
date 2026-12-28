@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/28 10:41:44.365285
+Revised: 2026/12/28 15:01:54.008306
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -383,7 +383,7 @@ GL = {
     "Could not load stats": "Non se puideron cargar as estatísticas",
     "TOTAL WATCH TIME": "TEMPO TOTAL DE VISIONADO",
     "y": "a",
-    "mo": "mes",
+    "mo": "m",
     "d": "d",
     "h": "h",
     "m": "min",

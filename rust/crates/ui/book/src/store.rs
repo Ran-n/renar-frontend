@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.579698
-+ Revised: 	2026/12/28 14:33:13.420840
++ Revised: 	2026/12/28 16:33:08.847450
 */
 
 //! A book on its page: what is known of it, loading the rest, and changing the reader's entry.
@@ -47,8 +47,6 @@ pub struct Book {
     pub details: Signal<Option<Details>>,
     /// Whether `entry` is known.
     pub known: Signal<Known>,
-    /// Counts the times the reader took the edition that led here, which ends any other way of choosing one.
-    pub switched: Signal<u32>,
     loads: CopyValue<Loads>,
     home: Home,
     words: Words,
@@ -67,7 +65,6 @@ pub fn use_book(opening: &Opening) -> Book {
         entry: use_signal(|| entry),
         details: use_signal(|| None),
         known: use_signal(|| known),
-        switched: use_signal(|| 0),
         loads: use_hook(|| CopyValue::new(Loads::default())),
         home: use_home(),
         words: use_words(),

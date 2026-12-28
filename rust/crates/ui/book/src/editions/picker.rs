@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.137136
-+ Revised: 	2026/12/28 14:33:12.426157
++ Revised: 	2026/12/28 16:33:08.752865
 */
 
 //! The editions there are and the one the reader chooses.
@@ -44,7 +44,7 @@ pub enum Rows {
 /// The list's state. It outlives the list, which can be closed while more are on their way.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Picker {
-    pub book: Book,
+    book: Book,
     /// Whether it is open.
     pub open: Signal<bool>,
     /// The editions.

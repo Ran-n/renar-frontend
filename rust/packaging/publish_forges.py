@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.669367
-Revised: 2026/12/28 05:34:29.368281
+Revised: 2026/12/28 16:33:09.546741
 
 The maintainer's part of a release, after the tag `v<version>` is pushed and GitHub's workflow has drafted the release
 with the Windows setup and zip (docs/development.md, "Releasing"). Run from the tag's checkout, one step at a time:
@@ -38,6 +38,8 @@ from release_files import beside, finish, release_key, verify
 from release_notes import notes
 
 PROOFS = (".b3", ".minisig")
+# the only one whose attestation counts
+WORKFLOW = f"{REPO}/.github/workflows/release.yml"
 _log = logging.getLogger("packaging.publish_forges")
 
 
@@ -80,7 +82,7 @@ def fetch(version: str, dist: Path) -> list[Path]:
     for path in files:
         if not checksum_holds(path):
             raise SystemExit(f"{path.name} doesn't match its .b3: sign nothing")
-        run(["gh", "attestation", "verify", str(path), "--repo", REPO])
+        run(["gh", "attestation", "verify", str(path), "--repo", REPO, "--signer-workflow", WORKFLOW])
     return files
 
 

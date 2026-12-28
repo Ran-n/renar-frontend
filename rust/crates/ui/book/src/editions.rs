@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.062388
-+ Revised: 	2026/12/28 14:33:11.497840
++ Revised: 	2026/12/28 16:33:08.722285
 */
 
 //! The edition the reader has, and choosing it: from the book's editions, or by its ISBN.
@@ -37,8 +37,12 @@ fn use_settled(book: Book, saves: &Saves<Option<Choice>>) -> Signal<Option<Entry
 }
 
 /// Choosing an edition from the list or by its ISBN: what to call with the choice, and the ISBN's panel. Both ways close
-/// once the choice is saved.
-fn use_choosing(mut picker: Picker, saves: &Saves<Option<Choice>>) -> (Callback<Choice>, Isbn) {
+/// once the choice is saved, and the panel when `switched` counts one more "Use this edition".
+fn use_choosing(
+    mut picker: Picker,
+    saves: &Saves<Option<Choice>>,
+    switched: Signal<u32>,
+) -> (Callback<Choice>, Isbn) {
     let saves = *saves;
     let mut chosen = use_signal(|| 0_u32);
     let pick = use_callback(move |choice: Choice| {
@@ -62,7 +66,7 @@ fn use_choosing(mut picker: Picker, saves: &Saves<Option<Choice>>) -> (Callback<
     });
     // a book found later would take the place of the edition that led here
     use_effect(move || {
-        if (picker.book.switched)() > 0 {
+        if switched() > 0 {
             isbn.close();
         }
     });
@@ -71,13 +75,13 @@ fn use_choosing(mut picker: Picker, saves: &Saves<Option<Choice>>) -> (Callback<
 
 /// The reader's edition on one line, and under it the ways to choose another.
 #[component]
-pub fn EditionPicker(book: Book) -> Element {
+pub fn EditionPicker(book: Book, switched: Signal<u32>) -> Element {
     let words = use_words();
     let picker = use_picker(book);
     // what is chosen isn't what is shown, and choosing it again later is a new choice
     let saves = use_saves(book, None, |_| None);
     let settled = use_settled(book, &saves);
-    let (pick, isbn) = use_choosing(picker, &saves);
+    let (pick, isbn) = use_choosing(picker, &saves, switched);
     let settled = settled.read();
     let Some(entry) = settled.as_ref() else {
         return rsx! {};
@@ -129,7 +133,7 @@ mod tests {
     use super::picker::use_picker;
     use super::{Choice, use_choosing};
     use crate::saves::use_saves;
-    use crate::store::{Book, use_book};
+    use crate::store::use_book;
     use crate::testing::entry;
 
     /// "Use this edition" left a lookup by ISBN under way, and the book it found took that edition's place.
@@ -138,9 +142,9 @@ mod tests {
         fn app() -> Element {
             use_app();
             let book = use_book(&Opening::from(entry(&json!({}))));
+            let switched = use_context_provider(|| Signal::new(0));
             let saves = use_saves(book, None::<Choice>, |_| None);
-            let (_, isbn) = use_choosing(use_picker(book), &saves);
-            use_context_provider(|| book);
+            let (_, isbn) = use_choosing(use_picker(book), &saves, switched);
             use_context_provider(|| isbn);
             rsx! {}
         }
@@ -150,7 +154,9 @@ mod tests {
         dom.in_scope(ScopeId::APP, || isbn.toggle());
         dom.render_immediate_to_vec();
         assert!(dom.in_scope(ScopeId::APP, || isbn.is_shown()));
-        dom.in_scope(ScopeId::APP, || consume_context::<Book>().switch_edition());
+        dom.in_scope(ScopeId::APP, || {
+            *consume_context::<Signal<u32>>().write() += 1;
+        });
         dom.render_immediate_to_vec();
         assert!(!dom.in_scope(ScopeId::APP, || isbn.is_shown()));
     }

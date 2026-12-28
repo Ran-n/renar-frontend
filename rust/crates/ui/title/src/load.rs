@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/28 14:49:03.393583
++ Revised: 	2026/12/28 16:33:09.384719
 */
 
 //! Asking for everything on a page at once.
@@ -61,7 +61,12 @@ impl Page {
         let load = self.start(Loads::Episode);
         let season = self.guess();
         self.run(async move {
-            Box::pin(join(self.load_entry(load), self.load_season(season))).await;
+            Box::pin(join3(
+                self.load_entry(load),
+                self.load_season(season),
+                self.load_known_details(load),
+            ))
+            .await;
         });
     }
 
@@ -210,6 +215,14 @@ impl Page {
         self.history
             .set(if failed { Answer::Failed } else { history });
         self.pick_season();
+    }
+
+    /// Loads the details again where they are known. An episode's page asks for them only once something needs them
+    /// (`known_seasons`), and from then on shows the name they have.
+    async fn load_known_details(self, load: u32) {
+        if self.details.peek().came().is_some() {
+            self.load_details(load).await;
+        }
     }
 
     async fn load_details(mut self, load: u32) {

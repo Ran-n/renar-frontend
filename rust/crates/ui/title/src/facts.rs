@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.468722
-+ Revised: 	2026/12/28 06:59:49.385750
++ Revised: 	2026/12/28 16:33:09.302561
 */
 
 //! What a title is, in words.
@@ -9,6 +9,7 @@
 use jiff::civil::Date;
 use renar_model_api::{Details, Entry, Kind, Progress, Seen, Standing, Status};
 use renar_model_i18n::{Lang, fill};
+use renar_ui_home::progress::percent;
 use renar_ui_home::wording::airing::upcoming_day;
 use renar_ui_home::wording::facts::{ShowFacts, StatusFact};
 use renar_ui_home::wording::media::{STATUSES, has_ended, is_airing};
@@ -120,13 +121,13 @@ fn seen_text(episodes: Seen, lang: Lang) -> String {
         lang.tr("{eps}/{total} episodes · {pct}%")
     };
     let (seen, of) = (episodes.seen.to_string(), episodes.of.to_string());
-    let percent = format!("{:.0}", episodes.share() * 100.0);
+    let percent = percent(episodes.share());
     fill(
         text,
         &[
             ("eps", seen.as_str()),
             ("total", of.as_str()),
-            ("pct", percent.as_str()),
+            ("pct", percent.trim_end_matches('%')),
         ],
     )
 }

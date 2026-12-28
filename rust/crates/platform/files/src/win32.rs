@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:57:07.893304
-+ Revised: 	2026/12/28 04:18:25.947435
++ Revised: 	2026/12/28 16:33:08.580705
 */
 
 //! Windows: its own open and "save as" dialogs, its share sheet (`share.rs`) and its clipboard (`clipboard.rs`). The
@@ -12,30 +12,13 @@ mod rehearsed;
 mod share;
 mod write;
 
-use std::error::Error;
-use std::fs;
 use std::path::Path;
 
-use futures_channel::oneshot;
 use renar_platform_vault::rehearsal;
 use rfd::FileDialog;
 
+use crate::disk::{self, aside, refused};
 use crate::{File, FileError, Saved, Shared};
-
-fn refused(error: impl Into<Box<dyn Error>>) -> FileError {
-    FileError::System(error.into().to_string())
-}
-
-/// Runs `work` on a thread of its own.
-async fn aside<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, FileError> + Send + 'static,
-) -> Result<T, FileError> {
-    let (done, answer) = oneshot::channel();
-    std::thread::spawn(move || drop(done.send(work())));
-    answer
-        .await
-        .unwrap_or_else(|_| Err(refused("the work broke")))
-}
 
 /// The extensions of the MIME types `kinds`. A type that says nothing about the file ("plain bytes") has none: it is
 /// there for the phones that know no better.
@@ -78,17 +61,10 @@ pub async fn pick(kinds: &[&str], limit: usize) -> Result<Option<File>, FileErro
     .await
 }
 
-/// The file at `path`. One over `limit` bytes is refused before it is read.
+/// The file at `path`, of at most `limit` bytes.
 fn read(path: &Path, limit: usize) -> Result<File, FileError> {
-    let size = fs::metadata(path).map_err(refused)?.len();
-    if usize::try_from(size).map_or(true, |size| size > limit) {
-        return Err(FileError::TooLarge(limit));
-    }
     let name = path.file_name().unwrap_or_default();
-    Ok(File {
-        name: name.to_string_lossy().into_owned(),
-        bytes: fs::read(path).map_err(refused)?,
-    })
+    disk::read(path, name.to_string_lossy().into_owned(), limit)
 }
 
 pub async fn save(file: &Path, name: &str, _kind: &str) -> Result<Saved, FileError> {
@@ -126,8 +102,7 @@ pub async fn copied_text() -> Result<Option<String>, FileError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{extensions, read};
-    use crate::FileError;
+    use super::extensions;
 
     #[test]
     fn the_dialog_lists_what_the_flet_app_s_did() {
@@ -142,18 +117,5 @@ mod tests {
             "application/octet-stream",
         ];
         assert_eq!(extensions(&import), ["7z", "zip"]);
-    }
-
-    #[test]
-    fn a_file_over_the_limit_is_refused_and_one_at_it_is_read() {
-        let folder = tempfile::tempdir().expect("a folder");
-        let path = folder.path().join("Mar.json");
-        std::fs::write(&path, b"1234").expect("written");
-        assert_eq!(read(&path, 3), Err(FileError::TooLarge(3)));
-        let file = read(&path, 4).expect("read");
-        assert_eq!(
-            (file.name.as_str(), &*file.bytes),
-            ("Mar.json", &b"1234"[..])
-        );
     }
 }

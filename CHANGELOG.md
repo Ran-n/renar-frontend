@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 14:48:51.128675
++ Revised: 	2026/12/28 16:33:09.601168
 -->
 
 # Changelog
@@ -156,6 +156,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Marking or deleting a notification no longer hides one that comes at that moment
 - The question about marking or unmarking other episodes no longer closes a dialog that was opened meanwhile
 - The first Enter on a button after holding it down has opened a dialog works. It did nothing
+- On Android, a file of more than about 100 MB can be picked for an import, and one over the limit is refused with a message. Either closed the app
+- Months in the Galician watch time are "m", like the other units ("2m 3d"). They were "mes", in the singular
 - "In your library" on the book a film or series is based on follows what is added or removed while the page is open
 - What was watched, the ratings and the lists of rewatches no longer go back to an older answer when something is changed while they load
 - Changing the password asks for the authenticator's code as soon as the authenticator is on. When Security was left before pressing "I saved them", the form had no field for it and the server refused the change
@@ -191,9 +193,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - What another device changes shows also just after Explore has asked for its ratings. For three seconds it was passed over
 - The text of "Try again" and the other softly filled buttons reads in every theme. Under an error it had the grey of the error, too faint in the default theme
 - Closing the window on the recovery codes of a new authenticator signs out for certain. The next start could open the account without the codes ever shown
-- A window filling a second screen, moved there with the keyboard, opens on that screen again. It went back to the first one
+- A window filling a second screen, moved there with the keyboard, opens on that screen again, also when it lay across both before. It went back to the first one
 - The bell's number, the place in the ranking and the grades in a series' grid no longer go back to an older answer that comes late
 - Percentages in the ranking have a comma in Galician, Spanish, Portuguese and Esperanto ("5,0%"). They had a point
+- Swiping from an episode into a season seen before showed its episodes as they were, also after a change of language or a time without a connection
+- "Episode grades" loads its grades again when the connection is back, instead of showing the error until "Retry"
+- A title's page kept an error in place of the status and the progress after another screen had changed the title
+- A file picked on Android and not read, because the app was closed meanwhile, is deleted at the next start instead of at the next pick
+- A maximised Windows window that had been more than half over the edge of the screen lost its old place and size
+- A theme can't be saved while the digits of its base colour are wrong. It was saved with the colour from before them
+- Progress says 100% only when nothing is left: 299 of 300 episodes and 499 of 500 pages say 99%
 
 ## [0.31.1] - 2026-12-27
 

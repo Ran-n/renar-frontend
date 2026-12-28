@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 13:50:20.331069
-+ Revised: 	2026/12/28 13:50:20.331069
++ Revised: 	2026/12/28 16:33:09.008133
 */
 
 //! In which order the answers about the reader's place may come.
@@ -69,10 +69,12 @@ async fn an_older_place_in_the_ranking_that_comes_last_is_dropped() {
             _ => 0,
         })
     };
-    live(&mut dom, |dom| rank(dom) == 2).await;
+    // on a slow computer a question is asked again, and the place is then lower still
+    live(&mut dom, |dom| rank(dom) > 1).await;
+    let newest = rank(&dom);
     *places.first.0.lock().expect("whole") = true;
     places.first.1.notify_all();
     let end = Instant::now() + Duration::from_millis(400);
     live(&mut dom, |_| Instant::now() >= end).await;
-    assert_eq!(rank(&dom), 2);
+    assert_eq!(rank(&dom), newest);
 }

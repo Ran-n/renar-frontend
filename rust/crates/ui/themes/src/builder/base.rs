@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.216656
-+ Revised: 	2026/12/28 07:30:16.969166
++ Revised: 	2026/12/28 16:33:09.064556
 */
 
 //! The colour everything comes from, and whether the theme is dark or light.
@@ -11,7 +11,7 @@ use renar_model_theme::{Hex, Mode};
 use renar_ui_shared::{Icon, Symbol, use_words};
 
 use super::draft::Draft;
-use crate::picker::{HexField, Swatch};
+use crate::picker::{HexField, Swatch, Typed};
 
 /// How many hues are offered.
 const HUES: u32 = 16;
@@ -62,24 +62,16 @@ fn ModeButton(draft: Draft, mode: Mode) -> Element {
 #[component]
 fn Seed(draft: Draft) -> Element {
     let words = use_words();
-    let mut seed = draft.seed;
-    // what was typed is in the field already: only a colour from elsewhere needs a new one
-    let mut typed = use_signal(|| seed.peek().clone());
-    let mut round = use_signal(|| 0_u32);
-    use_effect(move || {
-        if *seed.read() != *typed.peek() {
-            typed.set(seed.peek().clone());
-            round += 1;
-        }
-    });
+    let (mut seed, mut mistyped) = (draft.seed, draft.mistyped);
     rsx! {
         div { class: "themes-row themes-seed",
             i { style: "background-color: {seed};" }
-            for round in [round()] {
-                HexField { key: "{round}", start: typed.peek().clone(), label: words.tr("Or enter a custom hex color"),
-                    onedit: move |colour: Option<String>| {
-                        if let Some(colour) = colour {
-                            typed.set(colour.clone());
+            // what was typed is in the field already: only a colour from elsewhere needs a new one
+            for round in [(draft.picks)()] {
+                HexField { key: "{round}", start: seed.peek().clone(), label: words.tr("Or enter a custom hex color"),
+                    onedit: move |typed: Typed| {
+                        mistyped.set(typed == Typed::Wrong);
+                        if let Typed::Colour(colour) = typed {
                             seed.set(colour);
                         }
                     },
@@ -91,15 +83,14 @@ fn Seed(draft: Draft) -> Element {
 
 #[component]
 fn Offered(draft: Draft, name: String, colours: Vec<String>, size: u32) -> Element {
-    let mut seed = draft.seed;
-    let now = seed();
+    let now = (draft.seed)();
     rsx! {
         div { class: if size < 32 { "themes-swatches themes-small" } else { "themes-swatches" }, role: "group", aria_label: name,
             for colour in colours {
                 Swatch { key: "{colour}", selected: now.eq_ignore_ascii_case(&colour), colour, size,
                     onpick: move |colour: Option<String>| {
                         if let Some(colour) = colour {
-                            seed.set(colour);
+                            draft.pick_seed(colour);
                         }
                     },
                 }

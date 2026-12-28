@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 21:55:24.626685
-#+ Revised: 	2026/12/28 03:38:50.333574
+#+ Revised: 	2026/12/28 16:33:08.466044
 # ------------------------------------------------------------------------------
 
 [package]
@@ -17,15 +17,18 @@ publish.workspace = true
 [dependencies]
 thiserror.workspace = true
 
+[target.'cfg(any(target_os = "android", windows))'.dependencies]
+futures-channel.workspace = true
+
 [target.'cfg(target_os = "android")'.dependencies]
 renar-platform-android.workspace = true
 jni.workspace = true
+tracing.workspace = true
 
 # rfd and windows are the ones dioxus-desktop and its window library already bring
 [target.'cfg(windows)'.dependencies]
 renar-platform-settings.workspace = true
 renar-platform-vault.workspace = true
-futures-channel.workspace = true
 tracing.workspace = true
 rfd = { version = "0.17.2", default-features = false }
 windows-collections = "0.2.0"

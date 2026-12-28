@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/28 08:39:23.185423
++ Revised: 	2026/12/28 16:33:08.335459
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -2417,7 +2417,7 @@ pub static GL: &[(&str, &str)] = &[
         "item_ids debe conter cada elemento desta lista unha soa vez",
     ),
     ("m", "min"),
-    ("mo", "mes"),
+    ("mo", "m"),
     ("of {total}", "de {total}"),
     ("of {total} · {standing}", "de {total} · {standing}"),
     ("or", "ou"),

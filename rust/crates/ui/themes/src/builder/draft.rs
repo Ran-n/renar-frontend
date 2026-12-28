@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.263950
-+ Revised: 	2026/12/28 05:51:23.497229
++ Revised: 	2026/12/28 16:33:09.095353
 */
 
 //! The theme being built. What isn't saved is there again when its screen is opened the next time.
@@ -47,6 +47,10 @@ pub struct Draft {
     pub mode: Signal<Mode>,
     /// The colour everything comes from.
     pub seed: Signal<String>,
+    /// The digits typed for it are no colour, so it is still the one before them.
+    pub mistyped: Signal<bool>,
+    /// How often it was picked instead of typed.
+    pub picks: Signal<u32>,
     /// Material's own colours, where the reader wants another.
     pub roles: Signal<BTreeMap<String, String>>,
     /// The accents, where the reader wants another.
@@ -79,6 +83,8 @@ pub fn use_draft(edited: Option<Custom>) -> Draft {
         name: use_signal(|| start.name.clone()),
         mode: use_signal(|| start.mode),
         seed: use_signal(|| start.seed_color.clone()),
+        mistyped: use_signal(|| false),
+        picks: use_signal(|| 0),
         roles: use_signal(|| start.theme_colors.clone()),
         accents: use_signal(|| start.accents.clone()),
         unnamed: use_signal(|| false),
@@ -116,6 +122,13 @@ impl Draft {
         }
     }
 
+    /// Takes `colour` as the one everything comes from, in place of whatever is typed.
+    pub fn pick_seed(mut self, colour: String) {
+        self.seed.set(colour);
+        self.mistyped.set(false);
+        self.picks += 1;
+    }
+
     /// Saves it and leaves. If it is the theme in use, the app takes its new colours.
     pub fn save(mut self) {
         let theme = self.theme();
@@ -124,7 +137,7 @@ impl Draft {
             return;
         }
         let toasts = consume_context::<Toasts>();
-        if Hex::whole(&theme.seed_color).is_none() {
+        if *self.mistyped.peek() || Hex::whole(&theme.seed_color).is_none() {
             return toasts.complain(self.words.tr("Fix the seed color first"));
         }
         let theme = match keep(&consume_context::<Settings>(), theme) {
@@ -150,10 +163,44 @@ fn is_in_use(shown: &Theme, saved: &Custom) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use dioxus::prelude::*;
     use renar_model_theme::{BuiltIn, Custom, Mode};
+    use renar_platform_settings::Settings;
     use renar_ui_shared::Theme;
+    use renar_ui_shared::testing::use_app;
 
-    use super::is_in_use;
+    use super::{Draft, is_in_use, use_draft};
+    use crate::store::themes;
+
+    /// It was saved with the colour from before the digits, and said "Theme saved".
+    #[test]
+    fn a_theme_isn_t_saved_while_the_digits_of_its_colour_are_wrong() {
+        fn app() -> Element {
+            use_app();
+            use_context_provider(Settings::default);
+            use_context_provider(|| Signal::new(Theme::BuiltIn(BuiltIn::default_one())));
+            let draft = use_draft(None);
+            use_context_provider(|| draft);
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let saved = || {
+                themes(&consume_context::<Settings>())
+                    .expect("a list")
+                    .len()
+            };
+            let mut draft = consume_context::<Draft>();
+            draft.name.set("Sea".into());
+            draft.mistyped.set(true);
+            draft.save();
+            assert_eq!(saved(), 0);
+            draft.pick_seed("#336699".into());
+            draft.save();
+            assert_eq!(saved(), 1);
+        });
+    }
 
     #[test]
     fn only_the_theme_in_use_repaints_the_app() {

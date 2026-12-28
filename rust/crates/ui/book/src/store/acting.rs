@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.621938
-+ Revised: 	2026/12/28 14:33:28.215071
++ Revised: 	2026/12/28 16:33:08.881236
 */
 
 //! What the buttons of a book's page do.
@@ -60,11 +60,10 @@ impl Book {
     }
 
     /// The reader's edition is the one whose ISBN led here.
-    pub fn switch_edition(mut self) {
+    pub fn switch_edition(self) {
         let Some(entry) = self.entry_id() else {
             return;
         };
-        *self.switched.write() += 1;
         let change = EntryChange {
             isbn: Some(self.opening.read().isbn.clone()),
             ..EntryChange::default()

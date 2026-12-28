@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/28 12:19:21.661900
++ Revised: 	2026/12/28 14:49:03.393583
 */
 
 //! Asking for everything on a page at once.
@@ -11,9 +11,9 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::StreamExt;
 use futures_util::future::{join, join3, join5};
-use renar_model_api::{Entry, Kind, Status, WatchEvent};
+use renar_model_api::{Adaptation, Entry, Kind, Status, WatchEvent};
 use renar_platform_api::{Api, ApiError, Part};
-use renar_ui_shared::newest;
+use renar_ui_shared::{Change, newest};
 
 use crate::history::History;
 use crate::page::{Answer, EpisodeList, Loads, Page, Recent, words};
@@ -254,17 +254,46 @@ impl Page {
     }
 
     /// The books a film or series comes from. The row is an extra: without an answer it is simply not there.
-    async fn load_links(mut self, load: u32) {
+    pub(crate) async fn load_links(mut self, load: u32) {
         let Some(title) = self.title_id() else { return };
-        let answer = consume_context::<Api>().adaptations(title).await;
-        if let Some(Answer::Came(mut links)) = Answer::read(answer, "the linked titles") {
+        loop {
+            let edits = self.link_edits.cloned();
+            let answer = consume_context::<Api>().adaptations(title).await;
+            let Some(Answer::Came(mut links)) = Answer::read(answer, "the linked titles") else {
+                return;
+            };
+            if self.is_old(load) {
+                return;
+            }
+            if self.link_edits.cloned() != edits {
+                continue; // it may be from before the change
+            }
             links.sort_by(|a, b| {
                 (a.year.unwrap_or(0), &a.title).cmp(&(b.year.unwrap_or(0), &b.title))
             });
-            let new = !self.is_old(load) && *self.links.peek() != links;
-            if new {
+            if *self.links.peek() != links {
                 self.links.set(links);
             }
+            return;
+        }
+    }
+
+    /// Keeps "In your library" on the linked titles true when one is added or removed, here or on another screen.
+    pub(crate) fn hear_links(mut self, change: &Change) {
+        if *change == Change::Everything {
+            return; // the page loads again
+        }
+        *self.link_edits.write() += 1;
+        if let Change::Entry(entry) = change {
+            let is_it = |link: &Adaptation| Some(link.id) == entry.title_id && !link.in_library;
+            let at = self.links.peek().iter().position(is_it);
+            if let Some(at) = at {
+                self.links.write()[at].in_library = true;
+            }
+        } else if self.links.peek().iter().any(|link| link.in_library) {
+            // an entry that went says nothing of its title
+            let load = *self.load.peek();
+            self.run(self.load_links(load));
         }
     }
 

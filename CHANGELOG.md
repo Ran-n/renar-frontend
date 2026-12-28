@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 14:33:07.035055
++ Revised: 	2026/12/28 14:48:51.128675
 -->
 
 # Changelog
@@ -156,6 +156,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Marking or deleting a notification no longer hides one that comes at that moment
 - The question about marking or unmarking other episodes no longer closes a dialog that was opened meanwhile
 - The first Enter on a button after holding it down has opened a dialog works. It did nothing
+- "In your library" on the book a film or series is based on follows what is added or removed while the page is open
 - What was watched, the ratings and the lists of rewatches no longer go back to an older answer when something is changed while they load
 - Changing the password asks for the authenticator's code as soon as the authenticator is on. When Security was left before pressing "I saved them", the form had no field for it and the server refused the change
 - A session that the server refuses after a right authenticator code is told, and signing in starts again at the password. The button did nothing from then on

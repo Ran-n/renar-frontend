@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 20:41:46.815453
-+ Revised: 	2026/12/28 09:34:03.116015
++ Revised: 	2026/12/28 14:48:51.285298
 */
 
 //! What each screen of a title loads again when anything may have changed.
@@ -244,6 +244,8 @@ fn an_answer_from_before_the_title_was_added_doesn_t_take_it_away() {
 struct Kept {
     is_favorite: bool,
     is_watched: bool,
+    /// Whether the book the series comes from is in the library.
+    has_book: bool,
     /// How the requests begin that are answered as if the entry were gone.
     missing: Option<&'static str>,
     entries: u32,
@@ -328,6 +330,10 @@ impl Slow {
                 self.change(|kept| kept.is_watched = true);
                 summary(1)
             }
+            asked if asked.contains("/adaptations") => json!([{
+                "id": 5, "type": "book", "title": "Winter Meridian", "match": "direct",
+                "in_library": self.change(|kept| kept.has_book),
+            }]),
             _ => return (404, "{}".into()),
         };
         (200, body.to_string())
@@ -467,4 +473,27 @@ async fn a_title_another_device_removed_can_be_added_again() {
         dom.in_scope(ScopeId::APP, || page.entry.peek().is_none())
     })
     .await;
+}
+
+/// "In your library" on the book it is based on stayed as it was when the page was opened.
+#[tokio::test]
+async fn a_linked_title_says_whether_it_is_in_the_library_now() {
+    let slow = Slow::default();
+    let (mut dom, page) = known(&slow).await;
+    slow.change(|kept| kept.has_book = true);
+    let own = |dom: &VirtualDom| {
+        let read = || page.links.peek().first().map(|link| link.in_library);
+        dom.in_scope(ScopeId::APP, read)
+    };
+    dom.in_scope(ScopeId::APP, || page.run(page.load_links(0)));
+    live(&mut dom, |dom| own(dom) == Some(true)).await;
+    slow.change(|kept| kept.has_book = false);
+    let note = |change| move || consume_context::<Changes>().note(change);
+    dom.in_scope(ScopeId::APP, note(Change::Removed(9)));
+    live(&mut dom, |dom| own(dom) == Some(false)).await;
+    let mut book = entry_text();
+    (book["id"], book["title_id"], book["media_type"]) = (json!(9), json!(5), json!("book"));
+    let book: Entry = serde_json::from_value(book).expect("an entry");
+    dom.in_scope(ScopeId::APP, note(Change::Entry(Box::new(book))));
+    live(&mut dom, |dom| own(dom) == Some(true)).await;
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.656749
-+ Revised: 	2026/12/28 09:28:27.502396
++ Revised: 	2026/12/28 14:48:51.234309
 */
 
 //! What a title's page and an episode's page know, and how they keep up with the other screens. What the opener knew is
@@ -136,6 +136,8 @@ pub struct Page {
     pub details: Signal<Answer<Rc<Details>>>,
     pub credits: Signal<Credits>,
     pub links: Signal<Vec<Adaptation>>,
+    /// Counts what changed in the library: an answer about `links` on its way meanwhile may be from before it.
+    pub(crate) link_edits: CopyValue<u32>,
     pub history: Signal<Answer<History>>,
     /// The watches of a finished film, the newest first; `None` when they aren't shown.
     pub watches: Signal<Option<Vec<WatchEvent>>>,
@@ -176,6 +178,7 @@ pub fn use_page(opening: &Opening, only: Option<Spot>) -> Page {
         details: use_signal(|| Answer::Waiting),
         credits: use_signal(Credits::default),
         links: use_signal(Vec::new),
+        link_edits: use_hook(|| CopyValue::new(0)),
         history: use_signal(|| Answer::Waiting),
         watches: use_signal(|| None),
         seasons: use_signal(BTreeMap::new),
@@ -357,6 +360,7 @@ impl Page {
 
     /// Keeps up with a change made here or on another screen.
     fn hear(mut self, change: Change) {
+        self.hear_links(&change);
         match change {
             Change::Entry(entry) if self.is_mine(&entry) => {
                 if self.entry.peek().as_ref() != Some(&*entry) {

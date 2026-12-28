@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 05:51:10.471058
-+ Revised: 	2026/12/28 05:51:31.880403
++ Revised: 	2026/12/28 07:56:19.164279
 */
 
 //! What is written to an entry of the library goes in one order, whichever screen it comes from: two marks or ratings
@@ -81,6 +81,27 @@ where
     async { answer.await.unwrap_or(Err(ApiError::SessionOver)) }
 }
 
+/// Takes `entry` out of the library with `removing`, after what was asked of it before: a mark that came later than the
+/// removal would fail, and one answered later would bring the entry back on screen. `removing` answers whether it is
+/// gone, and tells the screens itself.
+pub(crate) fn end_entry(
+    entry: i64,
+    removing: impl Future<Output = bool> + 'static,
+) -> impl Future<Output = Option<()>> {
+    let line = line_of(entry);
+    let (turns, removing) = (line.turns.clone(), Box::pin(removing));
+    line.waiting.set(line.waiting.get() + 1);
+    let api = consume_context::<Api>();
+    turns.outlive(async move {
+        line.waiting.set(line.waiting.get() - 1);
+        let is_gone = removing.await;
+        let is_owed = line.waiting.get() == 0 && line.owed.replace(false);
+        if is_owed && !is_gone {
+            tell(&api, consume_context(), entry).await;
+        }
+    })
+}
+
 async fn tell(api: &Api, changes: Changes, entry: i64) {
     match api.entry(entry).await {
         Ok(entry) => changes.note(Change::Entry(Box::new(entry))),
@@ -99,7 +120,7 @@ mod tests {
     use renar_platform_api::ApiError;
     use tokio::sync::oneshot;
 
-    use super::write_entry;
+    use super::{end_entry, write_entry};
     use crate::testing::{settle, use_app};
 
     fn dom() -> VirtualDom {
@@ -152,5 +173,25 @@ mod tests {
         settle(&mut dom);
         assert_eq!(log.borrow().last(), Some(&"newer"));
         assert_eq!(log.borrow().len(), 5);
+    }
+
+    #[test]
+    fn an_entry_goes_after_the_marks_given_before() {
+        let (mut dom, log) = (dom(), Log::default());
+        let (first, one) = oneshot::channel();
+        dom.in_scope(ScopeId::APP, || {
+            write(&log, 1, "mark", one);
+            let went = log.clone();
+            let removing = async move {
+                went.borrow_mut().push("gone");
+                true
+            };
+            drop(end_entry(1, removing));
+        });
+        settle(&mut dom);
+        assert_eq!(*log.borrow(), ["mark"]);
+        first.send(()).expect("it waits");
+        settle(&mut dom);
+        assert!(log.borrow().contains(&"gone"));
     }
 }

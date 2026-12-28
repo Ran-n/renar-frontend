@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.217959
-+ Revised: 	2026/12/25 14:19:27.217959
++ Revised: 	2026/12/28 07:56:19.069059
 */
 
 //! One download's work: the tries, the waits between them, and the pieces written to the `.part` file.
@@ -9,13 +9,18 @@
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::Path;
+use std::pin::pin;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
+use futures_util::future::{Either, select};
 
 use super::{Broken, OpenError, Run, Sent, Source, Stop, goes_on, next_byte, percent};
 use crate::release::MAX_RELEASE_BYTES;
+
+/// How often a wait looks whether the download was cancelled meanwhile.
+const LOOK: Duration = Duration::from_millis(50);
 
 /// Streams the file into `run.part` until it is whole, telling `on_percent` how far it is.
 ///
@@ -54,13 +59,12 @@ pub async fn fetch(
 
 /// Waits before the next try, unless the download is cancelled meanwhile.
 async fn pause(run: &Run<'_>, wait: Duration) -> Result<(), Stop> {
-    let step = Duration::from_millis(50);
     let until = Instant::now() + wait;
     while Instant::now() < until {
         if run.cancel.load(Ordering::SeqCst) {
             return Err(Stop::Cancelled);
         }
-        tokio::time::sleep(step.min(wait)).await;
+        tokio::time::sleep(LOOK.min(wait)).await;
     }
     Ok(())
 }
@@ -81,7 +85,7 @@ async fn stream_into(
     let Some(from) = next_byte(kept, run.expected) else {
         return Ok(());
     };
-    let mut body = source.open(from).await?;
+    let mut body = heard(run, started, source.open(from)).await??;
     let goes_on = goes_on(kept, body.sent);
     let mut written = if goes_on { kept } else { 0 };
     let total = run.expected.or(body.length.map(|length| written + length));
@@ -90,12 +94,10 @@ async fn stream_into(
     }
     let mut out = open_part(run.part, kept, body.sent).map_err(|error| disk(&error))?;
     loop {
-        let next = tokio::time::timeout(run.limits.idle, body.chunks.next()).await;
-        let chunk = match next {
-            Err(_) => return Err(OpenError::Broken(Broken("no data for too long".into()))),
-            Ok(None) => return out.flush().map_err(|error| disk(&error)),
-            Ok(Some(chunk)) => chunk.map_err(OpenError::Broken)?,
+        let Some(chunk) = heard(run, started, body.chunks.next()).await? else {
+            return out.flush().map_err(|error| disk(&error));
         };
+        let chunk = chunk.map_err(OpenError::Broken)?;
         check(run, started)?;
         out.write_all(&chunk).map_err(|error| disk(&error))?;
         written += chunk.len() as u64;
@@ -106,6 +108,28 @@ async fn stream_into(
             None if written > MAX_RELEASE_BYTES => return Err(OpenError::Stop(Stop::TooLarge)),
             None => {}
         }
+    }
+}
+
+/// What the server says next. It is given up when it says nothing for too long, or when the download has to stop.
+async fn heard<T>(
+    run: &Run<'_>,
+    started: Instant,
+    next: impl Future<Output = T>,
+) -> Result<T, OpenError> {
+    let next = pin!(tokio::time::timeout(run.limits.idle, next));
+    let stopped = pin!(async {
+        loop {
+            if let Err(stop) = check(run, started) {
+                return stop;
+            }
+            tokio::time::sleep(LOOK).await;
+        }
+    });
+    match select(next, stopped).await {
+        Either::Left((Ok(next), _)) => Ok(next),
+        Either::Left((Err(_), _)) => Err(OpenError::Broken(Broken("no data for too long".into()))),
+        Either::Right((stop, _)) => Err(stop),
     }
 }
 

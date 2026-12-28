@@ -1,11 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.120826
-+ Revised: 	2026/12/27 20:18:02.309967
++ Revised: 	2026/12/28 07:56:19.039272
 */
 
 //! Streams a release's file into its `.part` file. A dropped connection goes on from the bytes already on disk (an
-//! HTTP Range request), three tries in all; a cancel (the app closing) stops at the next piece and keeps the
+//! HTTP Range request), three tries in all; a cancel (the app closing) stops it at once and keeps the
 //! `.part`, so the next Update asks only for what is missing. Whether the finished file is the signed release is
 //! [`crate::verify`]'s to say.
 

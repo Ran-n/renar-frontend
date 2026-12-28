@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.631345
-+ Revised: 	2026/12/28 05:36:12.374099
++ Revised: 	2026/12/28 07:56:19.007657
 */
 
 //! Who the app is signed in as, and which answers still belong to them.
@@ -50,6 +50,8 @@ pub(crate) struct Moment {
 struct State {
     session: Session,
     writing: u32,
+    /// Those of them that send a file, which can take half an hour and change nothing until it is there.
+    files: u32,
     last_write: Option<Instant>,
     home: u64,
     /// Grows when a write starts, when it ends, and when the server tells of a change.
@@ -108,12 +110,13 @@ impl Memory {
     }
 
     /// Notes a write until the guard goes, also when its request is dropped half way.
-    pub(crate) fn writing(&self) -> Writing<'_> {
+    pub(crate) fn writing(&self, write: Write) -> Writing<'_> {
         let mut state = self.state();
         state.writing += 1;
+        state.files += u32::from(write == Write::File);
         state.changes += 1;
         drop(state);
-        Writing(self)
+        Writing(self, write)
     }
 
     /// The server told of a change: a read that is on its way may not know of it.
@@ -135,7 +138,7 @@ impl Memory {
 
     pub(crate) fn wrote_recently(&self) -> bool {
         let state = self.state();
-        state.writing > 0 || state.last_write.is_some_and(|done| done.elapsed() < ECHO)
+        state.writing > state.files || state.last_write.is_some_and(|done| done.elapsed() < ECHO)
     }
 
     /// The server's news are heard from now on.
@@ -168,13 +171,21 @@ impl Memory {
     }
 }
 
+/// What a write sends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Write {
+    Change,
+    File,
+}
+
 /// A write under way.
-pub(crate) struct Writing<'a>(&'a Memory);
+pub(crate) struct Writing<'a>(&'a Memory, Write);
 
 impl Drop for Writing<'_> {
     fn drop(&mut self) {
         let mut state = self.0.state();
         state.writing -= 1;
+        state.files -= u32::from(self.1 == Write::File);
         state.changes += 1;
         state.last_write = Some(Instant::now());
     }
@@ -182,13 +193,13 @@ impl Drop for Writing<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Challenge, Memory};
+    use super::{Challenge, Memory, Write};
 
     #[test]
     fn a_dropped_write_no_longer_counts_as_under_way() {
         let memory = Memory::default();
         assert!(!memory.wrote_recently());
-        let write = memory.writing();
+        let write = memory.writing(Write::Change);
         assert_eq!(memory.writes(), 1);
         drop(write);
         assert_eq!(memory.writes(), 0);
@@ -196,10 +207,22 @@ mod tests {
     }
 
     #[test]
+    fn a_file_on_its_way_hides_no_news_but_is_waited_for() {
+        let memory = Memory::default();
+        let file = memory.writing(Write::File);
+        assert_eq!(memory.writes(), 1);
+        assert!(!memory.wrote_recently());
+        let change = memory.writing(Write::Change);
+        assert!(memory.wrote_recently());
+        drop((change, file));
+        assert_eq!(memory.writes(), 0);
+    }
+
+    #[test]
     fn a_write_a_change_and_another_session_each_begin_another_moment() {
         let memory = Memory::default();
         let mut moments = vec![memory.moment()];
-        let write = memory.writing();
+        let write = memory.writing(Write::Change);
         moments.push(memory.moment());
         drop(write);
         moments.push(memory.moment());

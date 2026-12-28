@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/28 06:06:53.125525
++ Revised: 	2026/12/28 07:56:18.977877
 */
 
 //! The one client every request goes through: its session, its retries, and what the last writes were.
@@ -16,7 +16,7 @@ use tokio::sync::Notify;
 
 use crate::call::{Answer, Bearer, Call, FILE};
 use crate::flights::Flights;
-use crate::session::{Memory, Writing};
+use crate::session::{Memory, Write, Writing};
 use crate::{ApiError, token};
 
 const BASE: &str = match option_env!("RENAR_API_URL") {
@@ -279,7 +279,12 @@ impl Api {
     }
 
     fn note_write(&self, request: &Request) -> Option<Writing<'_>> {
-        (request.method() != Method::GET).then(|| self.memory().writing())
+        let write = if sends_a_file(request) {
+            Write::File
+        } else {
+            Write::Change
+        };
+        (request.method() != Method::GET).then(|| self.memory().writing(write))
     }
 
     async fn send(&self, mut request: Request, token: Option<&str>) -> Result<Answer, ApiError> {
@@ -313,8 +318,7 @@ impl Api {
 
     async fn once(&self, request: Request) -> Result<Answer, ApiError> {
         // a file on its way to the server is no silence: only its whole time ends it
-        let sends_a_file = (request.body()).is_some_and(|body| body.as_bytes().is_none());
-        let quiet = if sends_a_file { FILE } else { QUIET };
+        let quiet = if sends_a_file(&request) { FILE } else { QUIET };
         let answer = tokio::time::timeout(quiet, self.http().execute(request)).await;
         let answer = answer.map_err(|_| silent())??;
         Ok(Answer {
@@ -324,6 +328,10 @@ impl Api {
             body: body_of(answer, QUIET).await?,
         })
     }
+}
+
+fn sends_a_file(request: &Request) -> bool {
+    (request.body()).is_some_and(|body| body.as_bytes().is_none())
 }
 
 /// The whole body of `answer`, unless nothing of it comes for `quiet`.

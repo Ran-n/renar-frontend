@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 18:59:30.321940
-+ Revised: 	2026/12/28 06:59:48.146563
++ Revised: 	2026/12/28 07:56:19.196626
 */
 
 //! Taking a title out of the library, wherever its button is: the question before it, and telling every screen.
@@ -10,7 +10,8 @@ use dioxus::prelude::*;
 use renar_model_i18n::fill;
 use renar_platform_api::{Api, ApiError};
 
-use crate::{Change, Changes, Dialog, IconButton, Symbol, outlive, use_words};
+use crate::entries::end_entry;
+use crate::{Change, Changes, Dialog, IconButton, Symbol, use_words};
 
 /// Asks before the title `name` is removed. It closes before it is answered, so it is answered once.
 #[component]
@@ -46,16 +47,22 @@ pub fn AskToRemove(
     }
 }
 
-/// Takes `entry` out of the library, to the end even when the screen that asked closes meanwhile, and tells every
+/// Takes `entry` out of the library after what was asked of it before, to the end even when the screen that asked closes meanwhile, and tells every
 /// screen. One that another device removed first is simply gone. `complain` tells the reader why it stayed; it runs in
 /// the app's scope, so it is heard on whatever screen is open by then.
 pub async fn remove_from_library(entry: i64, complain: fn(&ApiError)) {
     let (api, changes) = (consume_context::<Api>(), consume_context::<Changes>());
-    let removing = outlive(async move {
+    let removing = async move {
         match api.remove_entry(entry).await {
-            Err(error) if !error.is_missing() => complain(&error),
-            _ => changes.note(Change::Removed(entry)),
+            Err(error) if !error.is_missing() => {
+                complain(&error);
+                false
+            }
+            _ => {
+                changes.note(Change::Removed(entry));
+                true
+            }
         }
-    });
-    removing.await;
+    };
+    end_entry(entry, removing).await;
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.266697
-+ Revised: 	2026/12/27 20:18:02.423804
++ Revised: 	2026/12/28 07:56:19.098500
 */
 
 //! A download goes on from where it stopped, and starts over when the server sends everything again.
@@ -245,6 +245,55 @@ async fn a_cancelled_download_stops_and_keeps_its_part() {
     let ended = fetch(&server, &run, &mut |_| cancel.store(true, Ordering::SeqCst)).await;
     assert_eq!(ended, Err(Stop::Cancelled));
     assert_eq!(std::fs::read(&part).expect("kept"), &FILE[..10]);
+}
+
+/// A server that takes the request and says nothing, or nothing more after the first bytes.
+struct Silent {
+    begins: bool,
+}
+
+impl Source for Silent {
+    async fn open(&self, _from: u64) -> Result<Body, OpenError> {
+        if !self.begins {
+            std::future::pending::<()>().await;
+        }
+        let first = stream::iter([Ok(FILE[..10].to_vec())]);
+        Ok(Body {
+            sent: Sent::Whole,
+            length: Some(FILE.len() as u64),
+            chunks: first.chain(stream::pending()).boxed(),
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_silent_server_is_given_up_and_never_holds_a_cancel_up() {
+    for begins in [false, true] {
+        let (_folder, part) = scratch();
+        let cancel = AtomicBool::new(false);
+        let limits = Limits {
+            idle: Duration::from_millis(80),
+            ..QUICK
+        };
+        let mut run = Run {
+            part: &part,
+            expected: Some(FILE.len() as u64),
+            cancel: &cancel,
+            limits,
+        };
+        let silent = Silent { begins };
+        let ended = fetch(&silent, &run, &mut |_| ()).await;
+        assert_eq!(ended, Err(Stop::Failed("no data for too long".into())));
+        run.limits = QUICK;
+        let cancelling = async {
+            tokio::time::sleep(Duration::from_millis(80)).await;
+            cancel.store(true, Ordering::SeqCst);
+        };
+        let ignored = &mut |_| ();
+        let ended = futures_util::future::join(fetch(&silent, &run, ignored), cancelling);
+        let ended = tokio::time::timeout(Duration::from_secs(2), ended).await;
+        assert_eq!(ended.expect("at once").0, Err(Stop::Cancelled));
+    }
 }
 
 #[tokio::test]

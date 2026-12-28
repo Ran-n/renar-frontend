@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.606249
-+ Revised: 	2026/12/28 06:59:47.060868
++ Revised: 	2026/12/28 07:56:19.130556
 */
 
 //! What the reader does to a title from the shelf, and what other screens did to one.
@@ -88,13 +88,15 @@ impl Library {
         self.place(&Row::from(guess));
         let id = row.id;
         self.go(async move {
-            let answer = change_entry(id, change).await;
-            if let (Err(_), Some(undo)) = (&answer, undo) {
+            let Err(error) = change_entry(id, change).await else {
+                return;
+            };
+            if error.is_missing() {
+                self.forget(id); // another device removed it
+            } else if let Some(undo) = undo {
                 self.put_back(undo);
             }
-            if let Err(error) = answer {
-                complain(&error);
-            }
+            complain(&error);
         });
     }
 

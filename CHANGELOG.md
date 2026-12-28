@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 07:41:40.615764
++ Revised: 	2026/12/28 07:56:18.949857
 -->
 
 # Changelog
@@ -133,7 +133,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - "Delete all" notifications can't be pressed while another is being deleted. It closed its question and deleted nothing
 - Unblocking somebody and leaving at once brings their comments back on every screen, and says it if it failed
 - The share sheet waits only for the pictures it shows, with a sign that it is working. Sharing a link alone waited for the largest one
-- Two marks or grades given quickly to a title end as the last one, on every screen and on the server
+- Two marks or grades given quickly to a title end as the last one, on every screen and on the server. A title removed right after one is removed after it, instead of coming back with an error
+- Cancelling an update stops it at once also while the server says nothing, and a server that takes the request and never answers is given up after a minute
+- While the file of an import is on its way, what other devices change goes on showing
 - Moving a title of a list while another was being removed kept the new order, instead of undoing it with an error
 - A like that another refresh had brought already no longer showed as taken back, with a wrong count
 - Going back while an account was being made, or a code checked, no longer drops the answer: a new account is announced, and what went wrong is said

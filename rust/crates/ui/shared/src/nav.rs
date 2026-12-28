@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:41:24.468932
-+ Revised: 	2026/12/28 05:51:21.729023
++ Revised: 	2026/12/28 07:30:15.083604
 */
 
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
@@ -50,8 +50,6 @@ impl From<Entry> for Opening {
 #[derive(Debug, Clone, PartialEq)]
 #[expect(missing_docs, reason = "each name says which screen it is")]
 pub enum Screen {
-    /// Waiting for the saved session's answer.
-    Starting,
     SignIn,
     SignUp,
     ConfirmEmail(Box<Confirming>),
@@ -130,7 +128,7 @@ impl Screen {
             | Self::Upcoming
             | Self::Stats
             | Self::Profile => Place::Tab,
-            Self::Starting | Self::SignIn | Self::Welcome => Place::Alone,
+            Self::SignIn | Self::Welcome => Place::Alone,
             _ => Place::Over,
         }
     }
@@ -456,7 +454,7 @@ mod tests {
 
     #[test]
     fn a_link_waits_until_somebody_is_inside() {
-        for alone in [Screen::Starting, Screen::SignIn, Screen::Welcome] {
+        for alone in [Screen::SignIn, Screen::Welcome] {
             let mut trail = Trail::new(alone);
             assert!(!trail.is_inside());
             trail.go(Screen::SignUp);

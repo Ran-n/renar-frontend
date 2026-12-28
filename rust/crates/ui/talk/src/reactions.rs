@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.597978
-+ Revised: 	2026/12/28 06:59:49.145799
++ Revised: 	2026/12/28 07:30:16.467981
 */
 
 //! Likes and dislikes, of a comment or a review.
@@ -9,7 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_api::{Comment, Review};
 use renar_platform_api::{Api, Mark, Post};
-use renar_ui_shared::{Icon, Symbol, outlive, use_words};
+use renar_ui_shared::{Icon, Symbol, outlive, said_of, use_words};
 
 use crate::failure::complain_of_post;
 
@@ -83,11 +83,16 @@ impl Tally {
 
 /// The two pills of `post`; `onmark` gets the reader's reaction once the server has it, `None` when it was taken back.
 #[component]
-pub fn Reactions(post: Post, tally: Tally, onmark: EventHandler<Option<Mark>>) -> Element {
+pub fn Reactions(
+    post: Post,
+    of: String,
+    tally: Tally,
+    onmark: EventHandler<Option<Mark>>,
+) -> Element {
     let [likes, dislikes] = [Mark::Like, Mark::Dislike].map(|mark| tally.mine == Some(mark));
     rsx! {
-        Pill { post, mark: Mark::Like, on: likes, count: tally.likes, onmark }
-        Pill { post, mark: Mark::Dislike, on: dislikes, count: tally.dislikes, onmark }
+        Pill { post, of: of.clone(), mark: Mark::Like, on: likes, count: tally.likes, onmark }
+        Pill { post, of, mark: Mark::Dislike, on: dislikes, count: tally.dislikes, onmark }
     }
 }
 
@@ -103,6 +108,7 @@ const fn look(mark: Mark, tally: Option<Mark>) -> (Symbol, &'static str) {
 #[component]
 fn Pill(
     post: Post,
+    of: String,
     mark: Mark,
     on: bool,
     count: i32,
@@ -112,7 +118,7 @@ fn Pill(
     let mut sending = use_signal(|| false);
     let (symbol, label) = look(mark, on.then_some(mark));
     let label = words.tr(label);
-    let named = format!("{label} {count}");
+    let named = said_of(&format!("{label} {count}"), &of);
     let press = move |_| {
         if sending() {
             return;

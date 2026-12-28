@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.229147
-+ Revised: 	2026/12/25 02:50:35.229147
++ Revised: 	2026/12/28 07:30:15.789283
 */
 
 //! What someone saved, on their profile.
@@ -43,7 +43,7 @@ fn Item(entry: Entry) -> Element {
         div { class: "social-card",
             span { class: "stats-poster social-poster", Picture { path: entry.poster_url, fallback } }
             span { class: "stats-grow",
-                b { {entry.title} }
+                b { dir: "auto", {entry.title} }
                 Line { text, rating }
             }
         }

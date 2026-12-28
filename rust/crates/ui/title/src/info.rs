@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.548186
-+ Revised: 	2026/12/27 05:02:08.276019
++ Revised: 	2026/12/28 07:30:17.851031
 */
 
 //! What a title is: when it comes out, its genres and facts, and what it tells.
@@ -79,9 +79,9 @@ pub fn Overview() -> Element {
         if let Some(overview) = overview {
             h2 { {words.tr("Overview")} }
             if let Some(tagline) = tagline {
-                p { class: "dim title-tagline", {tagline} }
+                p { class: "dim title-tagline", dir: "auto", {tagline} }
             }
-            p { class: "title-text", {overview} }
+            p { class: "title-text", dir: "auto", {overview} }
         }
     }
 }

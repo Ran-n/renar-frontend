@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.084337
-+ Revised: 	2026/12/25 02:50:31.084337
++ Revised: 	2026/12/28 07:30:14.120237
 */
 
 //! One list: its titles, in the reader's order.
@@ -9,7 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_api::ListItem;
 use renar_platform_api::{PictureSize, sized};
-use renar_ui_shared::{Icon, IconButton, Loading, Nav, Picture, Symbol, use_words};
+use renar_ui_shared::{Icon, IconButton, Loading, Nav, Picture, Symbol, said_of, use_words};
 
 use crate::Failure;
 use crate::items::{Items, Move, use_items};
@@ -72,20 +72,20 @@ fn Row(item: ListItem, items: Items, first: bool, last: bool) -> Element {
     rsx! {
         div { class: "lists-item",
             div { class: "lists-poster", Picture { path: poster, fallback: Symbol::Film } }
-            span { class: "lists-name", {item.title.clone()} }
+            span { class: "lists-name", dir: "auto", {item.title.clone()} }
             div { class: "lists-moves",
                 button {
-                    r#type: "button", disabled: first, aria_label: words.tr("Move up"),
+                    r#type: "button", disabled: first, aria_label: said_of(words.tr("Move up"), &item.title),
                     onclick: move |_| items.shift(id, Move::Up),
                     Icon { symbol: Symbol::Up, size: 20 }
                 }
                 button {
-                    r#type: "button", disabled: last, aria_label: words.tr("Move down"),
+                    r#type: "button", disabled: last, aria_label: said_of(words.tr("Move down"), &item.title),
                     onclick: move |_| items.shift(id, Move::Down),
                     Icon { symbol: Symbol::Down, size: 20 }
                 }
             }
-            IconButton { symbol: Symbol::Clear, label: "Remove", onclick: move |_| items.remove(id) }
+            IconButton { symbol: Symbol::Clear, label: "Remove", of: item.title.clone(), onclick: move |_| items.remove(id) }
         }
     }
 }

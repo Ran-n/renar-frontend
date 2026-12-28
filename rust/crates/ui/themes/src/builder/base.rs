@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.216656
-+ Revised: 	2026/12/28 06:59:49.321168
++ Revised: 	2026/12/28 07:30:16.969166
 */
 
 //! The colour everything comes from, and whether the theme is dark or light.
@@ -34,9 +34,9 @@ pub fn Base(draft: Draft, colours: Vec<String>) -> Element {
             hr {}
             Seed { draft }
             small { {words.tr("Quick picks")} }
-            Offered { draft, colours, size: 32 }
+            Offered { draft, name: words.tr("Quick picks"), colours, size: 32 }
             small { {words.tr("More colors")} }
-            Offered { draft, colours: hues, size: 24 }
+            Offered { draft, name: words.tr("More colors"), colours: hues, size: 24 }
         }
     }
 }
@@ -90,11 +90,11 @@ fn Seed(draft: Draft) -> Element {
 }
 
 #[component]
-fn Offered(draft: Draft, colours: Vec<String>, size: u32) -> Element {
+fn Offered(draft: Draft, name: String, colours: Vec<String>, size: u32) -> Element {
     let mut seed = draft.seed;
     let now = seed();
     rsx! {
-        div { class: "themes-swatches",
+        div { class: if size < 32 { "themes-swatches themes-small" } else { "themes-swatches" }, role: "group", aria_label: name,
             for colour in colours {
                 Swatch { key: "{colour}", selected: now.eq_ignore_ascii_case(&colour), colour, size,
                     onpick: move |colour: Option<String>| {

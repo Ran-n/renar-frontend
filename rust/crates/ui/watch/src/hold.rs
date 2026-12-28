@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.946692
-+ Revised: 	2026/12/27 22:22:02.732848
++ Revised: 	2026/12/28 07:30:18.637091
 */
 
 //! A button that does one thing when pressed and another when held down. The keyboard has the second one too, on the
@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use dioxus::core::Task;
 use dioxus::prelude::*;
+use renar_ui_shared::said_of;
 
 /// What Android takes for a long press.
 const HOLD: Duration = Duration::from_millis(500);
@@ -27,10 +28,12 @@ fn is_hold(key: &Key, held: Modifiers) -> bool {
     }
 }
 
-/// A button around `children`. `label`, already translated, names it and says what pressing and holding do.
+/// A button around `children`. `label`, already translated, names it and says what pressing and holding do; a screen reader
+/// hears `of` too, what it acts on, where others do the same to other things.
 #[component]
 pub fn HoldButton(
     label: String,
+    #[props(default)] of: String,
     #[props(default)] class: String,
     #[props(default)] disabled: bool,
     onclick: EventHandler,
@@ -48,7 +51,7 @@ pub fn HoldButton(
     };
     rsx! {
         button {
-            class: "hold {class}", r#type: "button", title: label.clone(), aria_label: label.clone(), disabled,
+            class: "hold {class}", r#type: "button", title: label.clone(), aria_label: said_of(&label, &of), disabled,
             aria_keyshortcuts: onhold.is_some().then_some(KEYS),
             onpointerdown: move |_| {
                 stop();

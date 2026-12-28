@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.543656
-+ Revised: 	2026/12/27 23:47:09.727256
++ Revised: 	2026/12/28 07:30:17.088596
 */
 
 //! Taking in a theme somebody else built, from its code or its file.
@@ -117,7 +117,7 @@ fn Found(theme: Custom) -> Element {
         div { class: "themes-row", role: "status",
             Fingerprint { theme }
             span {
-                strong { {name} }
+                strong { dir: "auto", {name} }
                 small { class: "themes-ready", {words.tr("Ready to import")} }
             }
         }

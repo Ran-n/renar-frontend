@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.755434
-+ Revised: 	2026/12/25 02:50:28.755434
++ Revised: 	2026/12/28 07:30:13.141751
 */
 
 //! The ISBN panel as it is drawn.
@@ -32,7 +32,7 @@ pub fn IsbnEntry(
                 isbn.look_up();
             },
             div { class: "explore-code",
-                TypedField { typed: isbn.typed, name: words.tr("Type the ISBN"), keyboard: "numeric" }
+                TypedField { typed: isbn.typed, name: words.tr("Type the ISBN") }
                 if docked {
                     IconButton { symbol: Symbol::Clear, label: "Close", onclick: move |_| isbn.close() }
                 }

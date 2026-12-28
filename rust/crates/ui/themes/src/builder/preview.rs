@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.335297
-+ Revised: 	2026/12/25 15:42:57.526156
++ Revised: 	2026/12/28 07:30:17.028463
 */
 
 //! How the app would look in the theme being built.
@@ -27,7 +27,7 @@ pub fn Preview(draft: Draft) -> Element {
     rsx! {
         // the theme's variables, for what is inside only
         section { class: "themes-preview", style: look.read().css(),
-            div { class: "themes-row", i { class: "themes-point" } strong { {name} } }
+            div { class: "themes-row", i { class: "themes-point" } strong { dir: "auto", {name} } }
             p { class: "dim", {words.tr("Sample text on this theme.")} }
             div { class: "themes-row",
                 span { class: "themes-first", {words.tr("Primary")} }

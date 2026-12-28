@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.700674
-+ Revised: 	2026/12/28 06:59:47.195289
++ Revised: 	2026/12/28 07:30:13.914714
 */
 
 //! The library: a shelf of posters, filtered by kind, status, favourites and a search.
@@ -122,6 +122,7 @@ fn Header() -> Element {
             span { class: if favorites { "library-liked" },
                 IconButton {
                     symbol: if favorites { Symbol::Heart } else { Symbol::HeartOutline }, label: "Show favorites only",
+                    pressed: favorites,
                     onclick: move |_| library.change(|filter| filter.favorites = !filter.favorites),
                 }
             }

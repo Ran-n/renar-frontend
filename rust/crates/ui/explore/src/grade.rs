@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.646378
-+ Revised: 	2026/12/27 05:31:35.671016
++ Revised: 	2026/12/28 07:30:13.077558
 */
 
 //! How good a title is, as a small coloured number.
@@ -33,7 +33,7 @@ pub fn Grade(title: i64, catalog: Option<i32>, votes: i32) -> Element {
         return rsx! {};
     };
     rsx! {
-        span { class: "explore-grade {grade_band(value)}", title: from, "{value}" }
+        span { class: "explore-grade grade-{grade_band(value)}", title: from, "{value}" }
     }
 }
 

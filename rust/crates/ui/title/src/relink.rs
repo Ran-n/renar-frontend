@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.837305
-+ Revised: 	2026/12/25 02:50:46.837305
++ Revised: 	2026/12/28 07:30:17.995730
 */
 
 //! Linking an entry the catalog didn't know (typed by hand, or left unmatched by an import) to one it does.
@@ -171,7 +171,7 @@ fn Match(search: Search, found: Found) -> Element {
         button { class: "title-match", r#type: "button", disabled: (search.linking)(),
             onclick: move |_| search.link(found.clone()),
             div { class: "title-match-poster", Picture { path: poster, fallback: symbol } }
-            span { "{title}{year}" }
+            span { dir: "auto", "{title}{year}" }
         }
     }
 }

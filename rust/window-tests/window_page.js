@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 01:51:34.004541
-+ Revised: 	2026/12/28 04:18:27.961579
++ Revised: 	2026/12/28 07:30:19.445767
 */
 
 // Put into the app's page before the first press: no link may open the person's browser, and no copy may take the place
@@ -37,3 +37,20 @@ if (!window.isWatched) {
         }
     });
 }
+// How wide and how high a finger may miss the middle of each `selector` that shows and still press it, in pixels.
+window.reachOf = (selector) => {
+    const FAR = 40;
+    return [...document.querySelectorAll(selector)].filter((one) => one.checkVisibility({ visibilityProperty: true })).map((one) => {
+        one.scrollIntoView({ block: 'center', inline: 'center' });
+        const { left, top, width, height } = one.getBoundingClientRect();
+        const middle = [left + width / 2, top + height / 2];
+        const isOn = (x, y) => document.elementFromPoint(x, y)?.closest('button') === one;
+        const to = (x, y) => {
+            let far = 0;
+            while (far < FAR && isOn(middle[0] + x * (far + 1), middle[1] + y * (far + 1))) far += 1;
+            return far;
+        };
+        const named = one.getAttribute('aria-label') || one.innerText;
+        return { named, width: to(-1, 0) + 1 + to(1, 0), height: to(0, -1) + 1 + to(0, 1) };
+    });
+};

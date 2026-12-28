@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.367358
-+ Revised: 	2026/12/28 05:36:14.069478
++ Revised: 	2026/12/28 07:30:12.824910
 */
 
 //! The films and series made from the book.
@@ -124,7 +124,7 @@ fn Link(link: Adaptation) -> Element {
         button { class: "book-link", r#type: "button",
             onclick: move |_| nav.go(Screen::Title(Box::new(opening.clone()))),
             div { class: "book-link-poster", Picture { path: poster, fallback: symbol_of(kind) } }
-            span { {link.title.clone()} }
+            span { dir: "auto", {link.title.clone()} }
             if let Some(year) = link.year.filter(|&year| year > 0) {
                 small { "{year}" }
             }

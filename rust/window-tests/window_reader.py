@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:28.928293
-Revised: 2026/12/28 05:51:24.726600
+Revised: 2026/12/28 07:30:19.509561
 
 A reader at the app: presses what is on the open screen by the name it has for everybody, types, and looks. After each
 step the app must still run, its output must tell of nothing broken, its page of no error, and nothing may have been
@@ -30,6 +30,7 @@ _PATIENCE_MS = 30_000
 _HOLD_MS = 700
 _SETTLES_MS = 400  # what a wrong swipe would need to change the page
 _SLOW_S = 0.7
+_FINGER = 43  # 44, less what is lost where an edge falls between two pixels
 _ANSWERS_S = 5
 _DRAWING_MS = 60_000
 _HERE = {"127.0.0.1", "localhost", "dioxus.index.html", "index.html", ""}
@@ -258,6 +259,32 @@ class Reader:
 
     def is_there(self, name: str) -> bool:
         return self.button(name).count() > 0
+
+    @contextmanager
+    def on_a_phone(self) -> Iterator[None]:
+        """The same page as a small phone draws it, whose pointer is a finger."""
+        phone = self.page.context.new_cdp_session(self.page)
+        size = {"width": 360, "height": 740, "deviceScaleFactor": 1, "mobile": True}
+        phone.send("Emulation.setDeviceMetricsOverride", size)
+        phone.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+        try:
+            wait_until(lambda: self.page.evaluate("matchMedia('(pointer: coarse)').matches"), "a finger for a pointer")
+            self.page.evaluate("window.atRest()")
+            yield
+        finally:
+            phone.send("Emulation.setTouchEmulationEnabled", {"enabled": False})
+            phone.send("Emulation.clearDeviceMetricsOverride")
+            phone.detach()
+
+    def fits_a_finger(self, *selectors: str) -> None:
+        """Whether each of these buttons can be pressed in a square of 44 pixels that no other button takes a part of."""
+        with self.on_a_phone():
+            for selector in selectors:
+                found = self.page.evaluate("selector => window.reachOf(selector)", selector)
+                small = [one for one in found if min(one["width"], one["height"]) < _FINGER]
+                if small or not found:
+                    raise AssertionError(f"{selector}: {small or 'none on the page'}")
+        self.check()
 
     # --- what came of it -----------------------------------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.904069
-+ Revised: 	2026/12/25 15:42:57.409928
++ Revised: 	2026/12/28 07:30:16.787712
 */
 
 /* comments, reviews and ratings */
@@ -27,7 +27,7 @@
 .talk-small { position: relative; width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center;
   color: var(--on-surface-variant); }
 /* drawn small in its row, and still as big as a finger */
-.talk-small::after, .talk-send::after { content: ""; position: absolute; top: -6px; right: 0; bottom: -6px; left: 0; }
+.talk-small::after, .talk-send::after, .talk-pill::after, .talk-reply::after, .talk-face::after { content: ""; position: absolute; top: -6px; right: 0; bottom: -6px; left: 0; }
 .talk-send { position: relative; }
 .talk-small:active { background: var(--primary-container); }
 .talk-small:disabled { opacity: .38; }
@@ -43,7 +43,7 @@
 .talk-head > * + * { margin-left: 8px; }
 .talk-when { margin-left: auto !important; padding-left: 8px; flex: none; font-size: 11px; color: var(--on-surface-variant); }
 .talk-text { margin: 0; white-space: pre-wrap; overflow-wrap: break-word; }
-.talk-rating { position: relative; flex: none; padding: 2px 8px; font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.talk-rating { position: relative; flex: none; padding: 2px 8px; font-size: 13px; font-weight: 700; color: var(--tinted-primary); }
 .talk-rating::before, .talk-pill[aria-pressed="true"]::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0;
   left: 0; border-radius: 999px; background: var(--primary); opacity: .14; }
 .talk-actions { display: flex; align-items: center; }
@@ -54,16 +54,16 @@
 .talk-pill > * + *, .talk-reply > .icon { margin-left: 4px; }
 .talk-reply > .icon { margin: 0 6px 0 0; }
 .talk-pill:disabled { opacity: .38; }
-.talk-pill[aria-pressed="true"] { font-weight: 600; color: var(--text-primary); }
-.talk-pill.dislike[aria-pressed="true"] { color: var(--text-error); }
+.talk-pill[aria-pressed="true"] { font-weight: 600; color: var(--tinted-primary); }
+.talk-pill.dislike[aria-pressed="true"] { color: var(--tinted-error); }
 .talk-pill.dislike[aria-pressed="true"]::before { background: var(--error); }
-.talk-pill[aria-pressed="true"] .icon { color: var(--primary); }
-.talk-pill.dislike[aria-pressed="true"] .icon { color: var(--error); }
+.talk-pill[aria-pressed="true"] .icon { color: inherit; }
 .talk-more { display: flex; align-items: center; min-height: 32px; font-size: 12px; font-weight: 600;
   color: var(--text-primary); }
 .talk-more .icon { margin-right: 2px; color: var(--primary); }
 
-.talk-face { flex: none; padding: 0; border-radius: 50%; }
+.talk-face { position: relative; flex: none; padding: 0; border-radius: 50%; }
+.talk-face::after { right: -6px; left: -6px; }
 .talk-face.ringed { padding: 1px; border: 2px solid transparent; }
 .talk-face.ringed.halo { box-shadow: 0 0 2px 1px rgb(128 128 128 / .6); }
 .talk-face-picture { position: relative; display: grid; place-items: center; width: 32px; height: 32px; overflow: hidden;
@@ -73,7 +73,7 @@
 .talk-name { display: flex; align-items: center; min-width: 0; font-size: 13px; font-weight: 600; }
 .talk-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .talk-name img, .talk-reviewer { width: 14px; height: 14px; margin-left: 4px; flex: none; }
-.talk-reviewer { color: var(--accent-green); }
+.talk-reviewer { color: var(--text-green); }
 .talk-halo { text-shadow: -1px -1px 3px rgb(128 128 128 / .5), 1px -1px 3px rgb(128 128 128 / .5),
   -1px 1px 3px rgb(128 128 128 / .5), 1px 1px 3px rgb(128 128 128 / .5); }
 

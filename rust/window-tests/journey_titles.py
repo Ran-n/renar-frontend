@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:26.021989
-Revised: 2026/12/28 05:51:24.544143
+Revised: 2026/12/28 07:30:19.320960
 
 Films and books: status, favourite, grade, watches with their dates and places, pictures of one's own, and a book's
 pages, notes and editions.
@@ -59,8 +59,8 @@ def _watches(reader: Reader, shelf: _Shelf) -> None:
     reader.press(_AGAIN)
     reader.holds(lambda: len(shelf.events(FILM)) == 2, "a rewatch of the film")
     reader.hold(_AGAIN)
-    reader.press("Remove this rewatch")
-    reader.press("Remove")
+    reader.press("Remove this rewatch…")
+    reader.press("Remove: …")
     reader.holds(lambda: len(shelf.events(FILM)) == 1, "the rewatch gone")
     reader.press("Close")
 

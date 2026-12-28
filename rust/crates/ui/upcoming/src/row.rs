@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.567843
-+ Revised: 	2026/12/28 06:59:49.887341
++ Revised: 	2026/12/28 07:30:18.132619
 */
 
 //! One release: the title, which episode or that it is a film, the day, and the countdown.
@@ -51,7 +51,7 @@ pub fn Row(item: UpcomingItem, pills: ReadSignal<Pills>) -> Element {
             }
             button { class: "upcoming-what", onclick: move |_| nav.go(release.clone()),
                 span { class: "upcoming-words",
-                    b { {item.title.clone()} }
+                    b { dir: "auto", {item.title.clone()} }
                     small { {what} }
                     small { {day} }
                 }

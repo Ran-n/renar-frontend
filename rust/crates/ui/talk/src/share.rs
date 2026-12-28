@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.829152
-+ Revised: 	2026/12/27 19:43:09.790836
++ Revised: 	2026/12/28 07:30:16.659566
 */
 
 //! The way to the picture somebody shares of a comment or a review. Another part of the app draws it.
@@ -20,6 +20,16 @@ pub enum Said {
     Comment(Box<Comment>),
     /// A review, with its rating.
     Review(Box<Review>),
+}
+
+impl Said {
+    /// Whose words they are; nothing for somebody who deleted their account.
+    fn author(&self) -> &str {
+        match self {
+            Self::Comment(comment) => comment.username.as_deref().unwrap_or_default(),
+            Self::Review(review) => &review.username,
+        }
+    }
 }
 
 /// What the picture shows.
@@ -51,6 +61,7 @@ pub struct Sharer(pub EventHandler<ShareCard>);
 /// The button that shares `card`.
 #[component]
 pub fn Share(card: ShareCard) -> Element {
+    let of = card.said.author().to_owned();
     let sharer = try_use_context::<Sharer>();
     let press = move |()| {
         if let Some(Sharer(share)) = sharer {
@@ -58,6 +69,6 @@ pub fn Share(card: ShareCard) -> Element {
         }
     };
     rsx! {
-        SmallButton { symbol: Symbol::Share, label: "Share", disabled: sharer.is_none(), onclick: press }
+        SmallButton { symbol: Symbol::Share, label: "Share", of, disabled: sharer.is_none(), onclick: press }
     }
 }

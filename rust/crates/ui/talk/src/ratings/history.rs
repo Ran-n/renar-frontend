@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.403724
-+ Revised: 	2026/12/28 06:59:49.078142
++ Revised: 	2026/12/28 07:30:16.405303
 */
 
 //! The rating of each time something was watched, the newest first, each to be changed.
@@ -152,7 +152,9 @@ fn Row(history: History, event: WatchEvent) -> Element {
                 },
             }
             span { class: if is_rated { "rated" }, {rating} }
-            IconButton { symbol: Symbol::Edit, label: "Rate", onclick: move |_| history.rating.set(Some(event.clone())) }
+            IconButton { symbol: Symbol::Edit, label: "Rate", of: moment_text(moment(&event), words),
+                onclick: move |_| history.rating.set(Some(event.clone())),
+            }
         }
     }
 }

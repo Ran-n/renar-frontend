@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.855943
-+ Revised: 	2026/12/27 04:56:21.032171
++ Revised: 	2026/12/28 07:30:15.155188
 */
 
 /* The colours are the theme's (theme.rs), under Material's names for them.
@@ -72,7 +72,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
 .under-field { display: flex; align-items: center; font-size: 12px; margin: 4px 2px 0 !important;
   color: var(--on-surface-variant); }
 .under-field .icon { margin-right: 4px; }
-.under-field.right { color: var(--accent-green); }
+.under-field.right { color: var(--text-green); }
 .under-field.wrong { color: var(--text-error); }
 .consent { display: flex; align-items: center; margin-top: 14px; font-size: 13px; }
 .consent input { -webkit-appearance: none; appearance: none; position: relative; width: 20px; height: 20px;
@@ -149,8 +149,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
 .nav .on { color: var(--on-surface); }
 .nav .on .pill { background: var(--primary-container); }
 .nav .pill { border-radius: 16px; padding: 4px 20px; }
-.badge { position: absolute; top: 6px; right: 4px; min-width: 16px; border-radius: 8px; font-size: 10px;
-  background: var(--accent-red); color: #fff; text-align: center; }
 
 /* a grade as a solid cell: the band's colour, the same in every theme and on the shared cards, and a text that reads
    on it (tests/styles.rs) */
@@ -208,4 +206,4 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--primary); o
 .notice { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); padding: 10px 16px; border-radius: 8px;
   background: var(--on-surface); color: var(--page); width: max-content;
   max-width: calc(100% - 32px); text-align: center; z-index: 9; }
-.notice.failed { background: var(--error); color: var(--on-error); }
+.notice.failed { background: var(--error); color: var(--text-on-error); }

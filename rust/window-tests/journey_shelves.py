@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:25.040837
-Revised: 2026/12/28 04:18:27.620794
+Revised: 2026/12/28 07:30:19.170853
 
 The library and what is around it: adding and taking out from Explore, the menu of a poster, filters, the next episode
 from Home and from the library, lists and their order, and a book looked up by its ISBN.
 """
 
+from playwright.sync_api import expect
 from window_backend import Account
 from window_reader import Reader
 from window_stage import Stage
@@ -41,13 +42,13 @@ def _add_and_take_out(reader: Reader, library: _Library) -> None:
     reader.press("Popular")
     reader.press("Trending")
     reader.sees(FILMS[0])
-    reader.press("Add to library")
-    reader.press_at_once(reader.button("Remove from library"))
+    reader.fits_a_finger(".explore-add button")
+    reader.press(f"Add to library: {FILMS[0]}")
+    reader.press_at_once(reader.button(f"Remove from library: {FILMS[0]}"))
     reader.press_at_once(reader.button("Remove"))
     reader.holds(lambda: not library.entries, "nothing in the library")
     for name in FILMS:
-        tile = reader.page.locator(".explore-open:visible", has_text=name)
-        reader.press_on(tile.locator("xpath=following::button[@aria-label='Add to library'][1]"))
+        reader.press(f"Add to library: {name}")
         reader.holds(lambda name=name: name in library.entries, name)
     reader.find(SERIES)
     reader.press("Add to library")
@@ -58,6 +59,8 @@ def _by_isbn(reader: Reader) -> None:
     reader.tab("Explore")
     reader.press("Books")
     reader.press("Type the ISBN")
+    # an ISBN of ten digits can end in X, which Android's keypad for numbers doesn't have
+    expect(reader.field("Type the ISBN")).to_have_attribute("inputmode", "text")
     reader.type("Type the ISBN", "9781000000030")
     reader.press("Look up")
     reader.sees_screen("Title")
@@ -69,6 +72,7 @@ def _menu(reader: Reader, name: str) -> None:
 
 def _library(reader: Reader, library: _Library) -> None:
     reader.tab("Library")
+    reader.fits_a_finger(".library-more")
     reader.press("Films")
     reader.press("All")
     reader.type("Search your library…", "winter")
@@ -91,7 +95,7 @@ def _library(reader: Reader, library: _Library) -> None:
 def _home(reader: Reader, library: _Library) -> None:
     reader.press("Home")
     reader.sees_screen("Home")
-    reader.press("Mark next episode watched")
+    reader.press(f"Mark next episode watched: {SERIES}")
     reader.holds(lambda: library.entries[SERIES]["episodes_watched"] == 2, "the second episode, from Home")
 
 
@@ -125,13 +129,14 @@ def _on_a_list(reader: Reader, library: _Library) -> None:
     before = library.on_list("Quiet ones")
     reader.press("Quiet ones")
     reader.sees_screen("List")
-    reader.wrote("PUT", "/lists/*/items/reorder", lambda: reader.press("Move down"))
+    reader.fits_a_finger(".lists-moves button")
+    reader.wrote("PUT", "/lists/*/items/reorder", lambda: reader.press(f"Move down: {before[0]}"))
     reader.holds(lambda: library.on_list("Quiet ones") == before[::-1], "the list's new order")
     with reader.slow_line():
-        reader.press("Remove")
+        reader.press(f"Remove: {before[0]}")
         reader.back()
     reader.holds(lambda: len(library.on_list("Quiet ones")) == 1, "one title less on the list")
-    reader.press("More options")
+    reader.press("More options: Quiet ones")
     reader.press("Delete")
     reader.press("Delete")
     reader.holds(lambda: len(library.lists) == 1, "one list less")

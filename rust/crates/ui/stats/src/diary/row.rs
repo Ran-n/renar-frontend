@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.626831
-+ Revised: 	2026/12/28 05:36:15.220357
++ Revised: 	2026/12/28 07:30:15.963513
 */
 
 //! One watch in the diary.
@@ -70,7 +70,7 @@ pub fn Row(entry: DiaryEntry) -> Element {
         button { class: "stats-watch", r#type: "button", onclick: move |_| nav.go(opens.clone()),
             span { class: "stats-poster", Picture { path: entry.poster_url, fallback } }
             span { class: "stats-grow",
-                b { {entry.title} }
+                b { dir: "auto", {entry.title} }
                 small { {line} }
             }
             PlaceMarks { place }

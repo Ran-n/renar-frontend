@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.545866
-+ Revised: 	2026/12/25 02:50:43.545866
++ Revised: 	2026/12/28 07:30:16.221082
 */
 
 //! Who wrote something: their picture, their name in the colour they picked, and their badges.
@@ -120,7 +120,7 @@ pub fn Name(author: Author) -> Element {
     let name = author.name.clone();
     rsx! {
         button { class: "talk-name", r#type: "button", onclick: move |_| nav.go(Screen::User(name.clone())),
-            span { class: if faint { "talk-halo" }, style, {author.name.clone()} }
+            span { class: if faint { "talk-halo" }, style, dir: "auto", {author.name.clone()} }
             if let Some((src, label)) = tester {
                 img { src, alt: label, title: label }
             }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.887038
-+ Revised: 	2026/12/27 20:18:02.701937
++ Revised: 	2026/12/28 07:30:18.388131
 */
 
 //! The update on screen: the banner above every screen ([`UpdateBanner`]), the release notes it opens, and what the
@@ -14,6 +14,7 @@ mod notes;
 mod row;
 mod state;
 pub mod wording;
+mod working;
 
 use dioxus::prelude::*;
 

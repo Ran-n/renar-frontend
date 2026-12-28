@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.649340
-+ Revised: 	2026/12/25 15:42:57.169277
++ Revised: 	2026/12/28 07:30:13.851395
 */
 
 //! The controls over the shelf.
@@ -58,7 +58,7 @@ fn Typed() -> Element {
     let start = use_hook(|| library.typed.peek().clone());
     rsx! {
         input {
-            r#type: "text", enterkeyhint: "search", autocomplete: "off", initial_value: start,
+            r#type: "text", dir: "auto", enterkeyhint: "search", autocomplete: "off", initial_value: start,
             placeholder: words.tr("Search your library…"), aria_label: words.tr("Search your library…"),
             oninput: move |event| library.typing(event.value()),
         }

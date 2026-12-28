@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.942109
-+ Revised: 	2026/12/25 02:50:31.942109
++ Revised: 	2026/12/28 07:30:14.186274
 */
 
 //! Asking for a list's name.
@@ -49,7 +49,7 @@ pub fn NameDialog(
                 label { class: "field",
                     span { {words.tr("Name")} }
                     input {
-                        r#type: "text", autocomplete: "off", maxlength: LONGEST, initial_value: start,
+                        r#type: "text", dir: "auto", autocomplete: "off", maxlength: LONGEST, initial_value: start,
                         oninput: move |event| name.set(event.value()),
                         onmounted: move |field| async move {
                             // a field that can't take the cursor still works

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.396229
-+ Revised: 	2026/12/28 05:51:22.138450
++ Revised: 	2026/12/28 07:30:15.845700
 */
 
 //! The notifications: new episodes, badges and legal notices.
@@ -87,14 +87,14 @@ fn Item(board: Board, notice: Notification) -> Element {
                 onclick: move |_| board.open(notice.clone()),
                 Icon { symbol: if opening() { Symbol::Hourglass } else { icon } }
                 span { class: "stats-grow",
-                    b { {title} }
+                    b { {title.clone()} }
                     span { {body} }
                 }
             }
             if !read {
-                IconButton { symbol: Symbol::Tick, label: "Mark as read", onclick: move |_| board.read(id) }
+                IconButton { symbol: Symbol::Tick, label: "Mark as read", of: title.clone(), onclick: move |_| board.read(id) }
             }
-            IconButton { symbol: Symbol::Clear, label: "Delete",
+            IconButton { symbol: Symbol::Clear, label: "Delete", of: title,
                 disabled: (board.deleting)(), onclick: delete,
             }
         }

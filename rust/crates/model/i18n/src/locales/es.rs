@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.481279
-+ Revised: 	2026/12/28 06:59:45.595469
++ Revised: 	2026/12/28 07:30:12.308909
 */
 
 //! Spanish. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -275,11 +275,13 @@ pub static ES: &[(&str, &str)] = &[
     ("Based on the book", "Basada en el libro"),
     ("Based on the full work", "Basada en la obra completa"),
     ("Binge", "Maratón"),
+    ("Black", "Negro"),
     ("Block", "Bloquear"),
     ("Block author", "Bloquear autor"),
     ("Block {username}?", "¿Bloquear a {username}?"),
     ("Blocked users", "Usuarios bloqueados"),
     ("Blocks restored", "Bloqueos restaurados"),
+    ("Blue", "Azul"),
     ("Book", "Libro"),
     ("Books", "Libros"),
     ("Books read", "Libros leídos"),
@@ -288,6 +290,7 @@ pub static ES: &[(&str, &str)] = &[
         "Los libros, sus ediciones y sus portadas vienen de Open Library, del Internet Archive.",
     ),
     ("Bronze", "Bronce"),
+    ("Brown", "Marrón"),
     (
         "Build your own theme with Premium",
         "Crea tu propio tema con Premium",
@@ -639,6 +642,7 @@ pub static ES: &[(&str, &str)] = &[
         "Data sources, privacy policy and terms",
         "Fuentes de datos, política de privacidad y términos",
     ),
+    ("Date", "Fecha"),
     ("Dec", "dic"),
     ("Default", "Predeterminado"),
     ("Default theme", "Tema predeterminado"),
@@ -825,6 +829,8 @@ pub static ES: &[(&str, &str)] = &[
         "Granite and weathered bronze rather than terracotta and cream: colors worn by permanence, not warmed by nostalgia.",
         "Granito y bronce envejecido en vez de terracota y crema: colores desgastados por la permanencia, no calentados por la nostalgia.",
     ),
+    ("Gray", "Gris"),
+    ("Green", "Verde"),
     ("Gruvbox hard", "Gruvbox duro"),
     ("Gruvbox light", "Gruvbox claro"),
     ("Gruvbox soft", "Gruvbox suave"),
@@ -1207,6 +1213,7 @@ pub static ES: &[(&str, &str)] = &[
         "Or enter a custom hex color",
         "O introduce un color hexadecimal personalizado",
     ),
+    ("Orange", "Naranja"),
     ("Original", "Original"),
     ("Other", "Otro"),
     ("Other languages", "Otros idiomas"),
@@ -1255,6 +1262,7 @@ pub static ES: &[(&str, &str)] = &[
     ("Picture", "Imagen"),
     ("Pictures restored", "Imágenes restauradas"),
     ("Pill colors", "Colores de la píldora"),
+    ("Pink", "Rosa"),
     ("Pirated", "Pirata"),
     ("Planned", "Pendiente"),
     ("Platform", "Plataforma"),
@@ -1339,6 +1347,7 @@ pub static ES: &[(&str, &str)] = &[
         "Provide title_id, or media_type and title",
         "Indica un título o su identificador, o el tipo de medio y el título",
     ),
+    ("Purple", "Morado"),
     ("Queued…", "En espera…"),
     ("Quick picks", "Selección rápida"),
     (
@@ -1375,6 +1384,7 @@ pub static ES: &[(&str, &str)] = &[
     ("Reality", "Telerrealidad"),
     ("Recent activity", "Actividad reciente"),
     ("Recovery codes", "Códigos de recuperación"),
+    ("Red", "Rojo"),
     ("Refresh", "Recargar"),
     ("Register", "Registrarse"),
     (
@@ -1527,6 +1537,7 @@ pub static ES: &[(&str, &str)] = &[
         "Season premieres of {n} shows within a day of airing",
         "Estrenos de temporada de {n} series el día de su emisión o el siguiente",
     ),
+    ("Season progress", "Progreso de la temporada"),
     ("Season progress color", "Color del progreso de temporada"),
     ("Season rating: {n}", "Valoración de la temporada: {n}"),
     ("Season {n}", "Temporada {n}"),
@@ -1537,6 +1548,7 @@ pub static ES: &[(&str, &str)] = &[
     ("See the calendar", "Ver el calendario"),
     ("Send code", "Enviar código"),
     ("Sep", "sep"),
+    ("Series progress", "Progreso de la serie"),
     ("Series progress color", "Color del progreso de serie"),
     ("Server", "Servidor"),
     ("Server version", "Versión del servidor"),
@@ -1993,6 +2005,7 @@ pub static ES: &[(&str, &str)] = &[
         "Tick the box to accept the Terms and confirm your age",
         "Marca la casilla para aceptar los Términos y confirmar tu edad",
     ),
+    ("Time", "Hora"),
     (
         "Title already in this list",
         "El título ya está en esta lista",
@@ -2051,6 +2064,7 @@ pub static ES: &[(&str, &str)] = &[
         "Turnstile is not configured",
         "Turnstile no está configurado",
     ),
+    ("Turquoise", "Turquesa"),
     (
         "Type \"{username}\" to confirm",
         "Escribe \"{username}\" para confirmar",
@@ -2243,6 +2257,7 @@ pub static ES: &[(&str, &str)] = &[
         "Which films and series are based on which books comes from Wikidata.",
         "Qué películas y series se basan en qué libros viene de Wikidata.",
     ),
+    ("White", "Blanco"),
     ("Whose grades", "Notas de quién"),
     ("With header", "Con cabecera"),
     ("Withdraw request", "Retirar solicitud"),
@@ -2255,6 +2270,7 @@ pub static ES: &[(&str, &str)] = &[
         "Código del autenticador incorrecto",
     ),
     ("Wrong email? Edit", "¿Correo incorrecto? Editar"),
+    ("Yellow", "Amarillo"),
     (
         "You already have a ready export. You can request a new one later.",
         "Ya tienes una exportación lista. Puedes pedir otra más tarde.",

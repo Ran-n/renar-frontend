@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.001144
-+ Revised: 	2026/12/28 06:59:47.514776
++ Revised: 	2026/12/28 07:30:14.255446
 */
 
 //! All the reader's lists: open, make, rename and delete them.
@@ -92,12 +92,12 @@ fn Row(list: TitleList, lists: Lists) -> Element {
             button { class: "lists-open", r#type: "button", onclick: move |_| nav.go(Screen::List(id)),
                 Icon { symbol: Symbol::ListPlay }
                 span {
-                    {list.name.clone()}
+                    bdi { {list.name.clone()} }
                     small { {titles(list.item_count, words)} }
                 }
             }
             IconButton {
-                symbol: Symbol::More, label: "More options",
+                symbol: Symbol::More, label: "More options", of: list.name.clone(),
                 onclick: move |_| lists.ask(Asking::Menu(list.clone())),
             }
         }

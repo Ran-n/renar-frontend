@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:23.740221
-Revised: 2026/12/28 05:34:30.055864
+Revised: 2026/12/28 07:30:19.045955
 
 How the app looks to somebody with Premium: ring, name and background of the profile, Home's progress, episode labels,
 the colours of statuses and countdowns, themes of one's own, and the request to be verified.
@@ -46,7 +46,8 @@ def _home(reader: Reader, me: Account) -> None:
     reader.press("Home progress style…")
     reader.sees_screen("HomeProgressStyle")
     before = me.me["home_progress_style"]
-    reader.press("Set as default", nth=1)
+    reader.fits_a_finger(".home-corner", ".home-swatch")
+    reader.press("Set as default: …", nth=1)
     reader.holds(lambda: me.me["home_progress_style"] != before, "Home's progress style")
     for part in ("season", "series"):
         group = reader.here.get_by_role("group", name=f"{part.capitalize()} progress color")
@@ -79,6 +80,7 @@ def _build(reader: Reader) -> None:
     reader.sees_screen("CustomThemes")
     reader.press("New theme")
     reader.sees_screen("ThemeBuilder")
+    reader.fits_a_finger(".themes-swatch")
     reader.type("Name", "Harbour")
     reader.press("Light")
     reader.press_on(reader.page.locator(".themes-swatches:visible button").nth(2))
@@ -91,18 +93,18 @@ def _build(reader: Reader) -> None:
 
 
 def _share(reader: Reader) -> None:
-    reader.press("More options")
+    reader.press("More options: …")
     reader.press("Edit")
     reader.type("Name", _SHARED)
     reader.press("Save theme")
-    reader.press("More options")
+    reader.press("More options: …")
     reader.press("Share")
     code = reader.here.locator("textarea").input_value()
     reader.press("Copy code")
     reader.press("Download .json")
     reader.press("Close")
     saved = reader.app.saved()
-    reader.press("More options")
+    reader.press("More options: …")
     reader.press("Delete")
     reader.press("Delete")
     reader.sees_no_more(_SHARED)

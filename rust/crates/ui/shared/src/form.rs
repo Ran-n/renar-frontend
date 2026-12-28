@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.292500
-+ Revised: 	2026/12/25 02:17:11.292500
++ Revised: 	2026/12/28 07:30:14.807242
 */
 
 //! What every form is made of: fields, the line that says what is wrong, and the button that sends it.
@@ -82,6 +82,7 @@ pub fn Field(
             span { {words.tr(label)} }
             input {
                 r#type: if secret && !shown() { "password" } else { "text" },
+                dir: matches!(holds, Holds::Text | Holds::Username).then_some("auto"),
                 autocomplete: holds.autocomplete(), inputmode: holds.keyboard(), autocapitalize: "none",
                 spellcheck: "false", disabled,
                 initial_value: start,

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.227587
-+ Revised: 	2026/12/28 06:59:48.575497
++ Revised: 	2026/12/28 07:30:16.093898
 */
 
 //! The series watched the most.
@@ -60,7 +60,7 @@ fn Show(place: usize, show: MostWatchedShow) -> Element {
             b { class: medal(place), "#{place}" }
             span { class: "stats-poster stats-small", Picture { path: show.poster_url, fallback: Symbol::Tv } }
             span { class: "stats-grow",
-                b { {show.title} }
+                b { dir: "auto", {show.title} }
                 small { {watched} }
             }
         }

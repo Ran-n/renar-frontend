@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.959781
-+ Revised: 	2026/12/27 23:47:10.583465
++ Revised: 	2026/12/28 07:30:17.280158
 */
 
 //! The ring around the reader's photo and the colour of their name.
@@ -54,11 +54,11 @@ pub fn Style(user: User, colours: Vec<String>) -> Element {
     rsx! {
         Part { label: "Style",
             h3 { {words.tr("Ring around your photo")} }
-            Swatches { palette: colours.clone(), current: user.ring_color, size: 32,
+            Swatches { name: words.tr("Ring around your photo"), palette: colours.clone(), current: user.ring_color, size: 32,
                 onpick: move |colour: Option<String>| save(PremiumStyle { ring_color: Some(colour), ..PremiumStyle::default() }),
             }
             h3 { {words.tr("Username color")} }
-            Swatches { palette: colours, current: user.name_color, size: 32,
+            Swatches { name: words.tr("Username color"), palette: colours, current: user.name_color, size: 32,
                 onpick: move |colour: Option<String>| save(PremiumStyle { name_color: Some(colour), ..PremiumStyle::default() }),
             }
         }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.757412
-+ Revised: 	2026/12/27 23:47:13.631624
++ Revised: 	2026/12/28 07:30:18.826621
 */
 
 //! Which component draws each screen.
@@ -20,7 +20,7 @@ use renar_ui_library::{LibraryScreen, Wanted};
 use renar_ui_lists::{ListScreen, ListsScreen};
 use renar_ui_profile::{EditProfileScreen, ProfileScreen};
 use renar_ui_security::SecurityScreen;
-use renar_ui_shared::{Loading, Nav, Screen, TabBar, Within, use_return};
+use renar_ui_shared::{Nav, Screen, TabBar, Within, use_return};
 use renar_ui_social::{BlockedScreen, NotificationsScreen, SocialScreen, UserScreen};
 use renar_ui_stats::{
     BadgeCardScreen, BadgeScreen, BadgesScreen, DiaryScreen, RankingScreen, StatsActivityScreen,
@@ -40,7 +40,6 @@ use crate::session::catch_up;
 pub fn OneScreen(number: u64, screen: Screen) -> Element {
     use_context_provider(|| Within(number));
     match screen {
-        Screen::Starting => rsx! { div { class: "screen", Loading {} } },
         Screen::SignIn => rsx! { SignInScreen {} },
         Screen::SignUp => rsx! { SignUpScreen {} },
         Screen::ConfirmEmail(who) => rsx! { ConfirmEmailScreen { who: *who } },

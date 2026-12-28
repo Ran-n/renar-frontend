@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.245327
-+ Revised: 	2026/12/28 05:51:17.963558
++ Revised: 	2026/12/28 07:30:12.760140
 */
 
 //! The reader's own notes on the book, kept when the cursor leaves them, the page is left or the app closes.
@@ -70,7 +70,7 @@ pub fn Notes(book: Book) -> Element {
             span { {words.tr("Notes")} }
             for start in [start] {
                 textarea {
-                    key: "{start.round}", rows: "{lines(&typed.text())}", maxlength: "{LONGEST}",
+                    key: "{start.round}", dir: "auto", rows: "{lines(&typed.text())}", maxlength: "{LONGEST}",
                     initial_value: start.text.clone(), oninput: move |event| typed.edited(event.value()),
                     onblur: move |_| save(),
                 }

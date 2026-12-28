@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.908486
-+ Revised: 	2026/12/28 05:51:21.822134
++ Revised: 	2026/12/28 07:30:15.534771
 */
 
 //! The people the reader blocked.
@@ -11,7 +11,7 @@ use renar_model_api::PublicUser;
 use renar_model_i18n::fill;
 use renar_platform_api::Api;
 use renar_ui_profile::{Avatar, Username};
-use renar_ui_shared::{Change, Changes, Screen, Toasts, outlive, use_words};
+use renar_ui_shared::{Change, Changes, Screen, Toasts, outlive, said_of, use_words};
 use renar_ui_stats::{List, Loaded, Page, Scroll, Tail, use_fresh_list, use_list};
 use renar_ui_watch::{complain, use_here};
 
@@ -66,6 +66,7 @@ fn Row(list: List<Blocked>, user: PublicUser) -> Element {
     let mut sending = use_signal(|| false);
     let face = face_of(&user);
     let id = user.id;
+    let named = said_of(words.tr("Unblock"), &user.username);
     let done = fill(
         words.tr("{username} unblocked"),
         &[("username", &user.username)],
@@ -85,7 +86,7 @@ fn Row(list: List<Blocked>, user: PublicUser) -> Element {
         div { class: "social-row",
             Avatar { face: face.clone(), radius: 18 }
             span { class: "stats-grow", Username { face, size: 14 } }
-            button { class: "stats-outlined", r#type: "button", disabled: sending(), onclick: unblock,
+            button { class: "stats-outlined", r#type: "button", aria_label: named, disabled: sending(), onclick: unblock,
                 {words.tr("Unblock")}
             }
         }

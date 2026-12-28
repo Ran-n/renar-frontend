@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.103543
-+ Revised: 	2026/12/25 02:50:29.103543
++ Revised: 	2026/12/28 07:30:13.266945
 */
 
 //! A text field whose text the app can change too. Writing it back on every key loses letters when typing is fast, so the
@@ -96,19 +96,14 @@ impl Typed {
 
 /// The field for `typed`, named `name` for everyone. `onedit` runs after each key.
 #[component]
-pub fn TypedField(
-    typed: Typed,
-    name: &'static str,
-    #[props(default = "text")] keyboard: &'static str,
-    onedit: Option<EventHandler>,
-) -> Element {
+pub fn TypedField(typed: Typed, name: &'static str, onedit: Option<EventHandler>) -> Element {
     let mut text = typed.text;
     let start = typed.start.read().clone();
     use_drop(move || typed.gone());
     rsx! {
         for start in [start] {
             input {
-                key: "{start.round}", r#type: "text", inputmode: keyboard, enterkeyhint: "search",
+                key: "{start.round}", r#type: "text", dir: "auto", inputmode: "text", enterkeyhint: "search",
                 autocomplete: "off", placeholder: name, aria_label: name, initial_value: start.text.clone(),
                 oninput: move |event| {
                     text.set(event.value());

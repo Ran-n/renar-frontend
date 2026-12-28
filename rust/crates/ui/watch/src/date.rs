@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.769255
-+ Revised: 	2026/12/28 06:59:50.141954
++ Revised: 	2026/12/28 07:30:18.511912
 */
 
 //! The date of a watch, with the pencil that changes it.
@@ -134,9 +134,8 @@ fn PickMoment(when: Option<Moment>, onpick: EventHandler<When>, onclose: EventHa
             Picked::Moment(moment) => onpick.call(When(moment)),
         }
     };
-    let named = words.tr("Change the date");
     rsx! {
-        Dialog { title: named, onclose,
+        Dialog { title: words.tr("Change the date"), onclose,
             actions: rsx! {
                 button { class: "text", r#type: "button", onclick: move |_| onclose.call(()), {words.tr("Cancel")} }
                 button { class: "text", r#type: "button", disabled: picked() == Picked::Nothing, onclick: save,
@@ -144,14 +143,14 @@ fn PickMoment(when: Option<Moment>, onpick: EventHandler<When>, onclose: EventHa
                 }
             },
             div { class: "watch-moment",
-                input { r#type: "date", aria_label: named, min: "{FIRST_DAY}", max: "{now().date()}",
+                input { r#type: "date", aria_label: words.tr("Date"), min: "{FIRST_DAY}", max: "{now().date()}",
                     initial_value: "{day.peek()}",
                     oninput: move |event| {
                         day.set(event.value());
                         refused.set(false);
                     },
                 }
-                input { r#type: "time", aria_label: named, initial_value: "{time.peek()}",
+                input { r#type: "time", aria_label: words.tr("Time"), initial_value: "{time.peek()}",
                     oninput: move |event| {
                         time.set(event.value());
                         refused.set(false);

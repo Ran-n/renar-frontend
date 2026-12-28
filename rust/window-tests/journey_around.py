@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:21.194427
-Revised: 2026/12/28 04:18:27.404220
+Revised: 2026/12/28 07:30:18.984961
 
 The screens a reader looks at: statistics, the diary, badges, what comes next, the feed, the pages about the app; and
 taking everything out of Renar and bringing it back.
@@ -67,13 +67,14 @@ def _follow(stage: Stage, me: Account) -> None:
 def _badges(reader: Reader) -> None:
     """The card of a badge comes by itself."""
     reader.find(SERIES)
-    reader.wrote("PUT", "/media/*/episodes/*/*", lambda: reader.press("Mark watched"))
+    reader.wrote("PUT", "/media/*/episodes/*/*", lambda: reader.press("Mark watched…"))
     reader.sees_screen("BadgeCard")
     reader.wrote("POST", "/badges/seen", lambda: reader.press("View badge"))
     reader.sees_screen("Badge")
     reader.tab("Profile")
     reader.press("Show all…")
     reader.sees_screen("Badges")
+    reader.fits_a_finger(".stats-metals button")
     reader.press_on(reader.page.locator(".stats-tile:visible").first)
     reader.sees_screen("Badge")
 

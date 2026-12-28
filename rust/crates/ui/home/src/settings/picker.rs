@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.014823
-+ Revised: 	2026/12/25 15:42:57.141755
++ Revised: 	2026/12/28 07:30:13.643789
 */
 
 //! Picking a colour: the palette's circles, the theme's own, and a field for any other by its code.
 
 use dioxus::prelude::*;
-use renar_ui_shared::{Icon, IconButton, Symbol, use_words};
+use renar_ui_shared::{Icon, IconButton, Symbol, colour_name, use_words};
 
 /// `#rrggbb` of the six digits typed; `None` for anything else.
 fn hex_of(digits: &str) -> Option<String> {
@@ -62,10 +62,11 @@ pub fn ColourPicker(
 #[component]
 fn Swatch(colour: String, is_picked: bool, onpick: EventHandler<Option<String>>) -> Element {
     let code = colour.clone();
+    let name = colour_name(&colour, use_words());
     rsx! {
         button {
             class: if is_picked { "home-swatch picked" } else { "home-swatch" }, r#type: "button",
-            aria_label: colour.clone(), title: colour.clone(), aria_pressed: is_picked,
+            aria_label: name.clone(), title: name, aria_pressed: is_picked,
             onclick: move |_| onpick.call(Some(code.clone())),
             i { style: "background-color: {colour}" }
         }

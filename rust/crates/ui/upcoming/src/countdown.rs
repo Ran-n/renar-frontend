@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.160768
-+ Revised: 	2026/12/25 02:50:47.160768
++ Revised: 	2026/12/28 07:30:18.069867
 */
 
 //! How long until something comes out, or since it did: the words, and the colour that says how near it is.
@@ -11,7 +11,7 @@ use std::fmt::Write;
 
 use dioxus::prelude::*;
 use renar_model_i18n::{Lang, fill};
-use renar_model_theme::{Hex, Look, Mode, readable_in_app};
+use renar_model_theme::{Hex, Look};
 use renar_ui_shared::{Account, Theme, use_words};
 
 /// How near a day is.
@@ -114,8 +114,7 @@ impl Pills {
 
 /// The colour itself behind, and a shade of it that reads in front.
 fn painted(colour: Hex, look: &Look) -> String {
-    let mode = if look.light { Mode::Light } else { Mode::Dark };
-    let shade = readable_in_app(colour, mode);
+    let shade = look.tinted(colour);
     let mut style = format!("--tint: {colour}; color: {shade};");
     if shade.needs_halo() {
         let glow = look.get("on_surface");

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:10.429530
-+ Revised: 	2026/12/28 06:59:47.956824
++ Revised: 	2026/12/28 07:30:14.665156
 */
 
 //! Asking for the account to be deleted. It happens after a wait, and until then the profile offers to cancel it.
@@ -105,7 +105,7 @@ pub fn DeleteAccount(onclose: EventHandler) -> Element {
             // Enter does nothing: only the button deletes
             label { class: "field",
                 span { {fill(words.tr(r#"Type "{username}" to confirm"#), &[("username", &username)])} }
-                input { r#type: "text", autocomplete: "off", autocapitalize: "none", spellcheck: "false",
+                input { r#type: "text", dir: "auto", autocomplete: "off", autocapitalize: "none", spellcheck: "false",
                     initial_value: "", oninput: move |event| typed.set(event.value()),
                 }
             }

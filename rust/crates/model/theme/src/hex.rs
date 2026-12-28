@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:19:06.446922
-+ Revised: 	2026/12/25 02:50:49.375824
++ Revised: 	2026/12/28 07:30:12.569396
 */
 
 //! Colours as `#rrggbb`, and the contrast rules (WCAG) that keep text readable on them.
@@ -71,6 +71,33 @@ impl Hex {
         Self::from_hls(hue.rem_euclid(360.0) / 360.0, 0.55, 0.6)
     }
 
+    /// The English name of the colour it is closest to, a text to translate.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        let (hue, lightness, saturation) = self.to_hls();
+        if lightness < 0.1 {
+            return "Black";
+        }
+        if lightness > 0.95 {
+            return "White";
+        }
+        if saturation < 0.1 {
+            return "Gray";
+        }
+        match hue * 360.0 {
+            ..14.0 => "Red",
+            ..40.0 if lightness < 0.4 => "Brown",
+            ..40.0 => "Orange",
+            ..68.0 => "Yellow",
+            ..165.0 => "Green",
+            ..195.0 => "Turquoise",
+            ..255.0 => "Blue",
+            ..292.0 => "Purple",
+            ..345.0 => "Pink",
+            _ => "Red",
+        }
+    }
+
     /// Whether it can vanish into a surface (a grey, or nearly black or white), so it is drawn with a glow behind it.
     #[must_use]
     pub fn needs_halo(self) -> bool {
@@ -111,13 +138,17 @@ impl Hex {
     /// This colour moved towards black or white by `amount`, 0 to 1.
     pub(crate) fn towards(self, pole: Pole, amount: f64) -> Self {
         let end = match pole {
-            Pole::Black => 0.0,
-            Pole::White => 255.0,
+            Pole::Black => Self::BLACK,
+            Pole::White => Self::WHITE,
         };
-        Self(self.0.map(|channel| {
-            let start = f64::from(channel);
-            byte(start + (end - start) * amount)
-        }))
+        self.mixed_with(end, amount)
+    }
+
+    /// This colour under a layer of `other` that is as opaque as `share`, 0 to 1.
+    #[must_use]
+    pub fn mixed_with(self, other: Self, share: f64) -> Self {
+        let [from, to] = [self, other].map(|colour| colour.0.map(f64::from));
+        Self([0, 1, 2].map(|at| byte(from[at] + (to[at] - from[at]) * share)))
     }
 
     /// This colour as text on `background`: its lightness moved, its hue kept, until it reads; unchanged if it does.
@@ -249,6 +280,27 @@ mod tests {
             );
         }
         assert!(!Hex([250, 80, 70]).needs_halo());
+    }
+
+    #[test]
+    fn a_colour_is_called_what_a_person_would() {
+        let called = [
+            ("#f44336", "Red"),
+            ("#ff9800", "Orange"),
+            ("#795548", "Brown"),
+            ("#fbc02d", "Yellow"),
+            ("#4caf50", "Green"),
+            ("#00bcd4", "Turquoise"),
+            ("#2196f3", "Blue"),
+            ("#673ab7", "Purple"),
+            ("#e91e63", "Pink"),
+            ("#808080", "Gray"),
+            ("#000000", "Black"),
+            ("#ffffff", "White"),
+        ];
+        for (colour, name) in called {
+            assert_eq!(colour.parse::<Hex>().expect("a colour").name(), name);
+        }
     }
 
     #[test]

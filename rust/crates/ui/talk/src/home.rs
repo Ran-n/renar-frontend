@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.089869
-+ Revised: 	2026/12/28 06:59:48.949212
++ Revised: 	2026/12/28 12:03:42.496804
 */
 
 //! Work that belongs to a whole section and not to the button that started it.
@@ -15,6 +15,8 @@ use renar_platform_api::{Api, ApiError};
 use renar_ui_shared::{outlive, spawn_in, write_entry};
 use renar_ui_watch::complain;
 
+use crate::failure::complain_of_post;
+
 /// Something the reader sends, which goes once at a time: two different ones don't wait for each other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Job {
@@ -22,10 +24,22 @@ pub enum Job {
     Post(Option<i64>),
     /// Deleting the comment, or the review, with this id.
     Delete(i64),
+    /// Liking or disliking the comment, or the review, with this id: the two pills wait for each other.
+    React(i64),
     /// The reader's review, new or changed.
     Review,
     /// What a button of a book's page sends: they all wait for one another.
     Book,
+}
+
+impl Job {
+    /// Tells the reader why it failed.
+    fn complain(self, error: &ApiError) {
+        match self {
+            Self::React(_) => complain_of_post(error),
+            Self::Post(_) | Self::Delete(_) | Self::Review | Self::Book => complain(error, None),
+        }
+    }
 }
 
 /// The section work runs in. A row's own tasks end when the row is drawn again without it; the section's don't.
@@ -52,8 +66,8 @@ impl Home {
         spawn_in(self.scope, work)
     }
 
-    /// Sends `job` once at a time: a second press while the same is on its way does nothing. A failure is told, and only a
-    /// success goes on to `then`.
+    /// Sends `job` once at a time: a second press while the same is on its way does nothing, so the button that sends it
+    /// is off meanwhile ([`Self::is_busy`]). A failure is told, and only a success goes on to `then`.
     pub fn once<T, F>(
         mut self,
         job: Job,
@@ -72,7 +86,7 @@ impl Home {
             self.busy.write().remove(&job);
             match answer {
                 Some(Ok(answer)) => then(answer),
-                Some(Err(error)) => complain(&error, None),
+                Some(Err(error)) => job.complain(&error),
                 None => {}
             }
         });

@@ -1,14 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.791441
-+ Revised: 	2026/12/28 07:30:16.591506
++ Revised: 	2026/12/28 12:03:42.620579
 */
 
 //! One review.
 
 use dioxus::prelude::*;
 use renar_model_api::Review;
-use renar_platform_api::Post;
 use renar_ui_shared::{Symbol, use_words};
 
 use super::store::{Asking, Shelf};
@@ -34,7 +33,7 @@ pub fn Tile(shelf: Shelf, review: Review) -> Element {
                 }
                 p { class: "talk-text", dir: "auto", {review.text.clone()} }
                 div { class: "talk-actions",
-                    Reactions { post: Post::Review(id), of: review.username.clone(), tally: (&review).into(), onmark: move |mark| shelf.mark(id, mark) }
+                    Reactions { home: shelf.home, post: id, of: review.username.clone(), tally: (&review).into(), onpress: move |press| shelf.react(id, press) }
                     span { class: "talk-space" }
                     Share { card: ShareCard::of_review(shelf.title(), review) }
                 }

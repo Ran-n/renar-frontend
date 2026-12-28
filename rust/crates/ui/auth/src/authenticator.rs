@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.682342
-+ Revised: 	2026/12/28 05:51:17.092062
++ Revised: 	2026/12/28 12:03:41.377955
 */
 
 //! The authenticator's part of signing in, after a right password: its code, or setting one up for an account that must
@@ -10,10 +10,11 @@
 use dioxus::prelude::*;
 use renar_platform_api::{Api, ApiError, Challenge};
 use renar_ui_shared::{
-    Account, Field, Holds, IconButton, MARK, Nav, Problem, Symbol, Words, use_unsent, use_words,
+    Account, Field, Holds, IconButton, MARK, Nav, Problem, Symbol, Toasts, Words, use_unsent,
+    use_words,
 };
 
-use crate::account::{ended, go_in};
+use crate::account::go_in;
 use crate::saved::type_again;
 use crate::set_up::SetUp;
 use crate::typed;
@@ -78,13 +79,20 @@ impl Entry {
     fn refused(mut self, error: &ApiError) {
         let accepted = *self.accepted.peek();
         // before that, a 401 is a wrong code or a sign-in that took too long
-        if accepted && ended(error) {
-            return;
+        if accepted && *error == ApiError::SessionOver {
+            return self.start_again(error);
         }
         self.problem.set(self.words.error(error));
         if !accepted {
             type_again();
         }
+    }
+
+    /// The server refused the session that the right code opened. The code is spent, so nothing here can be pressed again:
+    /// the way in starts at the password.
+    fn start_again(self, error: &ApiError) {
+        consume_context::<Toasts>().complain(self.words.error(error));
+        consume_context::<Nav>().back();
     }
 }
 
@@ -149,5 +157,79 @@ fn EnterCode(entry: Entry) -> Element {
             Problem { text: (entry.problem)() }
             button { class: "auth-filled wide", r#type: "submit", disabled: busy, aria_busy: busy, {words.tr("Sign in")} }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_platform_api::{Api, ApiError, Challenge, Credentials};
+    use renar_platform_settings::Settings;
+    use renar_ui_shared::testing::{live, serve, use_app_on};
+    use renar_ui_shared::{Nav, Screen, Toasts};
+
+    use super::{Entry, use_entry};
+
+    #[component]
+    fn Asked(server: String, challenge: Challenge) -> Element {
+        use_app_on(&server);
+        use_context_provider(Settings::default);
+        let entry = use_entry(challenge);
+        use_context_provider(|| entry);
+        rsx! {}
+    }
+
+    /// A server that takes the code, and not the session it gives for it.
+    fn forgetful() -> String {
+        serve(|asked| match asked {
+            "POST /auth/login" => (
+                401,
+                r#"{"detail": "code_required", "challenge": "proof"}"#.into(),
+            ),
+            "POST /auth/login/code" => (
+                200,
+                r#"{"access_token": "new", "token_type": "bearer"}"#.into(),
+            ),
+            _ => (
+                401,
+                r#"{"detail": "Could not validate credentials"}"#.into(),
+            ),
+        })
+    }
+
+    async fn challenge(server: &str) -> Challenge {
+        let who = Credentials {
+            username: "ana",
+            password: "right",
+        };
+        match Api::at(server, None).sign_in(who).await {
+            Err(ApiError::Challenged(challenge)) => challenge,
+            other => panic!("no challenge: {other:?}"),
+        }
+    }
+
+    /// The button did nothing from then on, without a word.
+    #[tokio::test]
+    async fn a_session_refused_after_the_right_code_is_told_and_starts_again_at_the_password() {
+        let server = forgetful();
+        let challenge = challenge(&server).await;
+        let screen = Screen::Authenticator(challenge.clone());
+        let mut dom = VirtualDom::new_with_props(Asked, AskedProps { server, challenge });
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let nav = consume_context::<Nav>();
+            nav.go(Screen::SignIn);
+            nav.go(screen.clone());
+            let mut entry = consume_context::<Entry>();
+            entry.typed.set("123456".to_owned());
+            entry.submit();
+        });
+        let said =
+            |dom: &VirtualDom| dom.in_scope(ScopeId::APP, || consume_context::<Toasts>().now());
+        live(&mut dom, |dom| said(dom).is_some()).await;
+        assert!(said(&dom).is_some_and(|said| said.starts_with("Your session has ended")));
+        dom.in_scope(ScopeId::APP, || {
+            assert!(consume_context::<Nav>().is_open(&Screen::SignIn));
+        });
     }
 }

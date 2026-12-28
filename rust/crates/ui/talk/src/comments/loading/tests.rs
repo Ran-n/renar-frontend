@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 09:27:31.648014
-+ Revised: 	2026/12/28 10:41:42.709726
++ Revised: 	2026/12/28 12:03:42.398151
 */
 
 //! Pages of a discussion whose answers cross.
@@ -10,8 +10,9 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use dioxus::prelude::*;
 use renar_model_api::Kind;
-use renar_platform_api::{Mark, Thread, TitleRef};
+use renar_platform_api::{Mark, Order, Thread, TitleRef};
 use renar_platform_settings::Settings;
+use renar_ui_shared::Toasts;
 use renar_ui_shared::testing::{live, serve, use_app_on};
 
 use super::super::store::{Talk, use_talk};
@@ -26,6 +27,8 @@ struct Kept {
     held: Option<String>,
     /// The comment that the reader likes.
     liked: Option<usize>,
+    /// The question that the server fails to answer.
+    fails: Option<String>,
 }
 
 #[derive(Clone, Default)]
@@ -53,7 +56,11 @@ impl Slow {
         });
         let kept = self.0.0.lock().expect("whole");
         let is_held = |kept: &mut Kept| kept.held.as_ref() == Some(&question);
-        drop(self.0.1.wait_while(kept, is_held).expect("whole"));
+        let kept = self.0.1.wait_while(kept, is_held).expect("whole");
+        if kept.fails.as_ref() == Some(&question) {
+            return (500, "{}".into());
+        }
+        drop(kept);
         let ids = (from..ALL.min(from + 100)).map(|at| if is_newest { ALL - at } else { at + 1 });
         let rows: Vec<_> = ids
             .map(|id| comment(id, usize::from(liked == Some(id))))
@@ -62,11 +69,16 @@ impl Slow {
     }
 }
 
+/// The reader's own comment, on a title they rated 70.
+const MINE: usize = 7;
+
 fn comment(id: usize, likes: usize) -> String {
     let is_liked = likes > 0;
+    let is_mine = id == MINE;
     format!(
         r#"{{"id": {id}, "text": "Quiet", "created_at": "2026-01-01T00:00:00Z", "likes": {likes}, "dislikes": 0,
-        "liked_by_me": {is_liked}, "disliked_by_me": false, "mine": false, "reported_by_me": false, "seen_by_author": false}}"#
+        "liked_by_me": {is_liked}, "disliked_by_me": false, "mine": {is_mine},
+        "author_rating": 70, "reported_by_me": false, "seen_by_author": false}}"#
     )
 }
 
@@ -193,4 +205,86 @@ async fn a_like_given_while_the_discussion_is_refreshed_stays() {
         is_asked("100 true")
     })
     .await;
+}
+
+/// The discussion on a server that answers as `slow` says, with its first page there.
+async fn opened(slow: &Slow) -> (VirtualDom, Talk) {
+    let answers = slow.clone();
+    let server = serve(move |asked| answers.answer(asked));
+    let mut dom = VirtualDom::new_with_props(Discussion, DiscussionProps { server });
+    dom.rebuild_in_place();
+    let talk = dom.in_scope(ScopeId::APP, consume_context::<Talk>);
+    live(&mut dom, |dom| ids(dom, &talk).len() == 100).await;
+    (dom, talk)
+}
+
+/// The button said the other order, and the next page came in it under the first one of this.
+#[tokio::test]
+async fn a_discussion_that_couldn_t_be_turned_round_stays_in_its_order() {
+    let slow = Slow::default();
+    let (mut dom, talk) = opened(&slow).await;
+    slow.change(|kept| kept.fails = Some("0 false".into()));
+    dom.in_scope(ScopeId::APP, || talk.turn());
+    let order = |dom: &VirtualDom| dom.in_scope(ScopeId::APP, || talk.order.cloned());
+    assert_eq!(order(&dom), Order::OldestFirst);
+    live(&mut dom, |dom| order(dom) == Order::NewestFirst).await;
+    dom.in_scope(ScopeId::APP, || {
+        assert_eq!(super::order::saved(), Order::NewestFirst);
+        assert!(consume_context::<Toasts>().now().is_some());
+        talk.load_more();
+    });
+    live(&mut dom, |dom| ids(dom, &talk).len() == 200).await;
+    assert_eq!(ids(&dom, &talk), (151..=350).rev().collect::<Vec<_>>());
+}
+
+/// The page came in the new order under the first one of the old, until the new first one was there.
+#[tokio::test]
+async fn a_page_asked_for_while_the_discussion_is_turned_round_waits_for_its_order() {
+    let slow = Slow::default();
+    let (mut dom, talk) = opened(&slow).await;
+    slow.change(|kept| {
+        kept.held = Some("0 false".into());
+        kept.asked.clear();
+    });
+    dom.in_scope(ScopeId::APP, || {
+        talk.turn();
+        talk.load_more();
+    });
+    live(&mut dom, |_| slow.change(|kept| !kept.asked.is_empty())).await;
+    slow.change(|kept| kept.held = None);
+    live(&mut dom, |dom| ids(dom, &talk).len() == 200).await;
+    assert_eq!(ids(&dom, &talk), (1..=200).collect::<Vec<_>>());
+    slow.change(|kept| assert_eq!(kept.asked, ["0 false", "100 false"]));
+}
+
+/// The first page had been read before the title was rated, and the reader's comments said the rating before.
+#[tokio::test]
+async fn a_rating_given_while_the_first_page_loads_is_on_the_reader_s_comments() {
+    let slow = Slow::default();
+    slow.change(|kept| kept.held = Some("0 false".into()));
+    let answers = slow.clone();
+    let server = serve(move |asked| answers.answer(asked));
+    let mut dom = VirtualDom::new_with_props(Discussion, DiscussionProps { server });
+    dom.rebuild_in_place();
+    let talk = dom.in_scope(ScopeId::APP, consume_context::<Talk>);
+    dom.in_scope(ScopeId::APP, || talk.turn());
+    live(&mut dom, |_| {
+        slow.change(|kept| kept.asked.contains(&"0 false".into()))
+    })
+    .await;
+    dom.in_scope(ScopeId::APP, || talk.rate(Some(90)));
+    slow.change(|kept| kept.held = None);
+    live(&mut dom, |dom| ids(dom, &talk).len() == 100).await;
+    dom.in_scope(ScopeId::APP, || {
+        let rows = talk.rows.peek();
+        let mine = rows.iter().flatten().find(|row| row.mine);
+        assert_eq!(mine.map(|row| row.author_rating), Some(Some(90)));
+    });
+    let twice = slow.change(|kept| {
+        kept.asked
+            .iter()
+            .filter(|asked| *asked == "0 false")
+            .count()
+    });
+    assert_eq!(twice, 1, "it isn't loaded again for that");
 }

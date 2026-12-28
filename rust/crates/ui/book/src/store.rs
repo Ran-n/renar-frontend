@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.579698
-+ Revised: 	2026/12/26 19:40:37.370063
++ Revised: 	2026/12/28 12:54:48.611149
 */
 
 //! A book on its page: what is known of it, loading the rest, and changing the reader's entry.
@@ -28,6 +28,15 @@ pub enum Known {
     Loaded,
 }
 
+/// Counts what was asked for: only the newest answer is shown.
+#[derive(Default)]
+struct Loads {
+    /// Of the entry. A change of it counts too, so that no answer from before it is shown.
+    entry: u32,
+    /// Of the details, which another language brings again.
+    details: u32,
+}
+
 /// The book, for the parts of its page to draw and act on.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Book {
@@ -38,8 +47,7 @@ pub struct Book {
     pub details: Signal<Option<Details>>,
     /// Whether `entry` is known.
     pub known: Signal<Known>,
-    /// Counts the loads of the entry: only the newest one is shown, and none that started before a change.
-    load: CopyValue<u32>,
+    loads: CopyValue<Loads>,
     home: Home,
     words: Words,
 }
@@ -57,7 +65,7 @@ pub fn use_book(opening: &Opening) -> Book {
         entry: use_signal(|| entry),
         details: use_signal(|| None),
         known: use_signal(|| known),
-        load: use_hook(|| CopyValue::new(0)),
+        loads: use_hook(|| CopyValue::new(Loads::default())),
         home: use_home(),
         words: use_words(),
     };
@@ -113,16 +121,16 @@ impl Book {
 
     /// Drops the answers still on their way. The number of the load that starts now.
     fn next_load(mut self) -> u32 {
-        let load = *self.load.peek() + 1;
-        self.load.set(load);
-        load
+        let mut loads = self.loads.write();
+        loads.entry += 1;
+        loads.entry
     }
 
     fn load_entry(mut self) {
         let load = self.next_load();
         self.home.run(async move {
             let answer = self.fetch_entry().await;
-            if *self.load.peek() != load {
+            if self.loads.peek().entry != load {
                 return;
             }
             match answer {
@@ -174,14 +182,26 @@ impl Book {
         }
     }
 
+    /// Drops the details still on their way. The number of the load that starts now.
+    fn next_details(mut self) -> u32 {
+        let mut loads = self.loads.write();
+        loads.details += 1;
+        loads.details
+    }
+
     /// The page does without: the library knows enough of the book.
     fn load_details(mut self) {
         let Some(title) = self.title_id() else {
             return;
         };
+        let load = self.next_details();
         self.home.run(async move {
             let api = consume_context::<Api>();
-            match api.details(title, self.words.lang()).await {
+            let answer = api.details(title, self.words.lang()).await;
+            if self.loads.peek().details != load {
+                return;
+            }
+            match answer {
                 Ok(details) => self.details.set(Some(details)),
                 Err(error) if is_over(&error) => {}
                 Err(error) => tracing::warn!(%error, "a book's details couldn't be loaded"),
@@ -216,5 +236,79 @@ impl Book {
     fn is_mine(self, entry: &Entry) -> bool {
         let same_title = entry.title_id.is_some() && entry.title_id == self.title_id();
         same_title || Some(entry.id) == self.entry_id()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    use std::thread;
+    use std::time::Duration;
+
+    use dioxus::prelude::*;
+    use renar_model_i18n::Lang;
+    use renar_ui_shared::testing::{live, serve, use_app_on};
+    use renar_ui_shared::{Opening, Words};
+    use serde_json::json;
+
+    use super::{Book, use_book};
+    use crate::testing::entry;
+
+    /// Long enough for an answer that is there to be heard.
+    const A_MOMENT: Duration = Duration::from_millis(200);
+
+    #[component]
+    fn Page(server: String) -> Element {
+        use_app_on(&server);
+        let book = use_book(&Opening::from(entry(&json!({}))));
+        use_context_provider(|| book);
+        rsx! {}
+    }
+
+    /// The address of a server whose details in English come only once `is_open`.
+    fn catalog(is_open: Arc<AtomicBool>) -> String {
+        serve(move |asked| {
+            let Some((_, query)) = asked.split_once("/catalog/2") else {
+                return (500, "{}".into());
+            };
+            let is_english = query.contains("language=en");
+            while is_english && !is_open.load(SeqCst) {
+                thread::sleep(Duration::from_millis(1));
+            }
+            let title = if is_english { "Winter" } else { "Inverno" };
+            let details = json!({"id": 2, "type": "book", "title": title});
+            (200, details.to_string())
+        })
+    }
+
+    /// The page went back to the language that was left.
+    #[tokio::test]
+    async fn an_answer_in_the_language_before_comes_too_late() {
+        let is_open = Arc::new(AtomicBool::new(false));
+        let server = catalog(is_open.clone());
+        let mut dom = VirtualDom::new_with_props(Page, PageProps { server });
+        dom.rebuild_in_place();
+        let book = dom.in_scope(ScopeId::APP, consume_context::<Book>);
+        let details = book.details;
+        let named = |dom: &VirtualDom| {
+            let read = || details.peek().as_ref().map(|known| known.title.clone());
+            dom.in_scope(ScopeId::APP, read)
+        };
+        // the first question leaves before the language changes
+        drop(tokio::time::timeout(A_MOMENT, dom.wait_for_work()).await);
+        dom.render_immediate_to_vec();
+        dom.in_scope(ScopeId::APP, || {
+            consume_context::<Words>().speak(Lang::Galician);
+            book.load();
+        });
+        live(&mut dom, |dom| named(dom).is_some()).await;
+        is_open.store(true, SeqCst);
+        let late = tokio::time::timeout(
+            A_MOMENT,
+            live(&mut dom, |dom| named(dom).as_deref() == Some("Winter")),
+        );
+        assert!(late.await.is_err(), "the older answer is shown");
+        assert_eq!(named(&dom).as_deref(), Some("Inverno"));
     }
 }

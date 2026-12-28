@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.832683
-+ Revised: 	2026/12/25 02:50:28.832683
++ Revised: 	2026/12/28 12:37:32.215803
 */
 
 //! The state of the ISBN panel: what is typed, what came of it, and the camera.
@@ -78,19 +78,21 @@ impl Isbn {
 
     /// Shows the panel, or hides it with all it says.
     pub fn toggle(mut self) {
+        self.give_up();
         let shown = *self.shown.peek();
         self.shown.set(!shown);
     }
 
-    /// Hides the panel without forgetting anything.
-    pub fn put_away(mut self) {
+    /// Hides the panel; what is typed stays for the next time.
+    pub fn close(mut self) {
+        self.give_up();
         self.shown.set(false);
     }
 
-    /// Hides the panel and what it said.
-    pub fn close(mut self) {
+    /// Whoever asked for a book wants something else now: an answer on its way does nothing any more.
+    pub fn give_up(mut self) {
+        *self.lookup.write() += 1;
         self.outcome.set(Outcome::Quiet);
-        self.shown.set(false);
     }
 
     fn run(self, work: impl Future<Output = ()> + 'static) {
@@ -214,3 +216,6 @@ fn look() -> Look {
         on_error: colour("on_error"),
     }
 }
+
+#[cfg(test)]
+mod tests;

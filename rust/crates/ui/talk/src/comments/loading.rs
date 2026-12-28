@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.774305
-+ Revised: 	2026/12/28 10:41:41.948942
++ Revised: 	2026/12/28 12:03:42.366068
 */
 
 //! Loading a discussion, page by page.
@@ -11,8 +11,9 @@ use renar_model_api::Comment;
 use renar_platform_api::{Api, ApiError, Order, Page, Thread};
 use renar_ui_watch::complain;
 
-use super::rows::{is_same_page, joined};
-use super::store::Talk;
+use super::order;
+use super::rows::{is_same_page, joined, rate_mine};
+use super::store::{Rated, Talk};
 use crate::failure::is_over;
 
 /// The first pages of a discussion, one after another, and how many comments the server gave in them.
@@ -41,10 +42,17 @@ async fn pages(
 }
 
 impl Talk {
-    /// Loads the first page again. What is on screen stays until it is there.
-    pub fn reload(mut self) {
-        let (load, edits) = (self.load.cloned() + 1, self.edits.cloned());
+    /// A load starts, and the ones before it no longer count. Its number, and that of the edits so far.
+    fn begin(mut self) -> (u32, u32) {
+        let load = self.load.cloned() + 1;
         self.load.set(load);
+        self.owed.set(None); // the server has it, and this answer too
+        (load, self.edits.cloned())
+    }
+
+    /// Loads the first page again. What is on screen stays until it is there.
+    pub fn reload(self) {
+        let (load, edits) = self.begin();
         self.home.run(async move {
             let (api, thread, order) =
                 (consume_context::<Api>(), self.thread(), self.order.cloned());
@@ -64,8 +72,7 @@ impl Talk {
     /// place; what the reader is writing isn't part of it.
     pub fn refresh(mut self) {
         self.outdated.set(true); // for a reload that takes its place
-        let (load, edits) = (self.load.cloned() + 1, self.edits.cloned());
-        self.load.set(load);
+        let (load, edits) = self.begin();
         self.home.run(async move {
             let (api, thread, order) =
                 (consume_context::<Api>(), self.thread(), self.order.cloned());
@@ -90,12 +97,7 @@ impl Talk {
     fn show_all(mut self, Pages { page, counted }: Pages, order: Order) {
         self.counted.set(counted);
         self.more.set(page.more);
-        self.outdated.set(false);
-        self.shown_order.set(order);
-        self.problem.set(None);
-        if self.rows.peek().as_ref() != Some(&page.rows) {
-            self.rows.set(Some(page.rows));
-        }
+        self.put(page.rows, order);
     }
 
     fn show(mut self, page: Page<Comment>, order: Order) {
@@ -110,10 +112,33 @@ impl Talk {
             self.counted.set(rows.len());
             self.more.set(page.more);
         }
+        self.put(rows, order);
+    }
+
+    /// The discussion is `rows` now, which came in `order`.
+    fn put(mut self, mut rows: Vec<Comment>, order: Order) {
+        if let Some(Rated(rating)) = self.owed.take() {
+            rate_mine(&mut rows, rating);
+        }
         self.outdated.set(false);
         self.shown_order.set(order);
         self.problem.set(None);
-        self.rows.set(Some(rows));
+        if self.rows.peek().as_ref() != Some(&rows) {
+            self.rows.set(Some(rows));
+        }
+        if self.wants_page.replace(false) {
+            self.load_more();
+        }
+    }
+
+    /// What is on screen stays, in the order it came in: the button says that one again, and it is the one remembered.
+    fn turn_back(mut self) {
+        self.wants_page.set(false);
+        let shown = self.shown_order.cloned();
+        if *self.order.peek() != shown {
+            self.order.set(shown);
+            order::save(shown);
+        }
     }
 
     fn failed(mut self, error: ApiError) {
@@ -123,6 +148,7 @@ impl Talk {
             .as_ref()
             .is_some_and(|rows| !rows.is_empty());
         if has_some {
+            self.turn_back();
             complain(&error, None);
         } else if !is_over(&error) {
             self.problem.set(Some(error));
@@ -141,6 +167,11 @@ impl Talk {
         if *self.paging.peek() || !*self.more.peek() {
             return;
         }
+        let order = self.shown_order.cloned();
+        if *self.order.peek() != order {
+            self.wants_page.set(true); // the one after the first page of the other order, once that is there
+            return;
+        }
         self.paging.set(true);
         let (load, from, edits) = (
             self.load.cloned(),
@@ -148,8 +179,7 @@ impl Talk {
             self.edits.cloned(),
         );
         self.home.run(async move {
-            let (api, thread, order) =
-                (consume_context::<Api>(), self.thread(), self.order.cloned());
+            let (api, thread) = (consume_context::<Api>(), self.thread());
             let answer = api.comments_by(&thread, order, from).await;
             self.paging.set(false);
             let is_next = self.load.cloned() == load

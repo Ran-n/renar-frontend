@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.528088
-+ Revised: 	2026/12/27 04:56:20.706785
++ Revised: 	2026/12/28 12:03:41.424387
 */
 
 //! What the screens before the first one share: the frame, the language's button and the way to another server.
 
 use std::time::{Duration, Instant};
 
+use dioxus::core::{provide_root_context, try_consume_context};
 use dioxus::prelude::*;
 use renar_model_i18n::fill;
 use renar_platform_api::Api;
@@ -49,20 +50,58 @@ impl Presses {
     }
 }
 
+/// The address requests go to. Signing in stays built under signing up, and either can change it: what one knows of the
+/// server is then of the one before.
+#[derive(Clone, Copy)]
+struct InUse(Signal<String>);
+
+fn in_use() -> Signal<String> {
+    let InUse(address) = try_consume_context().unwrap_or_else(|| {
+        let address = consume_context::<Api>().address();
+        provide_root_context(InUse(Signal::new_in_scope(address, ScopeId::ROOT)))
+    });
+    address
+}
+
 /// The field for another server's address, hidden until the name is pressed ten times.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Server {
     pub shown: Signal<bool>,
-    typed: Signal<String>,
+    pub typed: Signal<String>,
+    /// Counts the times the other screen changed the address, so the field shows the new one.
+    round: Signal<u32>,
+    in_use: Signal<String>,
     problem: Signal<&'static str>,
     presses: Signal<Presses>,
 }
 
+/// What came of the address typed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Applied {
+    /// It is the one in use already.
+    Same,
+    /// Requests go to another server from now on.
+    Changed,
+    /// This build may not use it; the reason is on the field.
+    Refused,
+}
+
 pub fn use_server() -> Server {
-    let api = use_context::<Api>();
+    let in_use = use_hook(in_use);
+    let mut typed = use_signal(|| in_use.peek().clone());
+    let mut round = use_signal(|| 0);
+    use_effect(move || {
+        let address = in_use();
+        if *typed.peek() != address {
+            typed.set(address);
+            round += 1;
+        }
+    });
     Server {
         shown: use_signal(|| false),
-        typed: use_signal(|| api.address()),
+        typed,
+        round,
+        in_use,
         problem: use_signal(|| ""),
         presses: use_signal(Presses::default),
     }
@@ -81,21 +120,39 @@ impl Server {
         }
     }
 
-    /// Points the client at the address typed. `false`, with the reason on the field, when this build may not use it.
-    pub fn apply(mut self) -> bool {
+    /// The address requests go to; the caller is redrawn, or runs again, when it changes.
+    pub fn address(self) -> String {
+        (self.in_use)()
+    }
+
+    /// Whether the field has another address than the one in use; the caller is redrawn when that changes.
+    pub fn is_edited(self) -> bool {
+        let typed = self.typed.read();
+        !typed.trim().is_empty() && typed.trim() != *self.in_use.read()
+    }
+
+    /// Points the client at the address typed.
+    pub fn apply(mut self) -> Applied {
         let address = self.typed.peek().trim().to_owned();
         let api = consume_context::<Api>();
-        if address.is_empty() || address == api.address() {
-            return true;
+        let before = api.address();
+        if address.is_empty() || address == before {
+            self.problem.set("");
+            return Applied::Same;
         }
         if !api.use_server(&address) {
             tracing::warn!("refused an address without https");
             self.problem.set("Use an https:// address");
-            return false;
+            return Applied::Refused;
         }
         self.problem.set("");
-        consume_context::<Settings>().set(SERVER, &api.address());
-        true
+        let now = api.address();
+        consume_context::<Settings>().set(SERVER, &now);
+        if now == before {
+            return Applied::Same; // written in another way
+        }
+        self.in_use.set(now);
+        Applied::Changed
     }
 }
 
@@ -115,7 +172,10 @@ pub fn ServerField(server: Server) -> Element {
     let words = use_words();
     rsx! {
         if (server.shown)() {
-            Field { label: "Server", value: server.typed, holds: Holds::Address }
+            // only a list's items are built anew when their key changes, which is what shows another address
+            for round in [(server.round)()] {
+                Field { key: "{round}", label: "Server", value: server.typed, holds: Holds::Address }
+            }
             p { class: "under-field", {words.tr("e.g. https://api.example.org")} }
             if !server.problem.read().is_empty() {
                 p { class: "under-field wrong", role: "alert", {words.tr(*server.problem.read())} }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:27.555487
-+ Revised: 	2026/12/28 09:31:13.783310
++ Revised: 	2026/12/28 12:03:41.259300
 */
 
 //! Fitting text: breaking it into lines by the real width of its letters, cutting what doesn't fit, and the width of
@@ -96,6 +96,15 @@ fn shorten_with_ellipsis(face: &impl Measure, mut text: String, max_width: f64) 
     text + "…"
 }
 
+/// `text` as it is when it fits, else cut with "…" after it: a name that lost its end without a sign would be another.
+pub fn cut(face: &impl Measure, text: &str, max_width: f64) -> String {
+    if face.width(text) <= max_width {
+        text.to_owned()
+    } else {
+        shorten_with_ellipsis(face, text.to_owned(), max_width)
+    }
+}
+
 /// `text` on at most `fit.max_lines` lines, none wider than `fit.max_width`. What is left over is cut, and the last
 /// line then ends in "…". A text without a word comes back as it is.
 pub fn wrap(face: &impl Measure, text: &str, fit: LineFit) -> Vec<String> {
@@ -141,7 +150,7 @@ pub fn tracked_width(face: &impl Measure, text: &str, tracking: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{LineFit, one_line, tracked_width, wrap};
+    use super::{LineFit, cut, one_line, tracked_width, wrap};
     use crate::measure::fake::Even;
 
     /// Every letter is 6 pixels wide.
@@ -179,6 +188,12 @@ mod tests {
         let lines = wrap(&FACE, "Supercalifragilistic", LineFit::new(30.0, 1));
         assert_eq!(lines, ["Super"]);
         assert_eq!(one_line(&FACE, "Supercalifragilistic", 3.0), "S");
+    }
+
+    #[test]
+    fn a_name_that_is_cut_says_so() {
+        assert_eq!(cut(&FACE, "Supercali", 54.0), "Supercali");
+        assert_eq!(cut(&FACE, "Supercali", 53.0), "Superca…");
     }
 
     #[test]

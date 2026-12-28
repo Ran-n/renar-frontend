@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.659578
-+ Revised: 	2026/12/27 23:47:02.418440
++ Revised: 	2026/12/28 12:03:42.161650
 */
 
 //! Picking one of the app's themes, which the account keeps.
@@ -13,7 +13,9 @@ use renar_model_api::{ProfileUpdate, User};
 use renar_model_theme::{BUILT_IN, BuiltIn, Mode};
 use renar_platform_settings::Settings;
 use renar_ui_auth::ended;
-use renar_ui_shared::{Dialog, Icon, Nav, Screen, Symbol, Theme, Toasts, Words, use_words};
+use renar_ui_shared::{
+    Dialog, Icon, Nav, Screen, Symbol, Theme, Toasts, Words, outlive, use_words,
+};
 
 use crate::account::save;
 use crate::person::{Badge, PREMIUM};
@@ -35,21 +37,35 @@ fn use_own() -> Option<&'static str> {
     }
 }
 
-/// Paints the app with `theme` once the account has it.
-async fn pick(theme: &'static BuiltIn, words: Words) {
-    let change = ProfileUpdate {
+/// Paints the app with `theme` once the account has it, unless the reader put on a custom one meanwhile: that is the
+/// newer choice, and "Switch back" then returns to this one.
+fn pick(theme: &'static BuiltIn, words: Words) -> impl Future<Output = ()> {
+    let shown = consume_context::<Signal<Theme>>();
+    let before = shown.peek().clone();
+    let saving = save(ProfileUpdate {
         theme: Some(theme.name.to_owned()),
         ..ProfileUpdate::default()
-    };
-    match save(change).await {
-        Ok(_) => {
-            // the account's theme never replaces one made on this device by itself: here the reader asked for it
-            let theme = Theme::BuiltIn(theme);
-            theme.save(&consume_context::<Settings>());
-            consume_context::<Signal<Theme>>().set(theme);
+    });
+    async move {
+        match saving.await {
+            Ok(_) => put_on(theme, &before, shown),
+            Err(error) if ended(&error) => {}
+            Err(error) => consume_context::<Toasts>().complain(words.error(&error)),
         }
-        Err(error) if ended(&error) => {}
-        Err(error) => consume_context::<Toasts>().complain(words.error(&error)),
+    }
+}
+
+/// The account has `theme`, which was picked while the app was painted with `before`. The account's theme never replaces
+/// one made on this device by itself: here the reader asked for it.
+fn put_on(theme: &'static BuiltIn, before: &Theme, mut shown: Signal<Theme>) {
+    let settings = consume_context::<Settings>();
+    let theme = Theme::BuiltIn(theme);
+    theme.save(&settings);
+    let now = shown.peek().clone();
+    if matches!(now, Theme::Custom(_)) && now != *before {
+        now.save(&settings);
+    } else {
+        shown.set(theme);
     }
 }
 
@@ -67,8 +83,10 @@ pub fn ThemeTile(user: User) -> Element {
             return consume_context::<Toasts>().complain(line);
         }
         saving.set(true);
+        // also when the screen is left meanwhile: over a custom theme nothing else would paint it
+        let picking = outlive(pick(theme, words));
         spawn(async move {
-            pick(theme, words).await;
+            picking.await;
             saving.set(false);
         });
     };
@@ -178,3 +196,6 @@ fn Row(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

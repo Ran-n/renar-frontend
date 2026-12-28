@@ -1,21 +1,21 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.908498
-+ Revised: 	2026/12/28 10:41:43.179708
++ Revised: 	2026/12/28 12:03:42.430642
 */
 
 //! One discussion on screen: what is loaded of it, and what the reader does to it.
 
 use dioxus::prelude::*;
 use renar_model_api::Comment;
-use renar_platform_api::{Api, ApiError, Mark, Order, Thread};
+use renar_platform_api::{Api, ApiError, Mark, Order, Post, Thread};
 use renar_ui_shared::{Change, use_changes};
 
 use super::order;
 use super::rows::{change, rate_mine};
 use super::writing::{Writing, use_writing};
 use crate::home::{Home, Job, use_home};
-use crate::reactions::Tally;
+use crate::reactions::{Press, Tally, react};
 use crate::report::Reported;
 
 /// A dialog over the discussion, about one of its comments.
@@ -32,6 +32,10 @@ pub enum Asking {
     /// Whether to delete the reader's own.
     Delete(i64),
 }
+
+/// What the reader rated the title as; `None` inside when they took the rating away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Rated(pub Option<i32>);
 
 /// The discussion, for its parts to draw and act on.
 #[derive(Clone, Copy, PartialEq)]
@@ -58,6 +62,10 @@ pub struct Talk {
     pub(super) load: CopyValue<u32>,
     /// Counts what the reader did to the rows: an answer on its way meanwhile may be from before it.
     pub(super) edits: CopyValue<u32>,
+    /// The reader rated the title while the first page was on its way, which may be from before it.
+    pub(super) owed: CopyValue<Option<Rated>>,
+    /// Another page was asked for while the discussion was being turned round.
+    pub(super) wants_page: CopyValue<bool>,
     /// Every page is out of date, not only the first: comments went, or anything may have changed.
     pub(super) outdated: CopyValue<bool>,
     pub(super) paging: Signal<bool>,
@@ -79,6 +87,8 @@ pub fn use_talk(thread: &Thread) -> Talk {
         counted: use_hook(|| CopyValue::new(0)),
         load: use_hook(|| CopyValue::new(0)),
         edits: use_hook(|| CopyValue::new(0)),
+        owed: use_hook(|| CopyValue::new(None)),
+        wants_page: use_hook(|| CopyValue::new(false)),
         outdated: use_hook(|| CopyValue::new(false)),
         paging: use_signal(|| false),
     };
@@ -98,7 +108,7 @@ impl Talk {
         self.thread.cloned()
     }
 
-    /// Turns the order round, remembers it and loads the discussion in it.
+    /// Turns the order round, remembers it and loads the discussion in it. If that fails, it is turned back.
     pub fn turn(mut self) {
         let order = order::other(self.order.cloned());
         self.order.set(order);
@@ -144,6 +154,13 @@ impl Talk {
         );
     }
 
+    /// The reader pressed a pill of the comment `id`. The answer reaches it also when it isn't drawn any more, as a reply
+    /// whose thread was closed.
+    pub fn react(self, id: i64, press: Press) {
+        let post = Post::Comment(id);
+        react(self.home, (post, press), move |mine| self.mark(id, mine));
+    }
+
     /// The server has `mine` as the reader's reaction to the comment `id`.
     pub fn mark(self, id: i64, mine: Option<Mark>) {
         self.edit(id, |row| Tally::from(&*row).with(mine).put_on_comment(row));
@@ -166,6 +183,8 @@ impl Talk {
         if let Some(rows) = self.rows.write().as_mut() {
             rate_mine(rows, rating);
             *self.edits.write() += 1;
+        } else {
+            self.owed.set(Some(Rated(rating)));
         }
     }
 

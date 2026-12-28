@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.062388
-+ Revised: 	2026/12/25 10:20:09.048783
++ Revised: 	2026/12/28 12:03:41.800163
 */
 
 //! The edition the reader has, and choosing it: from the book's editions, or by its ISBN.
@@ -81,7 +81,12 @@ pub fn EditionPicker(book: Book) -> Element {
         div { class: "book-editions",
             Line { entry: entry.clone(), open: *picker.open.read(), onpress: move |()| picker.toggle() }
             if *picker.open.read() {
-                Editions { picker, current, onpick: move |edition| pick.call(Choice::Listed(edition)) }
+                Editions { picker, current,
+                    onpick: move |edition| {
+                        isbn.give_up(); // else a book found later would take this one's place
+                        pick.call(Choice::Listed(edition));
+                    },
+                }
             }
             button { class: "text", r#type: "button", aria_expanded: isbn.is_shown(), onclick: move |_| isbn.toggle(),
                 {words.tr("Type the ISBN")}

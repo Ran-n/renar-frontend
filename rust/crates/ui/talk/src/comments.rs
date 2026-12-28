@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.637808
-+ Revised: 	2026/12/28 07:30:16.277584
++ Revised: 	2026/12/28 12:51:04.353642
 */
 
 //! The discussion under a title or an episode: a box to write in, and threads of comments that can be answered, liked,
@@ -21,6 +21,7 @@ use renar_platform_api::{EpisodeRef, Order, Thread, TitleRef};
 use renar_ui_shared::{Icon, Loading, Symbol, use_words};
 
 use crate::failure::Failure;
+use crate::home::Job;
 use crate::identity::identity;
 use crate::ratings::newest_rating;
 use dialogs::Asked;
@@ -43,11 +44,7 @@ pub fn Comments(title: TitleRef, episode: Option<EpisodeRef>) -> Element {
 #[component]
 fn Discussion(thread: Thread) -> Element {
     let talk = use_talk(&thread);
-    use_effect(move || {
-        if let Some(rated) = newest_rating(&talk.thread()) {
-            talk.rate(rated.rating);
-        }
-    });
+    use_given_ratings(&talk);
     rsx! {
         section { class: "talk",
             Writer { talk }
@@ -59,11 +56,28 @@ fn Discussion(thread: Thread) -> Element {
     }
 }
 
+/// Puts what the reader rates the title as from now on, on this device, on their comments. The last rating from before
+/// is in what is being loaded already, unless another device has changed it since.
+fn use_given_ratings(talk: &Talk) {
+    let talk = *talk;
+    let mut is_first = use_hook(|| CopyValue::new(true));
+    use_effect(move || {
+        let newest = newest_rating(&talk.thread());
+        if is_first.replace(false) {
+            return;
+        }
+        if let Some(rated) = newest {
+            talk.rate(rated.rating);
+        }
+    });
+}
+
 #[component]
 fn Writer(talk: Talk) -> Element {
     let words = use_words();
     let writing = talk.writing;
     let round = use_memo(move || writing.round());
+    let sending = use_memo(move || talk.home.is_busy(Job::Post(None)));
     let (symbol, label) = match *talk.order.read() {
         Order::OldestFirst => (Symbol::ArrowUp, "Oldest first"),
         Order::NewestFirst => (Symbol::ArrowDown, "Newest first"),
@@ -84,7 +98,8 @@ fn Writer(talk: Talk) -> Element {
             button { class: "talk-small", r#type: "button", title: words.tr(label), aria_label: words.tr(label), onclick: move |_| talk.turn(),
                 Icon { symbol, size: 18 }
             }
-            button { class: "talk-send", r#type: "submit", title: words.tr("Post"), aria_label: words.tr("Post"),
+            // while one is on its way Enter does nothing either, and what is written stays
+            button { class: "talk-send", r#type: "submit", title: words.tr("Post"), aria_label: words.tr("Post"), disabled: sending(),
                 Icon { symbol: Symbol::Send, size: 18 }
             }
         }
@@ -115,3 +130,6 @@ fn Threads(talk: Talk) -> Element {
         },
     }
 }
+
+#[cfg(test)]
+mod tests;

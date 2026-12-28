@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.445452
-+ Revised: 	2026/12/25 02:50:35.445452
++ Revised: 	2026/12/28 12:54:26.031392
 */
 
 //! Someone's profile as it is loaded.
@@ -31,6 +31,8 @@ pub struct Person {
     suspended: Signal<bool>,
     /// Counts loads: the newest wins.
     turn: Signal<u64>,
+    /// Counts what the reader did to the profile: an answer on its way meanwhile may be from before it.
+    edits: Signal<u64>,
 }
 
 /// Whether the account was suspended.
@@ -63,6 +65,7 @@ impl Person {
             library: List::new(Saved(id)),
             suspended: Signal::new(false),
             turn: Signal::new(0),
+            edits: Signal::new(0),
         }
     }
 
@@ -79,7 +82,7 @@ impl Person {
 
     /// Loads the profile and the library. What is on screen stays until the new ones come.
     pub fn load(mut self) {
-        let turn = *self.turn.peek() + 1;
+        let (turn, edits) = (*self.turn.peek() + 1, *self.edits.peek());
         self.turn.set(turn);
         self.problem.set(None);
         spawn(async move {
@@ -88,11 +91,20 @@ impl Person {
                 return;
             }
             match answer {
+                Ok(_) if *self.edits.peek() != edits => self.load(), // it may be from before the edit
                 Ok(user) => self.show(user),
                 Err(error) if is_gone(&error) => self.suspend(),
                 Err(error) => self.fail(error),
             }
         });
+    }
+
+    /// Shows what the reader just did to the profile, which the server has.
+    pub fn edit(mut self, change: impl FnOnce(&mut PublicUser)) {
+        if let Some(user) = self.user.write().as_mut() {
+            change(user);
+            *self.edits.write() += 1;
+        }
     }
 
     async fn fetch(mut self) -> Result<PublicUser, ApiError> {
@@ -145,9 +157,85 @@ impl Person {
 
 #[cfg(test)]
 mod tests {
-    use renar_model_api::PublicUser;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
+    use std::thread;
+    use std::time::Duration;
 
-    use super::id_in;
+    use dioxus::prelude::*;
+    use renar_model_api::PublicUser;
+    use renar_ui_shared::testing::{live, serve, use_app_on};
+    use serde_json::json;
+
+    use super::{Person, id_in};
+    use crate::Social;
+
+    #[component]
+    fn Profile(server: String) -> Element {
+        use_app_on(&server);
+        use_context_provider(Social::new);
+        let person = use_hook(|| {
+            let _ = consume_context::<Social>().page_of(7, "ana");
+            Person::new("ana".to_owned())
+        });
+        use_context_provider(|| person);
+        rsx! {}
+    }
+
+    /// What the server has, and whether it keeps its answers back.
+    #[derive(Default)]
+    struct Server {
+        asked: AtomicUsize,
+        is_reported: AtomicBool,
+        is_shut: AtomicBool,
+    }
+
+    fn open(there: Arc<Server>) -> String {
+        serve(move |asked| {
+            if asked != "GET /users/7" {
+                return (200, "[]".to_owned());
+            }
+            let read = json!({
+                "id": 7, "username": "ana", "created_at": "2026-01-01T00:00:00Z",
+                "reported_by_me": there.is_reported.load(SeqCst)
+            });
+            there.asked.fetch_add(1, SeqCst);
+            while there.is_shut.load(SeqCst) {
+                thread::sleep(Duration::from_millis(1));
+            }
+            (200, read.to_string())
+        })
+    }
+
+    /// The server had read the profile before the report, and its answer came after it.
+    #[tokio::test]
+    async fn a_report_made_while_the_profile_loads_again_stays() {
+        let state = Arc::new(Server::default());
+        let server = open(state.clone());
+        let mut dom = VirtualDom::new_with_props(Profile, ProfileProps { server });
+        dom.rebuild_in_place();
+        let person = dom.in_scope(ScopeId::APP, consume_context::<Person>);
+        let user = person.user;
+        let shown = |dom: &VirtualDom| {
+            let read = || user.peek().as_ref().map(|user| user.reported_by_me);
+            dom.in_scope(ScopeId::APP, read)
+        };
+        dom.in_scope(ScopeId::APP, || person.load());
+        live(&mut dom, |dom| shown(dom) == Some(false)).await;
+        state.is_shut.store(true, SeqCst);
+        dom.in_scope(ScopeId::APP, || person.load());
+        live(&mut dom, |_| state.asked.load(SeqCst) == 2).await;
+        state.is_reported.store(true, SeqCst);
+        dom.in_scope(ScopeId::APP, || {
+            person.edit(|user| user.reported_by_me = true);
+        });
+        state.is_shut.store(false, SeqCst);
+        live(&mut dom, |dom| {
+            assert_eq!(shown(dom), Some(true));
+            state.asked.load(SeqCst) == 3
+        })
+        .await;
+    }
 
     #[test]
     fn only_the_whole_name_is_the_person_in_any_case() {

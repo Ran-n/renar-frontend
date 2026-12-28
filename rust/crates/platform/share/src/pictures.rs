@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:25.572828
-+ Revised: 	2026/12/27 15:55:39.589647
++ Revised: 	2026/12/28 12:03:41.160426
 */
 
 //! The cards drawn for real, from invented words and without pictures: that each has its size, and that the typeface
@@ -222,6 +222,35 @@ fn a_comment_s_card_is_as_tall_as_what_it_holds_and_has_its_strip() {
     assert_eq!(card.get_pixel(720, 1).0, [254, 128, 25]);
 }
 
+/// The comment with the longest name the server takes, as wide as letters get.
+fn long_name(name: &str) -> CommentCard {
+    CommentCard {
+        author_name: name.to_owned(),
+        author_badge: Some(Badge::Premium),
+        author_seen: true,
+        author_rating: Some(100),
+        ..comment()
+    }
+}
+
+/// The name was written over the badge, the tick and the grade, and past the card's edge.
+#[test]
+fn the_longest_name_leaves_the_grade_beside_it_as_it_is() {
+    let kit = Kit::load().expect("the fonts");
+    let layout = crate::comment_layout::measure_comment(&kit.fonts, &comment());
+    let drawn = |name: &str| {
+        let card = comment_card(&long_name(name), &CommentArt::default());
+        read(&card.expect("a card"))
+    };
+    let (long, short) = (drawn(&"W".repeat(50)), drawn("ana"));
+    let size = crate::num::size;
+    let top = size(layout.flow.author_top);
+    let rows = top..top + size(layout.metrics.author_row_h);
+    for (x, y) in rows.flat_map(|y| (1230..1440).map(move |x| (x, y))) {
+        assert_eq!(long.get_pixel(x, y), short.get_pixel(x, y), "{x}, {y}");
+    }
+}
+
 #[test]
 #[ignore = "writes the sample cards into the folder RENAR_SHARE_OUT names, to compare with the old app's"]
 fn sample_cards_are_written() {
@@ -236,6 +265,10 @@ fn sample_cards_are_written() {
         ("grid-30.png", grid_card(&grid(), &many(30, 24), &none)),
         ("grid-100.png", grid_card(&grid(), &many(3, 100), &none)),
         ("comment.png", comment_card(&comment(), &plain)),
+        (
+            "comment-long-name.png",
+            comment_card(&long_name(&"W".repeat(50)), &plain),
+        ),
     ];
     for (name, card) in cards {
         std::fs::write(folder.join(name), card.expect("a card")).expect("the folder takes it");

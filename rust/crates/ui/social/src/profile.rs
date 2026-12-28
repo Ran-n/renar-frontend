@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.525037
-+ Revised: 	2026/12/28 08:39:25.083780
++ Revised: 	2026/12/28 12:03:42.300290
 */
 
 //! Another reader's profile: who they are, their badges and what they saved.
@@ -94,11 +94,8 @@ fn About(person: Person, user: PublicUser) -> Element {
     let face = face_of(&user);
     let on_picture = face.background.is_some();
     let time = watch_time(user.total_watch_minutes, lang);
-    let mut known = person.user;
     let ondone = move |follows: Follows| {
-        if let Some(user) = known.write().as_mut() {
-            user.is_following = follows.into();
-        }
+        person.edit(|user| user.is_following = follows.into());
         person.load();
     };
     rsx! {
@@ -121,18 +118,14 @@ fn About(person: Person, user: PublicUser) -> Element {
 #[component]
 fn Question(person: Person, user: PublicUser, asking: Signal<Asking>) -> Element {
     let nav = use_context::<Nav>();
-    let (mut known, mut asking) = (person.user, asking);
+    let mut asking = asking;
     let onclose = move |()| asking.set(Asking::Nothing);
     match asking() {
         Asking::Nothing => rsx! {},
         Asking::Menu => rsx! {
             ReportDialog {
                 post: Post::Profile(user.id), reported: user.reported_by_me, onclose,
-                onreported: move |reported: Reported| {
-                    if let Some(user) = known.write().as_mut() {
-                        user.reported_by_me = reported.into();
-                    }
-                },
+                onreported: move |reported: Reported| person.edit(|user| user.reported_by_me = reported.into()),
                 onblock: move |()| asking.set(Asking::Block),
             }
         },

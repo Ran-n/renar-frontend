@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:28.466573
-Revised: 2026/12/28 04:18:28.042126
+Revised: 2026/12/28 05:34:30.350036
 
 Stands between the app and its server, and writes down every request the app makes. Only the app goes through it: what
 a test asks the server by itself goes straight there, so nothing it does counts as the app's.
@@ -64,6 +64,10 @@ class Proxy:
     def is_quiet(self) -> bool:
         """Whether the app waits for no answer."""
         return not self.under_way
+
+    def taken(self) -> set[str]:
+        """The app's writes that went well: one the server refused was never tried for real."""
+        return {f"{one.method} {one.path}" for one in list(self.asked) if one.method != "GET" and one.went_well}
 
     def seen(self, method: str, pattern: str, *, start: int = 0) -> bool:
         """Whether a request that went well has this method and a path that is `pattern`, `*` for one part of it."""

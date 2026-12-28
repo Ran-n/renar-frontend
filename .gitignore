@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/02 19:34:36.930208
-#+ Revised: 	2026/12/25 03:04:37.565362
+#+ Revised: 	2026/12/28 05:34:26.044983
 # ------------------------------------------------------------------------------
 
 __pycache__/
@@ -18,6 +18,12 @@ build/
 buildpk/
 uploads/
 .env
+# keys never belong here, whatever they are called
+*.jks
+*.keystore
+*.key
+*.gpg
+*.minisign
 log.txt
 storage/
 

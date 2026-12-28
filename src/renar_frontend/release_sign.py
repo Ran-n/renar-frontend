@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.240307
-Revised: 2026/12/23 18:37:18.555944
+Revised: 2026/12/28 05:34:30.817848
 
 ``uv run renar-sign``: makes and checks the release signatures the in-app
 updater trusts (minisign's format, see update_signature.py).
@@ -22,6 +22,7 @@ so it never rests in a plain file. An asset whose name doesn't start with
 import argparse
 import getpass
 import logging
+import os
 import secrets
 import shutil
 import subprocess
@@ -40,14 +41,21 @@ from update_signature import ReleaseKey, SignatureError  # noqa: E402 until BACK
 _log = logging.getLogger(__name__)
 _CHUNK = 1 << 16
 
-# The signing key, encrypted to the owner's GPG key (whose secret has no
-# passphrase, so it decrypts without a prompt); the backup key lives only in
-# the owner's KeePass. Never a plain key file.
-SIGNING_KEY_FILE = Path.home() / ".release-keys" / "renar-frontend-release-signing.key.gpg"
+# Names the signing key's GPG-encrypted file, as it does for rust/packaging. Never a plain key file.
+KEY_ENV = "RENAR_RELEASE_KEY"
 
 
-def signing_key_problem(path: Path = SIGNING_KEY_FILE) -> str | None:
+def signing_key_file() -> Path | None:
+    """The encrypted signing key the environment names. There is no default place."""
+    named = os.environ.get(KEY_ENV)
+    return Path(named) if named else None
+
+
+def signing_key_problem(path: Path | None = None) -> str | None:
     """Why --publish can't sign, known before the build: no key file or no gpg."""
+    path = path or signing_key_file()
+    if path is None:
+        return f"no release signing key: set {KEY_ENV} to its .gpg file (see docs/development.md, 'Release signing')"
     if not path.is_file():
         return f"the release signing key {path} is missing (see docs/development.md, 'Release signing')"
     if shutil.which("gpg") is None:
@@ -55,8 +63,11 @@ def signing_key_problem(path: Path = SIGNING_KEY_FILE) -> str | None:
     return None
 
 
-def decrypt_signing_key(path: Path = SIGNING_KEY_FILE) -> bytes:
+def decrypt_signing_key(path: Path | None = None) -> bytes:
     """The signing key, decrypted in memory only; refuses to prompt."""
+    path = path or signing_key_file()
+    if path is None:
+        raise SystemExit(signing_key_problem())
     try:
         result = subprocess.run(
             ["gpg", "--batch", "-q", "--pinentry-mode", "error", "-d", str(path)],
@@ -65,7 +76,7 @@ def decrypt_signing_key(path: Path = SIGNING_KEY_FILE) -> bytes:
             timeout=60,
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        raise SystemExit(f"decrypting {path} failed; is the GPG key there and without a passphrase? ({exc})") from exc
+        raise SystemExit(f"decrypting {path} failed; does gpg open it without asking? ({exc})") from exc
     return parse_secret(result.stdout.decode("ascii", errors="replace"))
 
 

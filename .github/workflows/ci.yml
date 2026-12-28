@@ -1,12 +1,12 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 14:19:26.824384
-#+ Revised: 	2026/12/25 14:19:26.824384
+#+ Revised: 	2026/12/28 05:34:25.678919
 # ------------------------------------------------------------------------------
 
 name: ci
 
-# A push to main or of a version tag runs scripts/ci.sh on the maintainer's PC first, and nothing here. GitHub checks
+# A push to master or of a version tag runs scripts/ci.sh on the maintainer's PC first, and nothing here. GitHub checks
 # pull requests, and any branch started by hand (gh workflow run ci.yml --ref <branch>).
 on:
   pull_request:

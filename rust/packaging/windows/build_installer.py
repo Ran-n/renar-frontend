@@ -2,19 +2,19 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:45:14.777625
-Revised: 2026/12/25 13:47:30.992085
+Revised: 2026/12/28 05:34:29.858709
 
 Builds the Windows release's installer, the file installed copies update themselves with: Inno Setup 6 packs the same
 program as the portable zip, with its BLAKE3 checksum and release signature beside it.
 
     python packaging/windows/build_installer.py [--exe <built exe>] [--out <folder>] [--release-key <file.gpg>]
-                                             [--trial]
+                                             [--unsigned] [--trial]
 
 Writes dist/renar-<version>-windows-x86_64-setup.exe (.b3, .minisig). What it installs, for whom and how an update runs
 it is renar.iss's. The program is installed as renar.exe; only the portable zip keeps the Flet releases' name.
 
 `--exe` takes a program that is already built, dx's `assets` folder beside it if it made one: after portable.py, give it
-the exe portable.py built, so both files hold the very same program. `--trial` leaves the release signature out.
+the exe portable.py built, so both files hold the very same program. `--unsigned` and `--trial` are portable.py's.
 Needs Inno Setup 6 (winget install JRSoftware.InnoSetup).
 """
 
@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import portable  # packaging/windows/ and packaging/, found through the paths above
 import release_env
 import stamps
-from release_files import finish, release_key
+from release_files import finish
 
 SCRIPT = Path(__file__).resolve().parent / "renar.iss"
 
@@ -80,12 +80,15 @@ def compile_command(iscc: Path, values: dict[str, str]) -> list[str]:
     return [str(iscc), "/Q", *(f"/D{name}={value}" for name, value in values.items()), str(SCRIPT)]
 
 
-def build_installer(iscc: Path, exe: Path, version: str, out: Path) -> Path:
-    """The installer of the built program `exe`, in `out`. A leaked path in the program stops it before it is packed."""
+def build_installer(exe: Path, version: str, out: Path, server: str) -> Path:
+    """The installer of the built program `exe`, in `out`. A leaked path in the program, or another server than
+    `server`, stops it before it is packed: nothing can be looked for in the installer itself."""
+    iscc = find_iscc()
     with tempfile.TemporaryDirectory(prefix="renar-installer-") as scratch:
         stage = Path(scratch) / "app"
         portable.staged(exe, stage)
         release_env.check(stage / portable.PROGRAM)
+        release_env.check_server(stage / portable.PROGRAM, server)
         license_for_inno(stage)
         subprocess.run(compile_command(iscc, defines(version, stage, out)), check=True)
     installer = out / f"{setup_base(version)}.exe"
@@ -100,18 +103,19 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--exe", type=Path, help="an already built program (skips the build)")
     parser.add_argument("--out", type=Path, default=portable.ROOT / "dist")
     parser.add_argument("--release-key", type=Path, help="the GPG-encrypted signing key (default: RENAR_RELEASE_KEY)")
-    parser.add_argument("--trial", action="store_true", help="no release signature")
+    parser.add_argument("--unsigned", action="store_true", help="no release signature: it is signed later")
+    parser.add_argument("--trial", action="store_true", help="no release signature, any server")
     return parser.parse_args()
 
 
 def main() -> None:
     args = arguments()
     version = stamps.workspace_version()
-    iscc = find_iscc()  # this and the key before the long build, so a missing one fails at once
-    signing_key = None if args.trial else release_key(args.release_key)
-    exe = args.exe or portable.build_exe()
+    find_iscc()  # this and the key before the long build, so a missing one fails at once
+    server, signing_key = portable.settle(args)
+    exe = args.exe or portable.build_exe(server)
     args.out.mkdir(parents=True, exist_ok=True)
-    installer = build_installer(iscc, exe, version, args.out)
+    installer = build_installer(exe, version, args.out, server)
     finish([installer], signing_key)
     sys.stdout.write(f"{installer}\n")
 

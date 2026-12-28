@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/08/29 17:13:26.698198
-Revised: 2026/12/23 18:53:47.985610
+Revised: 2026/12/28 05:34:31.375561
 
 Tests for launcher.py build-tooling helpers not covered by the existing
 test_launcher_android_manifest.py and test_launcher_android_signing.py files.
@@ -28,6 +28,7 @@ from subprocess import CompletedProcess
 from unittest.mock import MagicMock, patch
 
 import pytest
+from tests_support_signing import TEST_SECRET
 
 import renar_frontend.launcher as launcher_mod
 from renar_frontend.launcher import (
@@ -1465,6 +1466,13 @@ class TestPublish:
     def test_build_stamps_channel_from_target(self, monkeypatch):
         mocks = self._run_build(monkeypatch, ["build", "aab"], flet_build=MagicMock())
         mocks["_stamp_build_channel"].assert_called_once_with("aab")
+
+
+@pytest.fixture(autouse=True)
+def _made_up_signing_key(monkeypatch, trust_test_key):
+    """Publishing signs with a made-up key: no test may need, or open, the release's own."""
+    monkeypatch.setattr(launcher_mod, "signing_key_problem", lambda: None)
+    monkeypatch.setattr(launcher_mod, "decrypt_signing_key", lambda: TEST_SECRET)
 
 
 def _fake_apks(tmp_path) -> Path:

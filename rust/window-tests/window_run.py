@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:29.613880
-Revised: 2026/12/28 04:23:00.818718
+Revised: 2026/12/28 05:34:30.580414
 
 Builds the app and the server, starts one server, and plays the areas several at once. Each area is a `journey_*.py`
 with a `play`; they share the server, never an account.
@@ -64,7 +64,7 @@ def _play(tools: Tools, area: str, played: Played) -> None:
             importlib.import_module(f"journey_{area}").play(on)
         finally:
             # one line each: the threads share the sets, and adding to a set is one step of Python's
-            played.writes.update(f"{one.method} {one.path}" for one in on.proxy.asked if one.method != "GET")
+            played.writes.update(on.proxy.taken())
             played.screens.update(on.reader.screens)
     _log.info("%s took %.0f s", area, time.monotonic() - started)
 

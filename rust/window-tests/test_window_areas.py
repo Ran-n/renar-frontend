@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:26.418091
-Revised: 2026/12/28 04:18:27.745964
+Revised: 2026/12/28 05:34:30.230080
 
 The real Windows program, pressed as a reader presses it, before every push and release (docs/development.md, "Tests").
 Each area is a test; the last ones say whether any write or screen of the app was left out. `RENAR_SHOW_TEST_WINDOW=1`
@@ -14,7 +14,7 @@ import re
 
 import pytest
 import window_writes
-from window_proxy import template
+from window_proxy import Asked, Proxy, template
 from window_run import AREAS, RUST, Played
 
 pytestmark = [pytest.mark.window]
@@ -50,6 +50,15 @@ def test_every_write_of_the_app_was_sent(played: Played) -> None:
 def test_every_screen_of_the_app_was_open(played: Played) -> None:
     missing = window_writes.screens() - _of_a_whole_run(played).screens
     assert missing == set(UNSEEN), "a screen of the app has no window test, or one listed as unseen has one now"
+
+
+def test_a_write_the_server_refused_is_none_of_the_sent() -> None:
+    proxy = Proxy("http://127.0.0.1:9")
+    try:
+        proxy.asked += [Asked("PUT", "/kept", 204), Asked("PUT", "/refused", 422), Asked("GET", "/read", 200)]
+        assert proxy.taken() == {"PUT /kept"}
+    finally:
+        proxy.stop()
 
 
 def test_no_write_escapes_the_reading_of_the_code() -> None:

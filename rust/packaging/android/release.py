@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.332015
-Revised: 2026/12/26 23:59:00.536208
+Revised: 2026/12/28 05:34:29.180590
 
 Builds every Android release file in one command: an APK per CPU, the universal APK and the Google Play bundle, each
 signed with the upload key, searched for build-machine paths, and given a BLAKE3 checksum; the APKs also get the
@@ -13,14 +13,15 @@ release signature.
 
 Writes dist/renar-<version>-<abi>.apk and renar-<version>-universal.apk, each with its .b3 and .minisig, and
 renar-<version>.aab with its .b3 only: the bundle goes to Google Play, never to a release page or an installed app.
-The version is the workspace's (stamps.py). `--trial` is for trying the build: no release signature, and a build
-number that can't update the released app is let through.
+The version is the workspace's (stamps.py), and the server is the production one. `--trial` is for trying the build: no
+release signature, any https server in RENAR_BUILD_API_URL, any keystore, and a build number that can't update the
+released app.
 
 They install over the released app: the same id (`app.renar`), the upload key (signing.py) and build numbers that go
 on from its own, major x 10000 + minor x 100 + patch, plus 2000 (arm64-v8a) or 4000 (x86_64) as
 Flutter's split builds added them; the universal APK and the bundle take no offset, as its unsplit builds did.
-`--expect-certificate` (or RENAR_ANDROID_CERT_SHA256) stops the build when an APK comes out signed with another
-certificate than the released app's (`apksigner verify --print-certs <a released APK>` prints it).
+The build stops when an APK comes out signed with a certificate that landing/.well-known/assetlinks.json doesn't name.
+`--expect-certificate` (or RENAR_ANDROID_CERT_SHA256) takes the place of that file, and checks a trial too.
 
 dx builds one CPU at a time into one Gradle project, writes build number 1 and signs nothing. So dx runs once per CPU
 and channel, each `libmain.so` is kept aside, and Gradle then runs once per file with the libraries and the number it
@@ -42,6 +43,7 @@ import release_env  # packaging/, found through the path above
 import stamps
 from activity import MANIFEST, clear_activity, install_activity
 from build import ROOT, theme_window
+from links import plain, published_certificates
 from ndk_link import newest_ndk
 from play import asks_to_install, without_installs
 from project import TRIPLES, Build, gradle, keep_library, set_version, stop_gradle, use_libraries
@@ -83,7 +85,7 @@ ARTIFACTS = (
 )
 
 
-def build_libraries(build: Build) -> None:
+def build_libraries(build: Build, server: str) -> None:
     """dx's release build for each CPU and channel, each `libmain.so` kept in the stage (the next dx build writes the
     project again). The project's assets are emptied first: dx adds each build's files beside the last's."""
     shutil.rmtree(build.stage, ignore_errors=True)
@@ -95,7 +97,7 @@ def build_libraries(build: Build) -> None:
         command = ["dx", "build", "--platform", "android", "--release", "--target", triple]
         for channel, target in ((APK, f"android-{abi}"), (PLAY, "android-aab")):
             _log.info("+ %s (%s)", " ".join(command), channel)
-            subprocess.run(command, cwd=APP, check=True, env=stamps.stamped(build.env, channel, target))
+            subprocess.run(command, cwd=APP, check=True, env=stamps.stamped(build.env, server, channel, target))
             keep_library(build, abi, channel)
 
 
@@ -115,25 +117,34 @@ def unsigned_file(build: Build, artifact: Artifact) -> Path:
     return built
 
 
-def make(build: Build, artifact: Artifact, key: UploadKey) -> Path:
-    """One signed release file in dist/."""
+def make(build: Build, artifact: Artifact, key: UploadKey, server: str) -> Path:
+    """One signed release file in dist/, for `server`."""
     use_libraries(build, artifact.abis, artifact.channel)
     number = artifact.number(build.version)
     set_version(build.project, number, build.version)
     unsigned = unsigned_file(build, artifact)
     release_env.check(unsigned)  # before it is signed: a leaked path never gets a signature
+    release_env.check_server(unsigned, server)
     out = DIST / artifact.name(build.version)
     (sign_bundle if artifact.task == "bundleRelease" else sign_apk)(unsigned, out, key)
     _log.info("%s (build number %d)", out, number)
     return out
 
 
-def check_certificate(apks: list[Path], expected: str | None) -> None:
-    """Stops when an APK isn't signed with the `expected` certificate; without one, says which it is."""
+def expected_certificates(named: str | None, *, trial: bool) -> frozenset[str]:
+    """What an APK may be signed with: the certificate that was named, else for a release the website's. None for a
+    trial, which has a key of its own."""
+    if named:
+        return frozenset({plain(named)})
+    return frozenset() if trial else published_certificates()
+
+
+def check_certificate(apks: list[Path], expected: frozenset[str]) -> None:
+    """Stops when an APK isn't signed with one of the `expected` certificates; without any, says which it is."""
     for apk in apks:
         found = certificate(apk)
-        if expected and found != expected.lower().replace(":", ""):
-            raise SystemExit(f"{apk.name} is signed with {found}, not the released app's {expected}")
+        if expected and found not in expected:
+            raise SystemExit(f"{apk.name} is signed with {found}, not the released app's {' or '.join(expected)}")
         _log.info("%s: certificate %s", apk.name, found)
 
 
@@ -143,7 +154,7 @@ def arguments() -> argparse.Namespace:
     parser.add_argument("--key-alias", help="the key's alias (default: RENAR_ANDROID_KEY_ALIAS)")
     parser.add_argument("--release-key", type=Path, help="the GPG-encrypted signing key (default: RENAR_RELEASE_KEY)")
     parser.add_argument("--expect-certificate", default=os.environ.get(CERTIFICATE_ENV), metavar="SHA256")
-    parser.add_argument("--trial", action="store_true", help="no release signature, any build number")
+    parser.add_argument("--trial", action="store_true", help="no release signature, any server, key and build number")
     return parser.parse_args()
 
 
@@ -151,23 +162,24 @@ def main() -> None:
     args = arguments()
     build = Build.here()
     # everything that can stop the release is asked for before the long build
-    stamps.api_url(build.env)
+    server = (stamps.trial_url if args.trial else stamps.release_url)(build.env)
     if not args.trial:
         stamps.refuse_no_update(build.version)
+    certificates = expected_certificates(args.expect_certificate, trial=args.trial)
     key = UploadKey.named(args.keystore, args.key_alias)
     signing_key = None if args.trial else release_key(args.release_key)
     newest_ndk()
     DIST.mkdir(exist_ok=True)
     try:
-        build_libraries(build)
+        build_libraries(build, server)
         theme_window(build.project)
         install_activity(build.project)
-        made = [make(build, artifact, key) for artifact in ARTIFACTS]
+        made = [make(build, artifact, key, server) for artifact in ARTIFACTS]
     finally:
         stop_gradle(build)
         shutil.rmtree(build.stage, ignore_errors=True)  # a failed build leaves no half-filled stage behind
     apks = [path for path in made if path.suffix == ".apk"]
-    check_certificate(apks, args.expect_certificate)
+    check_certificate(apks, certificates)
     finish(apks, signing_key)
     for bundle in set(made) - set(apks):
         write_checksum(bundle)  # Google Play's file: it signs what it hands out, and no installed app fetches it

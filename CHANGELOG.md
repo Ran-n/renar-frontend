@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 03:38:49.444225
++ Revised: 	2026/12/28 05:34:26.456000
 -->
 
 # Changelog
@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The checks before every push and release start the Windows app itself against a test server and press everything in it: every save, change, delete and undo, and every screen. They fail when the app closes, when its page reports an error, when a save isn't on the server, or when a new write or screen has no test
 - The daily streak has a card at the top of Stats › Activity: the days in a row, the longest run, how far the next badge is, and whether today counts already
 - "See the calendar" on that card opens the streak's history a month at a time: a stronger colour for the days with more watched, a flame on those that count, and what was watched on the day pressed. It needs a server that has it, and stays away otherwise
+- Before a release is drafted, GitHub's own Windows machine installs the released 0.31.1, the new version over it, and uninstalls it, for one user and for all
 - A Badges screen has every badge somebody earned: the last whole year on top, a row for each kind with the best first, and filters by kind and by metal that are remembered
 - The badge of a whole year, All year round, for watching something in every one of its months. Its picture is made of the posters of what was watched most that year
 - "Share" on a title, an episode or a season opens a sheet with a preview: the poster, the poster over the header picture or no picture; a link to the title's page on Renar, beside the picture and written on it; and the title's name in the app's language, the original one or another. It opens as it was last sent, and the preview keeps its room while the picture is drawn
@@ -45,7 +46,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A Windows release keeps a log, `renar.log` in the app's folder, with its level set by `LOG_LEVEL`
 - A window that was maximised opens maximised again
 - On Android the saved session survives a phone that dies while it is written
-- A release can't be built for a server on the same computer
+- A release can't be built for any server but Renar's own, and each finished file is searched for that address before it is signed and before it is published
+- An Android release signed with another certificate than the released app's stops by itself. The check had to be asked for
+- Publishing a release can be run again after an upload that was cut off, and checks every signature once more before anything is sent
+- The development guide publishes the server first, and says which step reaches whom
+- The home page, not published yet, brings its own fonts instead of asking Google for them, and keeps its sections apart on a phone
+- The privacy policy says how long login times, request counts and one-time codes are kept, and what turning on an authenticator does and keeps
 - The flame icon's right side was drawn out of its place
 - The user guide says how a Windows copy updates, which it can do since 0.31.0
 - The design decisions say how the Rust app updates itself on Windows, and why the administrator step checks the installer again

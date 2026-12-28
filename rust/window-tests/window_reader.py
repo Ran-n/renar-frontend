@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:28.928293
-Revised: 2026/12/28 04:18:28.082568
+Revised: 2026/12/28 05:34:30.443012
 
 A reader at the app: presses what is on the open screen by the name it has for everybody, types, and looks. After each
 step the app must still run, its output must tell of nothing broken, its page of no error, and nothing may have been
@@ -204,6 +204,11 @@ class Reader:
 
     def sees(self, text: str | re.Pattern[str]) -> None:
         expect(self.here.get_by_text(text).locator("visible=true").first).to_be_visible(timeout=_PATIENCE_MS)
+        self.check()
+
+    def sees_no_more(self, text: str) -> None:
+        """Wait until `text` is nowhere, under a dialog neither."""
+        expect(self.page.get_by_text(text).locator("visible=true")).to_have_count(0, timeout=_PATIENCE_MS)
         self.check()
 
     def sees_screen(self, name: str) -> None:

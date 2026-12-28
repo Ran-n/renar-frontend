@@ -2,16 +2,20 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:23.740221
-Revised: 2026/12/28 04:18:27.531122
+Revised: 2026/12/28 05:34:30.055864
 
 How the app looks to somebody with Premium: ring, name and background of the profile, Home's progress, episode labels,
 the colours of statuses and countdowns, themes of one's own, and the request to be verified.
 """
 
+from playwright.sync_api import expect
 from window_backend import Account
 from window_pictures import picture
 from window_reader import Reader
 from window_stage import Stage
+
+_SHARED = "Harbour at night"
+_IMPORTED = "Theme imported"
 
 
 def _premium(reader: Reader, me: Account) -> None:
@@ -89,7 +93,7 @@ def _build(reader: Reader) -> None:
 def _share(reader: Reader) -> None:
     reader.press("More options")
     reader.press("Edit")
-    reader.type("Name", "Harbour at night")
+    reader.type("Name", _SHARED)
     reader.press("Save theme")
     reader.press("More options")
     reader.press("Share")
@@ -101,13 +105,21 @@ def _share(reader: Reader) -> None:
     reader.press("More options")
     reader.press("Delete")
     reader.press("Delete")
+    reader.sees_no_more(_SHARED)
     reader.press("Import a theme")
     reader.type("Paste a theme code", code)
-    reader.press("Import code")
-    reader.sees("Harbour at night")
+    _imported(reader, "Import code", times=1)
     reader.app.pick(saved.name, saved.read_bytes())
     reader.press("Import a theme")
-    reader.press("Pick .json file")
+    _imported(reader, "Pick .json file", times=2)
+
+
+def _imported(reader: Reader, press: str, *, times: int) -> None:
+    """Press it and wait for its own message, not the last import's: the list then has the theme `times` times."""
+    reader.sees_no_more(_IMPORTED)
+    reader.press(press)
+    reader.sees(_IMPORTED)
+    expect(reader.page.get_by_text(_SHARED, exact=True).locator("visible=true")).to_have_count(times)
 
 
 def play(stage: Stage) -> None:

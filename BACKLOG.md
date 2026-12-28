@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/27 05:13:48.493989
++ Revised: 	2026/12/28 05:34:26.290236
 -->
 
 # Backlog
@@ -14,7 +14,7 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **23** | **57** |
+| **17** | **43** |
 
 Next backlog number: 70
 
@@ -43,24 +43,11 @@ Next backlog number: 70
 - [B22. Library filter: only what my streaming services have where I am](#b22-library-filter-only-what-my-streaming-services-have-where-i-am)
 - [B25. Make `uv run build` write versioned file names and `.b3` files](#b25-make-uv-run-build-write-versioned-file-names-and-b3-files)
 - [B26. Title releases `Renar X.Y.Z` and attach the web build](#b26-title-releases-renar-xyz-and-attach-the-web-build)
-- [B27. Build and draft releases from the tag in CI](#b27-build-and-draft-releases-from-the-tag-in-ci)
 - [B28. Add a coverage gate](#b28-add-a-coverage-gate)
-- [B29. Run lint and the unit suite in CI on GitHub and GitLab](#b29-run-lint-and-the-unit-suite-in-ci-on-github-and-gitlab)
 - [B31. Give every screen a web baseline, at narrow width and in the longest locale](#b31-give-every-screen-a-web-baseline-at-narrow-width-and-in-the-longest-locale)
 - [B32. Run the rendered UI suite on Android too](#b32-run-the-rendered-ui-suite-on-android-too)
-- [B33. Move the source into the approved Flet layout](#b33-move-the-source-into-the-approved-flet-layout)
 - [B35. Set logging up to the standard](#b35-set-logging-up-to-the-standard)
-- [B36. Split `views/title/` into small modules](#b36-split-viewstitle-into-small-modules)
-- [B37. Split `views/profile/` into small modules](#b37-split-viewsprofile-into-small-modules)
-- [B38. Split the Home and Library views into small modules](#b38-split-the-home-and-library-views-into-small-modules)
-- [B39. Split the auth views into small modules](#b39-split-the-auth-views-into-small-modules)
-- [B40. Split `views/ui.py` by component](#b40-split-viewsuipy-by-component)
-- [B41. Turn `main.py` into a small composition root](#b41-turn-mainpy-into-a-small-composition-root)
-- [B42. Move the build tooling out of `launcher.py`](#b42-move-the-build-tooling-out-of-launcherpy)
-- [B44. Split `api_client.py` by resource](#b44-split-api_clientpy-by-resource)
-- [B45. Split `branding/` and record the translations table exception](#b45-split-branding-and-record-the-translations-table-exception)
 - [B47. Rename `master` to `main` on every forge](#b47-rename-master-to-main-on-every-forge)
-- [B52. Windows installer and signed release files](#b52-windows-installer-and-signed-release-files)
 - [B53. No pause on the first visit to a screen in the app's first seconds](#b53-no-pause-on-the-first-visit-to-a-screen-in-the-apps-first-seconds)
 - [B54. Crop and shrink images on the device before uploading](#b54-crop-and-shrink-images-on-the-device-before-uploading)
 - [B55. Compute personal statistics on the device](#b55-compute-personal-statistics-on-the-device)
@@ -76,7 +63,6 @@ Next backlog number: 70
 - [B65. Wait for the screen, not the clock, in the pixel UI tests](#b65-wait-for-the-screen-not-the-clock-in-the-pixel-ui-tests)
 - [B67. Bring the updater, signing, tooling and shared view helpers within the clean-code limits](#b67-bring-the-updater-signing-tooling-and-shared-view-helpers-within-the-clean-code-limits)
 - [B68. Send the browser's UTC offset from the web app](#b68-send-the-browsers-utc-offset-from-the-web-app)
-- [B69. Decide whether to rewrite the app in Rust with Dioxus](#b69-decide-whether-to-rewrite-the-app-in-rust-with-dioxus)
 
 ## Using the backlog
 
@@ -448,11 +434,11 @@ subscription. Blockers/reasons against pursuing it currently:
   of dollars/month even at 100k-1M registered users. A 3-5% premium
   conversion at $3-5/mo beats this at nearly every tier, with no UX
   cost and no new integration work.
-- **No clean technical path today:** Flet compiles to Flutter, but
-  doesn't expose a plugin bridge for AdMob's native Flutter package
-  (`google_mobile_ads`) — would need a custom Flutter wrapper around the
-  Flet view, non-trivial engineering for a low-payoff feature at current
-  scale.
+- **It is work of its own:** the app draws in a WebView, and AdMob's own
+  banners are native Android views. They could be put beside it from the
+  Kotlin side (`rust/packaging/android/`), which nobody has tried, and
+  Windows would have none. The privacy pages and the Play declarations
+  ("no ads", no `AD_ID`) would change too.
 
 Revisit if/when there's a large free-tier segment that isn't converting
 to premium and won't (rather than adding ads as a first move). If
@@ -676,23 +662,6 @@ APKs (per ABI and universal), the AAB and a Windows zip, but no web build.
 - Web build: `uv run build web` (check it stamps like the APK build). Hosting it is B19, not this.
 - Old releases keep their titles unless asked; if edited, their dates stay (`feedback_releases.md`).
 
-## B27. Build and draft releases from the tag in CI
-
-**Added:** 2026-11-21 · Area: Releases
-**Why:** `~/.claude/memory/feedback_build_matrix.md` ("Release workflow") wants pushing `vX.Y.Z` to run CI that
-checks the tag against `pyproject.toml`, builds each target with the lockfile enforced, writes and checks the
-`.b3` files, attests provenance and publishes a draft release with the CHANGELOG section as notes. Releases are
-built and uploaded by hand from this PC (`/dbp`), and the repo has no CI at all.
-**Goal:** a pushed tag produces a draft GitHub release with the artifacts hosted runners can build, their `.b3`
-and attestations; the maintainer checks and publishes it.
-
-### Notes
-- After B25 (versioned names) and B29 (CI exists).
-- The upload keystore never goes to CI (design decision "Android release signing reads the upload keystore from
-  env vars, never a checked-in file"): decide in the item whether CI builds unsigned artifacts that are signed
-  locally, or the AAB stays a local step.
-- Whether `.minisig` files join this depends on the open updater decision (backend vs forges, signatures).
-
 ## B28. Add a coverage gate
 
 **Added:** 2026-11-21 · Area: Tests
@@ -708,21 +677,6 @@ deleted.
 - Uncovered spots in that run include `serve_web.py:62-91`, `views/profile/app_update_tile.py:52-56`,
   `views/nav.py:31` and `views/title/rating_dialog.py:24`.
 - Don't put `--cov` in `addopts`.
-
-## B29. Run lint and the unit suite in CI on GitHub and GitLab
-
-**Added:** 2026-11-21 · Area: Tests, tooling
-**Why:** `~/.claude/memory/feedback_clean_code.md` ("Enforcement") and `feedback_tests.md` want linters and tests
-to fail CI on a violation. There is no `.github/workflows/` and no `.gitlab-ci.yml`: lint and tests run only when
-someone remembers.
-**Goal:** every push runs `ruff format --check`, `ruff check` and `uv run pytest --cov` on GitHub Actions and
-GitLab CI, and a failure shows on the commit.
-
-### Notes
-- Python 3.14, `uv sync --locked`; the unit suite takes about 3 minutes.
-- The `integration`, `ui` and `visual` markers need a live renar-backend and Postgres: leave them out of CI at
-  first and say so in the workflow.
-- `ruff` isn't in the dev dependency group; add it so CI and local runs use one version.
 
 ## B31. Give every screen a web baseline, at narrow width and in the longest locale
 
@@ -759,30 +713,6 @@ default), through a target-neutral driver shared with the web suite, and must pa
 - `adb shell input tap` doesn't touch the host's mouse (`feedback_ui_tests_no_input_hijack.md`).
 - Android baselines get their own folder.
 
-## B33. Move the source into the approved Flet layout
-
-**Added:** 2026-11-21 · Area: Code structure · **Layout approved 2026-12-07**
-**Why:** the user approved the Python + Flet skeleton (docs/design-decisions.md, "Source layout: a package under
-`src/`"): app path `src/` with a thin `src/main.py` and `src/assets/`, the code in one package
-`src/renar_frontend/{app,model,ui,platform,tools}` imported absolutely, `tools/` left out of the bundle, boundaries
-as `import-linter` contracts. Today `src/renar_frontend/` is the app path and one flat folder of top-level modules
-(`from api_client import ...`) with nothing enforcing direction.
-**Goal:** the tree in that layout, every import absolute, the contracts passing in a test, and the Android, web and
-Windows builds working from it.
-
-### Notes
-- Checked 2026-12-07 with a probe app in this layout (Flet 1.1.2): on the `renar_test` emulator and in Chromium the
-  package imports from `src/main.py` work, Python's own `platform` module is untouched by `<pkg>/platform/`, and
-  `src/assets/` files load. `exclude` needs both spellings on Windows: Flet 1.1.2 passes each entry to its packager
-  unchanged and the packager matches Windows paths with backslashes, so `exclude = ["renar_frontend/tools",
-  'renar_frontend	ools']` (forward for Linux/macOS builds). Add a build check that the bundled `app.zip` holds no
-  `renar_frontend/tools/`.
-- Move in steps that each keep the suite green: the package skeleton and `main.py` first, then `tools/` (launcher,
-  release_sign, build_paths, serve_web), then `platform/`, `model/`, and `ui/` last, so each later split (B36-B45,
-  B60-B62) lands in its final place.
-- `[tool.ruff.lint.isort] known-first-party` (the flat module list) goes once every import is absolute.
-- Comes before B36-B45 and B60-B62.
-
 ## B35. Set logging up to the standard
 
 **Added:** 2026-11-21 · Area: Logging
@@ -800,163 +730,6 @@ default), with libraries at WARNING.
 - `logging.getLogger(__name__)` is used everywhere: a `get_logger(__name__)` helper that prefixes `renar.` keeps
   the change mechanical. Grep the tests that assert logger names with `caplog`.
 
-## B36. Split `views/title/` into small modules
-
-**Added:** 2026-11-21 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md` (files over 500 lines and functions over 40 are split).
-`views/title/title_view.py` is 1849 lines and `title_view()` is one 1788-line function of nested closures
-(`build_episodes` 949 lines, `load_season_work` 646, `episode_row` 472); `episode_view.py` is 797 lines
-(`episode_view()` 762) and `rating_widget.py` 672.
-**Goal:** no file in `views/title/` over 500 lines and no function over 40, behaviour unchanged, tests green.
-
-### Notes
-- Done for the episode screen: `episode_view.py` is now the entry, and `views/title/episode_screen.py` with
-  `episode_state`, `episode_header`, `episode_watch`, `episode_watch_handlers`, `episode_history`, `episode_gaps`,
-  `episode_loading` and `episode_nav` holds the screen, each file under 500 lines and each function within the limits.
-  Still open in `views/title/` (measured at the end of the latest pass): `title_view.py` (1959 lines; `title_view()`
-  1419 lines, cc 332; `build_episodes` 797 lines; `load_season_work` 547 lines), `comments_widget.py` (`build_comments`
-  278 lines, cc 40), `rating_widget.py` (688 lines, not split yet), `reviews_widget.py`, `reactions.py`, `relink_dialog.py`,
-  `rewatch_widget.py` and `episode_grid.py` (`load_episode_grid`, cc 13): 40 function hits in all. The latest pass
-  moved the call sites in `views/title/` onto the API parameter objects (`EpisodeKey`, `EpisodeWrite`, `BulkEpisodes`,
-  `ThreadRef`) and split `status_options` into `status_options` and `active_status_options`; none of these files is split yet.
-- Named for the file-size reasons (every function over the limits carries `# noqa: <codes> until BACKLOG B36 splits it` or `# Size reason: over the limits until BACKLOG B36 splits it.` (`grep -rn "BACKLOG B36" src tests` lists them), and a file over 500 lines its `# File-size reason:` until this lands): `episode_watch.py`
-  (`_check_tooltip`, bool flag `unaired`), `image_pickers.py` (`open_episode_still_picker`, 10 params), `people_row.py`
-  (`build_people_row`, 46 code lines), `rating_history_dialog.py` (`open_rating_history_dialog`, 7 params), `comments_widget.py`
-  (`build_comments` 278 code lines, 13 params, cc 40; `comment_tile` 166 lines, cc 21), `episode_grid.py` (`load_episode_grid`,
-  cc 13, nesting 4, 6 params), `reactions.py` (`reaction_pill`, bool flag `active`; `build_reaction_pills`, 7 params),
-  `relink_dialog.py` (`open_relink_dialog` 127 lines, cc 12, 6 params; `set_busy` and `set_status`, bool flags),
-  `reviews_widget.py` (`_open_composer` 41 lines, 8 params; `build_reviews` 146 lines, cc 18, 9 params, bool flag `can_review`;
-  `review_tile` 94 lines), `rewatch_widget.py` (`rewatch_icon_button`, 6 params and bool flag `visible`;
-  `open_rewatch_history_dialog`, 7 params). Every one of these functions is over the limits.
-- The title screen still has its own copy of the episode screen's gap offers: `mark_earlier_gap` and `mark_later_gap`
-  in `title_view.py` (~903-1000) repeat `views/title/episode_gaps.py` (`open_earlier_gap`, `open_later_gap`). The split
-  makes the title screen call `episode_gaps` through its `ScreenPort`, so a fix to the gap offer lands once.
-- After B33. `[R]` commits only, no feature changes.
-- Keep the design decisions this code carries: scroll position across episode toggles, latest click wins,
-  comment threads load after paint.
-
-## B37. Split `views/profile/` into small modules
-
-**Added:** 2026-11-21 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md`. `profile_view.py` is 913 lines (`profile_view()` 846, `fill`
-301), `import_view.py` 696 (`import_view()` 458), `custom_theme_builder_view.py` 648 (554),
-`custom_themes_view.py` 640 (578), `appearance_colors_view.py` 462 (413).
-**Goal:** no file in `views/profile/` over 500 lines and no function over 40, behaviour unchanged.
-
-### Notes
-- Named for the file-size reasons (every function over the limits carries `# noqa: <codes> until BACKLOG B37 splits it` or `# Size reason: over the limits until BACKLOG B37 splits it.` (`grep -rn "BACKLOG B37" src tests` lists them), and a file over 500 lines its `# File-size reason:` until this lands): `about_view.py`
-  (`about_view` 266 code lines; `lockup`, 5 params), `blocked_users_view.py` (`blocked_users_view` 61 lines),
-  `edit_profile_view.py` (`edit_profile_view` 243 lines, cc 29; `set_status`, bool flag `error`; `open_delete_account` 47 lines),
-  `export_data_view.py` (`export_data_view` 231 lines, cc 30; `_set_action`, bool flag `disabled`; `poll_status` 44 lines,
-  cc 12, nesting 5), `legal_view.py` (`legal_view` 86 lines), `user_profile_view.py` (`user_profile_view` 130 lines; `load`
-  61 lines), `appearance_colors_view.py` (`appearance_colors_view` 359 lines, cc 27; `status_row` 43 lines, 6 params, bool flag
-  `locked`; `fill_status` 69 lines; `fill_pill` 91 lines).
-- After B33. Profile's pixel-click UI tests depend on row positions: don't move rows.
-
-## B38. Split the Home and Library views into small modules
-
-**Added:** 2026-11-21 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md`. `views/home/home_view.py` is 890 lines (`home_view()` 333),
-`upcoming_view.py` 796 (637), `explore_view.py` 542 (476), `views/library/library_view.py` 901 (797) and
-`views/lazy_list.py` 581.
-**Goal:** none over 500 lines, no function over 40, behaviour and measured speed unchanged.
-
-### Notes
-- Named for the file-size reasons (every function over the limits carries `# noqa: <codes> until BACKLOG B38 splits it` or `# Size reason: over the limits until BACKLOG B38 splits it.` (`grep -rn "BACKLOG B38" src tests` lists them), and a file over 500 lines its `# File-size reason:` until this lands): `home/episode_label_style_view.py`
-  (`episode_label_style_view` 116 lines, cc 15; `fill` 85 lines, cc 12), `home/home_progress_style_view.py`
-  (`home_progress_style_view` 290 lines, cc 25; `fill` 210 lines, cc 20; `style_radio`, bool flags `is_default` and `locked`),
-  `library/lists_view.py` (`open_add_to_list_dialog` 64 lines, 6 params; `lists_view` 98 lines; `list_detail_view` 118 lines,
-  cc 14; `item_row` 46 lines), `library/page_size.py` (`effective_page_size`, bool flag `premium`).
-- After B33. Speed is constraint #1 (renar-common `feedback_blazing_fast_performance.md`): run
-  `tests/integration/test_e2e_responsiveness.py` before and after.
-
-## B39. Split the auth views into small modules
-
-**Added:** 2026-11-21 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md`. `views/auth/confirm_email_view.py` is 588 lines
-(`confirm_email_view()` 535), `auth_views.py` 521 and `welcome_view.py` 425.
-**Goal:** none over 500 lines, no function over 40, behaviour unchanged.
-
-### Notes
-- Named for the file-size reasons (every function over the limits carries `# noqa: <codes> until BACKLOG B39 splits it` or `# Size reason: over the limits until BACKLOG B39 splits it.` (`grep -rn "BACKLOG B39" src tests` lists them), and a file over 500 lines its `# File-size reason:` until this lands): `views/auth/consent_field.py`
-  (`set_disabled`, bool flag `disabled`); `welcome_view.py` (`welcome_view` 155 lines, cc 18; `_steps` and `_mock_bottom_tabs`
-  47 lines each; `render` 44 lines; `item`, bool flag `selected`).
-- After B33. The confirm-email state survives restarts (design decision "A sent confirmation code survives
-  navigating away and an app restart"): keep its tests green.
-
-## B40. Split `views/ui.py` by component
-
-**Added:** 2026-11-21 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md` and `feedback_source_organization.md` (shared UI in its own
-folder, one module per concern). `views/ui.py` is 1690 lines of unrelated shared pieces (401 handling, SnackBar
-colours, the colour picker, file pickers, the back button and more).
-**Goal:** one module per component in the shared UI folder, every import site updated, none over 500 lines.
-
-### Notes
-- After B33. Grep every `from views.ui import` first (`feedback_regression_safety.md`).
-
-## B41. Turn `main.py` into a small composition root
-
-**Added:** 2026-11-21 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md` and `feedback_source_organization.md` (the app package is only
-the entry point and composition root). `main.py` is 791 lines; `main()` alone is 549, holding routing, the view
-stack, server-event reloads, session restore, theme and language handling.
-**Goal:** `main.py` wires the pieces and starts Flet; routing, session restore and event handling live in their
-own modules; none over 500 lines, no function over 40.
-
-### Notes
-- `main()` is 498 lines (cc 23). The account-settings check is already out of it, as module-level helpers (`_settings_check_due`, `_settings_changed`, `_refresh_settings`, `_apply_account_settings`).
-- After B33. The setup order before Flet is imported must stay (design decision "`main.py` does
-  env/logging/branding setup before importing Flet or the views"; `tests/test_main_bootstrap.py`).
-
-## B42. Move the build tooling out of `launcher.py`
-
-**Added:** 2026-11-21 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md` and `feedback_source_organization.md` (`tools/` for what isn't
-part of the app). `launcher.py` is 1281 lines mixing the dev launcher, process cleanup, Android manifest and
-signing patches, splash branding, stamping, Telegram delivery and publishing, and it ships inside the app package.
-**Goal:** build, publish and delivery code lives in tools modules outside the shipped app; `uv run app`, `web` and
-`build` behave the same.
-
-### Notes
-- `build()` (90 lines, cc 25), `_kill_stale_dev_processes` (cc 16) and `_publish_apks` (cc 14) are over the limits and move with the tooling.
-- After B33. The `[project.scripts]` entry points move with it; update `docs/development.md`'s Build section and the memories that
-  name `launcher.py` functions (`project_apk_build.md`).
-
-## B44. Split `api_client.py` by resource
-
-**Added:** 2026-11-21 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md` (Single Responsibility, Interface Segregation). `api_client.py`
-is 1064 lines with over 130 methods and functions: one `ApiClient` holding every endpoint, the result cache, the
-version and URL helpers, while each view uses a handful.
-**Goal:** endpoint groups in their own modules behind the same `ApiClient` surface (or smaller per-feature
-interfaces the views take), none over 500 lines.
-
-### Notes
-- After B33. `tests/snapshots/api_client_public_methods.json` pins the public surface and
-  `tests/integration/test_contract.py` checks it against the backend's OpenAPI schema;
-  `MagicMock(spec=ApiClient)` in every view test depends on the class.
-
-## B45. Split `branding/` and record the translations table exception
-
-**Added:** 2026-11-21 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md`. `branding/__init__.py` is 863 lines and `branding/themes.py`
-831; `i18n/translations.py` is 4502 lines of data, which needs a written reason to stay over 500.
-**Goal:** branding split by concern (logos and frames, controls, theme data), none over 500 lines; the translations
-file carries its reason, or is split one file per locale.
-
-### Notes
-- Done for `interactive_mark`: the gesture moved to `branding/mark_gesture.py` (`InteractiveMark`, `MarkLook`,
-  `MarkOptions`), and `branding.interactive_mark(look, size, options)` stays a lazy wrapper. Still over the limits in
-  `branding/__init__.py` (840 lines): `_badge_image` (5 params), `tappable_avatar` (5 params and a `camera_badge` flag),
-  `profile_header_stack` (52 lines), `username_controls` (6 params and an `expand` flag). `pulsing_logo`, `animated_logo`
-  and `avatar` are within the limits now. `branding/themes.py` (964 lines) carries its file-size reason under this item.
-  `i18n/translations.py` (4314 lines) carries its reason under this item: one flat table, one row per UI string in every
-  locale. The latest pass turned the dark/light flag into the `Look` enum (`page_look`, `mark_look`), split the theme
-  functions into apply/preview pairs (`apply_theme`/`show_theme`, `apply_custom_theme`/`show_custom_theme`) and made the
-  `Session` enum replace the signed-in flag.
-- After B33. `branding/__init__.py` loads frame sets lazily through PEP 562 `__getattr__` (design decision): keep it.
-
 ## B47. Rename `master` to `main` on every forge
 
 **Added:** 2026-11-21 · Area: Repository
@@ -970,20 +743,6 @@ locally and on GitHub and GitLab (`gh repo view` reports `defaultBranchRef: mast
 - GitHub: rename in settings (keeps redirects); GitLab: create `main`, make it default, move the protection, delete
   `master`.
 - Grep docs, memories and scripts (`/dbp`, release commands) for `master` first.
-
-## B52. Windows installer and signed release files
-
-**Added:** 2026-11-24 · Area: Releases
-**Why:** the release rules ask for a portable and an installer build for each platform, and a `.minisig` signature
-next to each file. Renar's releases carry a Windows zip only, and `.b3` checksums without signatures.
-**Goal:** a release has a per-user Windows installer, and each of its files has a signature that can be checked with
-a key published in the README.
-
-### Notes
-- `~/.claude/memory/feedback_build_matrix.md` and `feedback_in_app_updater.md`. After B25 (file names).
-- The open choice is the updater's source (the backend, as now, or the forges); it decides where the app checks the
-  signature. B27 names the same choice.
-- The admin app's item in the backend (53) plans a minisign key of its own.
 
 ## B53. No pause on the first visit to a screen in the app's first seconds
 
@@ -1043,7 +802,6 @@ asks the server for what changed.
 - `GET /events` already announces `library_changed`; `GET /media/keys` is the one full, light list.
 - The web app has no per-visitor disk: it keeps using the server.
 - Related: renar-backend's item 45 (page size caps) must leave a way to sync.
-- Where it lives in the source tree waits for B33.
 
 ## B57. Unpack and filter import files on the device
 
@@ -1102,7 +860,7 @@ cc 11), `stats_ratings_view.py` (`stats_ratings_view` 70 lines; `fill` 53 lines)
 **Goal:** no function in `views/stats/` over those limits, behaviour unchanged, tests green.
 
 ### Notes
-- After B33. Every function over the limits carries `# noqa: <codes> until BACKLOG B60 splits it` or `# Size reason: over the limits until BACKLOG B60 splits it.` (`grep -rn "BACKLOG B60" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
+- Every function over the limits carries `# noqa: <codes> until BACKLOG B60 splits it` or `# Size reason: over the limits until BACKLOG B60 splits it.` (`grep -rn "BACKLOG B60" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
 
 ## B61. Split `views/social/` into small modules
 
@@ -1113,7 +871,7 @@ cc 11), `stats_ratings_view.py` (`stats_ratings_view` 70 lines; `fill` 53 lines)
 **Goal:** no function in `views/social/` over those limits, behaviour unchanged, tests green.
 
 ### Notes
-- After B33. Every function over the limits carries `# noqa: <codes> until BACKLOG B61 splits it` or `# Size reason: over the limits until BACKLOG B61 splits it.` (`grep -rn "BACKLOG B61" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
+- Every function over the limits carries `# noqa: <codes> until BACKLOG B61 splits it` or `# Size reason: over the limits until BACKLOG B61 splits it.` (`grep -rn "BACKLOG B61" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
 
 ## B62. Split the premium, update and image-position views into small modules
 
@@ -1126,7 +884,7 @@ cc 11), `stats_ratings_view.py` (`stats_ratings_view` 70 lines; `fill` 53 lines)
 **Goal:** no function in those files over the limits, behaviour unchanged, tests green.
 
 ### Notes
-- After B33. Every function over the limits carries `# noqa: <codes> until BACKLOG B62 splits it` or `# Size reason: over the limits until BACKLOG B62 splits it.` (`grep -rn "BACKLOG B62" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
+- Every function over the limits carries `# noqa: <codes> until BACKLOG B62 splits it` or `# Size reason: over the limits until BACKLOG B62 splits it.` (`grep -rn "BACKLOG B62" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
 
 ## B63. Split the test modules over 500 lines by behaviour
 
@@ -1142,7 +900,7 @@ modules are over it, most of them the single module for one screen: `test_title_
 the same tests passing.
 
 ### Notes
-- Split a screen's tests together with the screen when its own split item (B36–B39, B60–B62) lands; the rest stand
+- Split a screen's tests together with the screen when its own split item (B60–B62) lands; the rest stand
   alone. Shared fixtures go in a `conftest.py` beside them, not copied.
 - Every function over the limits carries `# noqa: <codes> until BACKLOG B63 splits it` or `# Size reason: over the limits until BACKLOG B63 splits it.` (`grep -rn "BACKLOG B63" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands. Test functions with
   pytest-injected fixture arguments are dependency injection, not a parameter list. This exception is documented in
@@ -1206,59 +964,3 @@ it on the previous day; the native apps send `X-UTC-Offset` and are right. Found
 - The browser knows its offset (`new Date().getTimezoneOffset()`); Flet's page may expose it, or a small client
   hook can send it once per session. The backend already takes `X-UTC-Offset` and `utc_offset` (stats).
 - Once done, revert the UTC expectation in `test_activity_drilldown_renders_streak_bar` to the local day.
-
-## B69. Decide whether to rewrite the app in Rust with Dioxus
-
-**Added:** 2026-12-24 · Area: Speed
-**Why:** the app must feel instant, and the owner is considering a rewrite for speed. Flet drives the screen from
-Python, and the freezes measured so far came from that layer (`docs/design-decisions.md`, "The UI loop is kept
-responsive, and watched"). A cold start of 0.30.0 takes 3.7 s on the emulator (below).
-**Goal:** a decision backed by numbers: rewrite, or stay on Flet.
-**State:** the test version was timed on 2026-12-24 and passes the rule by a wide margin (below). The owner approved
-the full rewrite the same day, the app first and then the backend.
-
-### Notes
-- Decided: Rust with Dioxus, not Flutter/Dart. The web version and new features (TODO 93 to 98) come after the switch;
-  until then this app gets fixes only.
-- The owner approved the test version on 2026-12-24: sign-in, Library and one title page, on the local branch
-  `rust-slice` (folder `rust/`), timed against 0.30.0 signed in on the same data. The rest is ported on the same branch.
-  renar-admin stays in Kotlin: it is already native around the server's page, so Rust would not speed it up.
-- **The rule, written before any Rust number existed.** Rust passes if, over five starts of each app taken in turns on
-  the same quiet emulator, its median cold start to the settled Library is at least 30 % shorter and its slowest start
-  beats Flet's fastest, and its median tap to the settled title page is no more than 10 % longer than Flet's. Otherwise
-  stop there. If it passes, port the rest and replace Flet in one release before 1.0. The backend is
-  ported after the app, answering exactly as today's does.
-- **Result, 2026-12-24, on a Redmi Note 8 Pro (Android 11), signed in, five starts of each in turns, none repeated:**
-
-  | Median (range) | Flet 0.30.0 | Rust | Rust is |
-  |---|---|---|---|
-  | Cold start, window opening to the settled Library | 3.07 s (3.03 to 3.27) | 0.70 s (0.67 to 0.78) | 77 % shorter |
-  | Tap to the settled title page | 0.62 s (0.55 to 0.63) | 0.22 s (0.22 to 0.23) | 65 % shorter |
-
-  It ran on the phone and not on the emulator the rule names, because the PC was never quiet. Both apps asked a test
-  server on the PC over USB, and every answer came within 150 ms. Flet was a build of 0.30.0 with its own id, allowed to
-  use http. `rust/bench/time_apps.py` on the branch does the timing.
-  The start leaves out the moment between tapping the icon and the window opening, for both apps, so neither number is
-  tap to Library.
-- An emulator run earlier that day is void: its clock started at the app's first reaction and not at the tap. It had
-  Rust at 3.96 s against 5.58 s for the start, and slower on the title page (0.73 s against 0.51 s). The emulator draws
-  without a graphics chip, so it is no guide to a real phone.
-- **What flatters Rust:** the test version leaves out every write action, the reviews tab, the adaptations row, the other
-  tabs, Galician and other languages, the other themes, Android's back gesture, authenticator sign-in, the unseen badges,
-  the update check and the live event stream, and keeps its session in a private file, not in Android's keystore.
-- **What Flet could win without a rewrite:** its Library spinner always lasts at least 0.4 s (`_MIN_SPINNER_MS`), it
-  makes its start-up requests one after another, and its title page fetches the episodes twice. That does not close a
-  gap of 2.4 s.
-- Baseline of 0.30.0, measured 2026-12-24 on the emulator `generic_phone_api34` (x86_64 release APK, headless,
-  offline, signed out), from the app's window opening to the settled sign-in screen:
-
-  | Start | Time |
-  |---|---|
-  | Cold, median of five | 3.71 s (3.28 to 3.90) |
-  | First launch after install, one run | 5.95 s |
-
-- Time a rewrite the same way, with no build running: beside a `cargo test` the cold median read 4.46 s. The recipe is in
-  `docs/design-decisions.md`, "Startup-screen changes are verified by measuring a real cold start".
-- Not timed yet: scrolling the Library, the real server over a mobile network, web and Windows.
-- For scale, timtapper's same move (Flet to Dioxus) took its Android cold start from 2.95 s to 1.64 s. It is a
-  different app, so this is only a guide. Its updater and Android code may be reusable.

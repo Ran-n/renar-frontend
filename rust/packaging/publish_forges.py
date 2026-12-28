@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.669367
-Revised: 2026/12/25 13:52:31.669367
+Revised: 2026/12/28 05:34:29.368281
 
 The maintainer's part of a release, after the tag `v<version>` is pushed and GitHub's workflow has drafted the release
 with the Windows setup and zip (docs/development.md, "Releasing"). Run from the tag's checkout, one step at a time:
@@ -11,12 +11,16 @@ with the Windows setup and zip (docs/development.md, "Releasing"). Run from the 
 
     fetch     the draft's files into dist/, each checked against its .b3 and its build attestation
     sign      the release signature for the fetched files (RENAR_RELEASE_KEY or --key)
-    check     every file of the release is in dist/ with its .b3 and .minisig
-    github    the Android files and every signature go to the draft, which is then published
+    check     every file of the release is in dist/ with a .b3 and a .minisig that hold, built for the production server
+    github    what the draft lacks goes up, and it is published: Windows copies find it from then on
     gitlab    the same release, with every file, on GitLab
 
-Between `sign` and `check` come packaging/android/release.py (the upload key is only on this PC) and, after `gitlab`,
-packaging/publish_backend.py. `--dry-run` prints the forge commands without running them. Nothing here builds.
+Between `sign` and `check` comes packaging/android/release.py (the upload key is only on this PC). The server's own
+release has to be live before `github`, and packaging/publish_backend.py, for the phones, comes after `gitlab`.
+
+`github` and `gitlab` check every signature again, and can be run again after an upload that was cut off: they send what
+is missing. A file that came whole with other content is replaced only while the release is a draft. `--dry-run` only
+looks, and prints the commands that would change something. Nothing here builds.
 """
 
 import argparse
@@ -27,11 +31,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 import blake3
+import release_env
 import stamps
-from release_files import beside, finish, release_key
+from forge_state import REPO, OnGitHub, on_github, on_gitlab
+from release_files import beside, finish, release_key, verify
 from release_notes import notes
 
-REPO = "Ran-n/renar-frontend"
 PROOFS = (".b3", ".minisig")
 _log = logging.getLogger("packaging.publish_forges")
 
@@ -93,22 +98,71 @@ def complete(version: str, dist: Path) -> list[Path]:
     return wanted
 
 
-def github(version: str, dist: Path, forge: Callable[[list[str]], None]) -> None:
-    """What the draft lacks goes up (the Android files, and the Windows files' signatures), then it is published."""
+def proven(version: str, dist: Path) -> list[Path]:
+    """The `complete` release, after a look into it: every signature holds, and every program that can be looked into
+    talks to the production server. The setup is packed whole; build_installer.py looked at its program before."""
     everything = complete(version, dist)
-    drafted = {name for file in windows_names(version, dist) for name in (file, f"{file}.b3")}
-    upload = [str(path) for path in everything if path.name not in drafted]
-    forge(["gh", "release", "upload", f"v{version}", "-R", REPO, *upload])
+    files = [path for path in everything if path.suffix not in PROOFS]
+    for path in files:
+        if path.name.endswith("-setup.exe"):
+            _log.info("%s can't be looked into: its program was checked when it was built", path.name)
+        else:
+            release_env.check_server(path, stamps.PRODUCTION)
+    verify(files)
+    return everything
+
+
+def to_send(there: OnGitHub, everything: list[Path], from_workflow: set[str]) -> list[Path]:
+    """What the draft still needs. Stops when it isn't safe to go on: the draft has a file this release doesn't, or one
+    of the workflow's own files isn't the one that was signed here."""
+    strangers = there.files.keys() - {path.name for path in everything}
+    if strangers:
+        raise SystemExit(f"the draft holds files that aren't of this release: {', '.join(sorted(strangers))}")
+    others = there.differs(everything)
+    if changed := [path.name for path in others if path.name in from_workflow]:
+        raise SystemExit(f"the draft's {', '.join(changed)} isn't the file signed here: fetch and sign again")
+    return [*there.lacks(everything), *others]
+
+
+def github(version: str, dist: Path, forge: Callable[[list[str]], None]) -> None:
+    """What the draft lacks goes up, then it is published once it holds exactly the files of `dist`."""
+    everything = proven(version, dist)
+    there = on_github(version)
+    if not there.is_draft:
+        return already_published(there, everything)
+    windows = {name for file in windows_names(version, dist) for name in (file, f"{file}.b3")}
+    if missing := to_send(there, everything, windows):
+        forge(["gh", "release", "upload", f"v{version}", "-R", REPO, "--clobber", *map(str, missing)])
+        if forge is run and to_send(on_github(version), everything, windows):
+            raise SystemExit("the draft still lacks files: run this step again")
     forge(["gh", "release", "edit", f"v{version}", "-R", REPO, "--draft=false", "--latest"])
 
 
+def already_published(there: OnGitHub, everything: list[Path]) -> None:
+    """Whether the published release on GitHub is the one in `dist`. It is never changed: people may have it."""
+    if wrong := [path.name for path in (*there.lacks(everything), *there.differs(everything))]:
+        raise SystemExit(f"GitHub's release is public without these, or with others: {', '.join(wrong)}")
+    _log.info("GitHub has published these very files")
+
+
 def gitlab(version: str, dist: Path, forge: Callable[[list[str]], None]) -> None:
-    """The same release on GitLab, with every file: the apps ask it too."""
-    everything = [str(path) for path in complete(version, dist)]
-    text = dist / "notes.md"
-    text.write_text(notes(f"v{version}"), encoding="utf-8", newline="\n")
-    create = ["glab", "release", "create", f"v{version}", "-R", REPO, "--name", f"Renar {version}"]
-    forge([*create, "--notes-file", str(text), *everything])
+    """The same release on GitLab, with every file: the apps ask it too. GitLab tells no hashes, so the files have to be
+    the ones GitHub published, which never change: what an earlier run left here is then the same."""
+    everything = proven(version, dist)
+    published = on_github(version)
+    if published.is_draft:
+        raise SystemExit("publish on GitHub first")
+    already_published(published, everything)
+    there = on_gitlab(version)
+    if there is None:
+        text = dist / "notes.md"
+        text.write_text(notes(f"v{version}"), encoding="utf-8", newline="\n")
+        create = ["glab", "release", "create", f"v{version}", "-R", REPO, "--name", f"Renar {version}"]
+        forge([*create, "--no-update", "--notes-file", str(text)])
+    if missing := [str(path) for path in everything if path.name not in (there or ())]:
+        forge(["glab", "release", "upload", f"v{version}", "-R", REPO, *missing])
+    if forge is run and (left := {path.name for path in everything} - (on_gitlab(version) or set())):
+        raise SystemExit(f"GitLab still lacks {', '.join(sorted(left))}: run this step again")
 
 
 def main() -> None:
@@ -116,7 +170,7 @@ def main() -> None:
     parser.add_argument("step", choices=("fetch", "sign", "check", "github", "gitlab"))
     parser.add_argument("--dist", type=Path, default=stamps.ROOT / "dist")
     parser.add_argument("--key", type=Path, help="the GPG-encrypted signing key (default: RENAR_RELEASE_KEY)")
-    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--dry-run", action="store_true", help="only look, and say what would be sent")
     args = parser.parse_args()
     version = stamps.workspace_version()
     if args.step == "fetch":
@@ -128,7 +182,7 @@ def main() -> None:
             raise SystemExit("a fetched file doesn't match its .b3: sign nothing")
         finish(files, key)
     elif args.step == "check":
-        complete(version, args.dist)
+        proven(version, args.dist)
     elif args.step == "github":
         github(version, args.dist, show if args.dry_run else run)
     else:

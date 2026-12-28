@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:26:19.619888
-Revised: 2026/12/14 01:36:12.463106
+Revised: 2026/12/28 05:34:31.566849
 
 renar-sign and --publish signing: keygen never overwrites; a signed APK
 verifies with the app's own checks; a misnamed asset or a key the app doesn't
@@ -69,6 +69,15 @@ def test_a_key_the_app_does_not_trust_is_refused(tmp_path):
 def test_a_bad_secret_is_named(text, reason):
     with pytest.raises(SystemExit, match=reason):
         release_sign.parse_secret(text)
+
+
+def test_the_signing_key_is_named_and_never_looked_for(monkeypatch, tmp_path):
+    monkeypatch.delenv(release_sign.KEY_ENV, raising=False)
+    assert release_sign.KEY_ENV in release_sign.signing_key_problem()
+    with pytest.raises(SystemExit, match=release_sign.KEY_ENV):
+        release_sign.decrypt_signing_key()
+    monkeypatch.setenv(release_sign.KEY_ENV, str(tmp_path / "absent.key.gpg"))
+    assert "absent.key.gpg is missing" in release_sign.signing_key_problem()
 
 
 def test_publish_refuses_without_the_signing_key(tmp_path):

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/28 04:35:42.155689
++ Revised: 	2026/12/28 05:34:27.586615
 -->
 
 # Development guide
@@ -34,11 +34,11 @@ a sibling folder named `renar-backend`, so clone both side by side.
 | `rust/` | The app in Rust (Dioxus): a Cargo workspace. `crates/app/renar` is the program, `crates/ui/*` the screens, `crates/platform/*` what touches the system, `crates/model/*` the data |
 | `rust/Cargo.toml` | The one place the app's version is written (`[workspace.package] version`) |
 | `rust/packaging/android/` | The Android side: the Kotlin files, `build.py` (a test APK) and `release.py` (the release files) |
-| `rust/packaging/windows/` | The Windows release files: `portable.py` (the zip) and `build_installer.py` with `renar.iss` (the installer) |
-| `rust/packaging/` | What both share: `stamps.py` (version, build numbers, what is compiled in), `release_env.py` (no build-machine paths), `release_files.py` (checksums, signatures), `release_notes.py`, `publish_forges.py`, `publish_backend.py` |
+| `rust/packaging/windows/` | The Windows release files: `portable.py` (the zip) and `build_installer.py` with `renar.iss` (the installer); `try_installs.py` installs and uninstalls it, on GitHub's runners only |
+| `rust/packaging/` | What both share: `stamps.py` (version, build numbers, the server, what is compiled in), `release_env.py` (no build-machine paths, the right server), `release_files.py` (checksums, signatures), `release_notes.py`, `publish_forges.py` with `forge_state.py`, `publish_backend.py` |
 | `rust/dist/` | Where release files are written (not in git) |
 | `scripts/ci.sh` | Every check, for the pre-push hook and for GitHub |
-| `.github/workflows/` | `ci.yml` (pull requests) and `release.yml` (a tag drafts the release with the Windows files) |
+| `.github/workflows/` | `ci.yml` (pull requests) and `release.yml` (a tag builds the Windows files, tries the installer and drafts the release) |
 | `flutter_packages/` | The app's own Flutter extensions: APK installer, barcode scanner, splash theme, launcher icon |
 | `landing/` | The website at renar.app, legal pages included |
 | `branding-tools/` | The scripts that draw the mark, the icons and the README's screenshots |
@@ -143,7 +143,7 @@ Every release file is built by a script that sets these, and the app reads them 
 
 | Variable at build time | From | What it is |
 |---|---|---|
-| `RENAR_API_URL` | `RENAR_BUILD_API_URL` in the environment | The server. `https://` only, or the build stops |
+| `RENAR_API_URL` | `PRODUCTION` in `stamps.py` | The server. A trial (`--trial`) takes another `https://` one from `RENAR_BUILD_API_URL`; a release stops when that names any other |
 | `RENAR_BUILD_CHANNEL` | the script | `apk`, `aab` or `windows`; a build without it was built from source |
 | `RENAR_RELEASE_TARGET` | the script | Which release file is this copy's own: `android-<abi>`, `android-aab`, `windows-x86_64` |
 | `RENAR_BUILD_ID` | `git rev-parse --short HEAD` | The commit, shown beside the version in Profile |
@@ -154,7 +154,6 @@ version` prints it.
 ### Android
 
 ```sh
-export RENAR_BUILD_API_URL=https://<the server>
 export RENAR_ANDROID_KEYSTORE_PATH=<the upload keystore>   RENAR_ANDROID_KEY_ALIAS=<its alias>
 export RENAR_ANDROID_KEYSTORE_PASSWORD=...                 RENAR_ANDROID_KEY_PASSWORD=...
 export RENAR_RELEASE_KEY=<the release signing key, .gpg>
@@ -176,9 +175,9 @@ They install over the released app because three things are the released app's o
 - **the id**, `app.renar`. `Dioxus.toml` still says `app.renar.rust`, for test builds; the release script writes the
   id into dx's Gradle project.
 - **the upload key**, under the same four `RENAR_ANDROID_*` variables the Flet build read (`--keystore` and
-  `--key-alias` work too; the passwords only come from the environment). `--expect-certificate <sha256>` (or
-  `RENAR_ANDROID_CERT_SHA256`) stops the build when an APK comes out signed with another certificate; take the value
-  from a released APK with `apksigner verify --print-certs`.
+  `--key-alias` work too; the passwords only come from the environment). The build stops when an APK comes out signed with a
+  certificate that `landing/.well-known/assetlinks.json` doesn't name, which is the released app's.
+  `--expect-certificate <sha256>` (or `RENAR_ANDROID_CERT_SHA256`) names another one, and checks a trial too.
 - **the build number**, which goes on from the Flet releases': major × 10000 + minor × 100 + patch (0.30.0 is 3000),
   plus 2000 for arm64-v8a and 4000 for x86_64, as Flutter's split builds added them (1000 was 32-bit ARM's, which
   Dioxus doesn't build for). A minor or
@@ -186,14 +185,15 @@ They install over the released app because three things are the released app's o
   bundle take no offset, as before, so the universal APK doesn't install over a per-CPU one of a nearby version: the
   app's own updater always fetches its CPU's file.
 
-dx builds one CPU at a time, so the script runs it six times (each CPU for the `apk` channel and for the `aab`
-one) and Gradle five. The bundle is a build of its own because Google Play forbids an app to update itself: its
+dx builds one CPU at a time, so the script runs it four times (each of the two CPUs for the `apk` channel and for the `aab`
+one) and Gradle four, once per file. The bundle is a build of its own because Google Play forbids an app to update itself: its
 libraries are stamped `aab`, and its manifest loses `REQUEST_INSTALL_PACKAGES` if it has it; the script reads the built
 bundle and stops if the permission is still there. Before a file is signed it is searched, nested zips included, for
 this machine's home folder and user name, and a hit stops the build (`rust/packaging/release_env.py`; the compiler
-is told to write neutral paths, and what Dioxus still leaves in the library is overwritten).
+is told to write neutral paths, and what Dioxus still leaves in the library is overwritten). Every program in it must
+also hold the server's address.
 
-`--trial` is for trying the build: no release signature, and any version. A keystore made for the trial stands in for
+`--trial` is for trying the build: no release signature, any version, and the server that `RENAR_BUILD_API_URL` names. A keystore made for the trial stands in for
 the upload key:
 
 ```sh
@@ -206,8 +206,7 @@ Never run it beside another Gradle build of the same project: the build ends by 
 ### Windows
 
 ```sh
-export RENAR_BUILD_API_URL=https://<the server>
-uv run python rust/packaging/windows/portable.py            # --trial: no release signature
+uv run python rust/packaging/windows/portable.py            # --unsigned: signed later; --trial: also for another server
 uv run python rust/packaging/windows/build_installer.py --exe rust/target/dx/renar-rust/release/windows/app/renar-rust.exe
 ```
 
@@ -269,7 +268,7 @@ The Windows files (`renar-<version>-windows-x86_64-setup.exe` and `-portable.zip
 keys. On Windows the app looks for the newest release on GitHub or GitLab and checks the `.minisig` statement before it
 downloads; after the download it checks the file against the statement and the signature, and only then runs it.
 
-The signing key lives encrypted to the owner's GPG key (a copy in the owner's KeePass); the backup key only in KeePass.
+The signing key is kept encrypted, and the backup key apart from it. Where: see the owner's private notes.
 `rust/packaging/release_files.py` writes the `.b3` and, with the signing key, the `.minisig` of each file, then checks
 each against the keys built into the app. It never looks for the key: `--key`, `--release-key` on the build scripts, or
 `RENAR_RELEASE_KEY` names the GPG-encrypted file, which is decrypted straight into the signing tool and never written
@@ -278,7 +277,6 @@ anywhere. The tool is the workspace's `renar-sign`; `RENAR_SIGN_TOOL` names anot
 ```bash
 uv run python rust/packaging/release_files.py --key <signing key .gpg> rust/dist/renar-<version>-arm64-v8a.apk
 gpg --batch -q -d <signing key .gpg> | cargo run -q --release -p renar-sign -- sign - <file>...
-keepassxc-cli show -s -a Password <db> "renar-frontend release signing" | cargo run -q --release -p renar-sign -- sign - <file>...
 cargo run -q -p renar-sign -- verify <file>...
 ```
 
@@ -291,27 +289,45 @@ Neither the signing key nor the upload key ever goes to GitHub, GitLab or any ot
    alone as `[R] bump version`.
 2. Install each file as a user would, on a phone that has the last release and on Windows, and look at it: the icon
    everywhere, the start from cold in light and dark, the update keeping the session and the settings.
-3. Tag `vX.Y.Z` and push the branch and the tag to `github` and `gitlab`. The pre-push hook runs `scripts/ci.sh` on
-   the commit first.
-4. GitHub's `release.yml` refuses a tag that isn't the workspace version or has no CHANGELOG section, builds the
-   Windows installer and zip against the repository variable `RENAR_BUILD_API_URL`, checks their `.b3` with a pinned `b3sum`, attests
-   the build and drafts the release "Renar X.Y.Z". GitLab runs nothing.
-5. On the maintainer's PC, from the tag's checkout:
+3. To try the installer before the tag, push the branch and run `gh workflow run release.yml --ref master`. It builds the
+   Windows files and installs them on GitHub's own machine, over the released 0.31.1 (`OLD` in the workflow) and out
+   again, for one user and for all. The tag does the same and drafts nothing when it fails.
+4. Tag `vX.Y.Z` and push the branch and the tag to both forges. The pre-push hook runs `scripts/ci.sh` on the commit
+   first. The addresses work whatever a clone calls its remotes:
+
+```sh
+git push git@github.com:Ran-n/renar-frontend.git master vX.Y.Z
+git push git@gitlab.com:Ran-n/renar-frontend.git master vX.Y.Z
+```
+
+5. GitHub's `release.yml` refuses a tag that isn't the workspace version or has no CHANGELOG section, builds the
+   Windows installer and zip, checks their `.b3` with a pinned `b3sum`, attests the build, tries the installer, and drafts
+   the release "Renar X.Y.Z". GitLab runs nothing.
+6. On the maintainer's PC, from the tag's checkout. None of this reaches anybody:
 
 ```sh
 uv run python rust/packaging/publish_forges.py fetch     # the draft's Windows files, checked against their .b3 and attestation
 uv run python rust/packaging/publish_forges.py sign      # their .minisig
-uv run python rust/packaging/android/release.py          # the three APKs, signed twice, and the bundle
-uv run python rust/packaging/publish_forges.py check     # 5 files, each with .b3 and .minisig
-uv run python rust/packaging/publish_forges.py github    # uploads what the draft lacks, publishes it
-uv run python rust/packaging/publish_forges.py gitlab    # the same release and files on GitLab
+uv run python rust/packaging/android/release.py          # the three APKs, signed twice, and the bundle; stops on a wrong certificate
+uv run python rust/packaging/publish_forges.py check     # 5 files, each with a .b3 and a .minisig that hold, for the right server
 ```
 
-6. Deploy the server's own release if this app needs it, and only then publish to the server, which is where every
-   installed phone looks for its update (see below).
-7. Upload `renar-<version>.aab` to Google Play, once the app is there.
+7. Deploy the server's own release, if this app needs it, and see that it answers. Every step after this one hands the
+   app to people, and an app that calls routes the server doesn't have breaks for them.
+8. Publish, in this order:
 
-`github` and `gitlab` take `--dry-run`, which prints the forge commands and runs nothing.
+| Step | Whom it reaches |
+|---|---|
+| [The website](#publish-the-website), when its files changed | Its readers. Android reads its file about links when the app is installed or updated, so it goes before the app |
+| `uv run python rust/packaging/publish_forges.py github` | Installed Windows copies, within the hour (0.31 within a day; they ask GitHub and GitLab), and whoever downloads from the release page |
+| `uv run python rust/packaging/publish_forges.py gitlab` | The same, where GitHub doesn't answer |
+| `uv run python rust/packaging/publish_backend.py` ([below](#publish-to-the-server)) | Installed Android phones, at once |
+| `renar-<version>.aab` uploaded to Google Play | Whoever installed from Play |
+
+Every signature is checked again before anything is sent. `github` and `gitlab` can be run again after an upload that was
+cut off: they send what is missing, and on GitHub also replace what came broken or from an older build, while the release
+is a draft. A published release is never changed. `--dry-run` asks the forges what they have and prints the commands that
+would change something.
 
 | Runs on | File | Made by |
 |---|---|---|
@@ -344,16 +360,14 @@ and are stored once per server with `uv run python -c "import keyring; keyring.s
 needs `<host>:cf_access_client_id` and `<host>:cf_access_client_secret`, both or neither. The admin path has no default: on a server that renamed it,
 `/admin` permanently bans the caller. The address must be `https://` (plain http only to this computer).
 
-Deploy the server first: the app's Update button installs the new app on phones at once, and an app that calls routes
-the server doesn't have yet breaks for everyone who updated.
+This comes after the server's own release and the forges ("Releasing", steps 7 and 8). The two APKs' signatures are
+checked again before either is sent.
 
 ## Publish the website
 
 `renar.app` is the Cloudflare Pages project `renar-site`. It serves the four legal pages, sends `/` to `/privacy/` and a
 shared title's address (`/t/<id>`) to the server's page of it, and holds the file that lets Android open those addresses
-in the app; the marketing page in `landing/index.html` isn't published, because its footer still says
-`[CONTACT EMAIL]`. A deploy replaces the whole site, so copy just these files, from the release's tag, into an
-empty folder:
+in the app. A deploy replaces the whole site, so copy just these files, from the release's tag, into an empty folder:
 
 ```bash
 mkdir -p <folder>/assets
@@ -373,6 +387,25 @@ signs with a certificate of its own, shown in the Play Console under App integri
 links open the browser for whoever installed from Play. Android reads the file when the app is installed or updated; on
 a phone, `adb shell pm get-app-links app.renar` says whether it accepted it (`verified`).
 
+### What the home page waits for
+
+`landing/index.html` isn't published. Before it can be, it needs:
+
+- **What only the owner can give:** the contact address (`[CONTACT EMAIL]`), the price of Premium (`[PREMIUM PRICE]`,
+  with "pricing not finalized" under it), and the three figures of "Early days" (`[X]` testers, titles and episodes), or
+  that part taken out.
+- **Links that lead somewhere:** "Get Renar" and "Download" go to the page itself, and both stores say "Soon", while the
+  Android and Windows downloads are on the release page. Google Play's needs the listing to be public.
+- **What Renar is today:** books and Windows aren't mentioned, "Movies and shows" is all over the page, and "Early days"
+  speaks of a closed test alone.
+- **Renar's own mark:** the bar and the footer draw a fox, with a line about one, instead of the spiral
+  ([The name and the mark](name-and-mark.md)).
+- **Its picture for chats:** `og:image` has to be a whole address (`https://renar.app/assets/og-image-icon.png`).
+- **The site's own files:** `/ /privacy/ 302` out of `landing/_redirects`, and `index.html`, `styles.css`, `assets/`
+  added to the copy above.
+
+Its fonts, Manrope and Instrument Serif, come from `landing/assets/fonts/`, so it asks no other site for anything.
+
 ## Tests
 
 `scripts/ci.sh` must pass before a push to `master` or of a version tag. On the maintainer's PC a git pre-push hook runs
@@ -387,7 +420,7 @@ bash scripts/ci.sh full     # before a release: every group below too (needs a s
 ```
 
 The packaging scripts' own tests are `rust/packaging/tests/` (numbers, names, the notes, what may be uploaded where);
-the default `uv run pytest` finds them. The Rust tests run with `cargo test --workspace --features renar-rust/desktop`
+the default `uv run pytest` finds them. Installing for real is only tried on GitHub's runners ("Releasing", step 3). The Rust tests run with `cargo test --workspace --features renar-rust/desktop`
 in `rust/`; the test of the Windows take-over encrypts a made-up session with Windows itself and writes nothing to
 Credential Manager.
 
@@ -403,7 +436,7 @@ with `-k series`; they take about a minute once both programs are built. They ne
 
 An area is a `journey_<area>.py` with a `play`, listed in `AREAS` in `window_run.py`; four play at once, each with its
 own program, folder, account and recording proxy. After every step the program must still run, its output must tell of
-no panic, and its page of no error; what was saved is asked of the server. The last tests say what was left out: a new
+no panic, and its page of no error; what was saved is asked of the server. The last tests say what was left out, counting only the writes the server took: a new
 write in `platform/api/src/calls/` or a new `Screen` fails the check until a journey reaches it, or `UNSENT`/`UNSEEN` in
 `test_window_areas.py` says why none can. A failure tells the last steps and leaves a picture of the page in
 `rust/target/window-tests/`. `RENAR_SHOW_TEST_WINDOW=1` shows the windows, which otherwise stay out of sight.

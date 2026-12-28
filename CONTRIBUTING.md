@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:56:46.257006
-+ Revised: 	2026/12/25 14:19:32.469188
++ Revised: 	2026/12/28 05:34:26.660171
 -->
 
 # Contributing
@@ -63,12 +63,12 @@ item gets its full write-up when it is promoted to `TODO.md`.
 ## Submitting Changes
 
 1. Fork the repository
-2. Branch from `main`
+2. Branch from `master`
 3. Make your change, with its tests
 4. Run the checks: `bash scripts/ci.sh` (on Windows it also checks the Rust app; elsewhere `bash scripts/ci.sh python`,
    and GitHub runs the Rust checks on the pull request)
 5. Commit following the [Commit Style](#commit-style) below
-6. Open a pull request against `main`
+6. Open a pull request against `master`
 7. Describe why the change is needed, not just what it does
 
 Keep one concern per pull request. Release files are built and signed by the maintainer; a pull request never needs a

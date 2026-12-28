@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/11/30 22:16:18.208809
-Revised: 2026/12/23 18:37:21.431170
+Revised: 2026/12/28 05:34:31.159553
 
 Release signatures in minisign's format, as the in-app updater standard asks:
 anyone can check a download with ``minisign -Vm <file> -P <key>``.
@@ -59,8 +59,8 @@ class ReleaseKey:
         return base64.b64encode(_KEY_ALGORITHM + self.key_id + self.public).decode("ascii")
 
 
-# The signing key first; the second is the backup, kept only in the owner's
-# KeePass, used only to sign a key rotation. README "Check that a download is genuine" lists
+# The signing key first; the second is the backup, used only to sign a key
+# rotation. README "Check that a download is genuine" lists
 # both in minisign's form (tests/test_update_signature.py keeps them equal).
 RELEASE_KEYS: tuple[ReleaseKey, ...] = (
     ReleaseKey(

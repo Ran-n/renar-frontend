@@ -3,6 +3,23 @@
 + Created: 	2026/09/03
 ---------------------------------------------------------------------- */
 
+/* Served from here, so no visitor's browser asks anyone else for them. Both are under the SIL Open Font License, whose
+   text is beside each; from the npm packages @fontsource-variable/manrope and @fontsource/instrument-serif, 6.0.0, the
+   Latin part alone, which has every letter the page uses. */
+@font-face {
+  font-family: "Manrope";
+  src: url("assets/fonts/Manrope.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("assets/fonts/InstrumentSerif-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   --bg: #282828;
   --bg1: #32302f;
@@ -674,6 +691,7 @@ footer {
     grid-template-columns: 1fr;
   }
   .container {
-    padding: 0 20px;
+    padding-left: 20px;
+    padding-right: 20px;
   }
 }

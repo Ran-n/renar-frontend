@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/09/09
-+ Revised: 	2026/12/23 18:37:14.735220
++ Revised: 	2026/12/28 05:34:28.026438
 -->
 
 # Play Store listing draft
@@ -10,8 +10,8 @@
 
 Copy and asset pointers for the Play Console store listing (`TODO.md`'s
 "No store listing assets exist" and "Play Console listing not built out yet"
-entries). Paste directly into Play Console; nothing here needs further
-engineering work.
+entries). Paste directly into Play Console. Open: new screenshots of the
+Rust app (below).
 
 ## Short description (max 80 characters)
 
@@ -67,10 +67,9 @@ uses the app's public identity only, no contact details.)
 ## Icon
 
 Use `branding-tools/logo_out/icon-512.png` (512×512, RGBA, transparent
-corners) as-is — it's the same spiral mark already built into the Android
-app icon pipeline (`pyproject.toml`'s `flutter_launcher_icons` config,
-sourced from `src/renar_frontend/assets/icon.png`), so the Play listing
-icon matches what's actually installed on-device.
+corners) as-is: it is the spiral mark of the installed app's own icon
+(`renar_icon` in `rust/packaging/android/launcher/`), so the listing matches
+the phone.
 
 ## Feature graphic (1024×500)
 
@@ -83,10 +82,11 @@ PNG.
 
 ## Screenshots
 
-Captured 2026-09-16 at `branding-tools/logo_out/play_screenshots/`
-(1080×1920 PNG, well within Play's 320-3840px / 2-8 image limits), via the
-project's Playwright/Flet-web UI verification workflow against a throwaway
-account (deleted after capture) populated with real TMDB titles:
+**To do:** the six in the listing show the older app. Take them again from the
+Rust app on the emulator, with a made-up account on a test server, at
+1080×1920 (Play takes 2 to 8 images of 320 to 3840 px), and look at each for
+private data before it goes up. The older ones, captured 2026-09-16, are in
+`branding-tools/logo_out/play_screenshots/`:
 
 - `01-home.png` — Home hero card
 - `02-library.png` — Library grid (6 titles)
@@ -110,7 +110,7 @@ does, the answers should be:
 - **Controlled substances**: None.
 - **Gambling**: None — no real-money or simulated gambling mechanics.
 - **User-generated content**: **Yes** — comments and reviews
-  (`comments_widget.py`, `reviews_widget.py`) are free-text and visible to
+  (`rust/crates/ui/talk/`) are free-text and visible to
   other users; declare this. There's no profanity/content filter today, so
   don't under-declare this to get a lower age rating.
 - **Shares location**: No.
@@ -138,11 +138,12 @@ permission and ships no ad SDK; change it if ads ever land.
 ## Permissions
 
 The `aab` upload never requests `REQUEST_INSTALL_PACKAGES`: the in-app
-updater's extension asks for it, and `uv run build aab` strips it from the
-merged manifest (`launcher._patch_install_permission`). Play installs update
-through Play only, so there is nothing to declare for it in Play Console.
+updater asks for it, and `rust/packaging/android/release.py` takes it out of
+the bundle's manifest, then stops if the built bundle still has it. Play
+installs update through Play only, so there is nothing to declare for it in
+Play Console.
 
-`CAMERA` comes from the barcode extension (`flutter_packages/flet_barcode_scanner/`): it is asked only when the user
+`CAMERA` is the barcode scanner's (`rust/packaging/android/ScanActivity.kt`): it is asked only when the user
 taps "Scan barcode", to read a book's ISBN on the phone. No picture is stored or sent; only the ISBN goes to Renar's
 server. Declare it in the Data safety form as used on the device only.
 

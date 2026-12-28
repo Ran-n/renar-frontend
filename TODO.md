@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/27 15:59:11.248896
++ Revised: 	2026/12/28 05:34:26.855075
 -->
 
 # TODO
@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **17** | **57** |
+| **17** | **43** |
 
 Next item number: 102
 
@@ -136,12 +136,11 @@ publicación". Still needed, in this order:
 3. Done 2026-11-23: the legal pages are live (<https://renar.app/privacy/>,
    `/terms/`, `/es/privacy/`, `/es/terms/`) and prod runs the backend they
    describe. Published again on 2026-12-23 with backend 0.32.0 (badges, the
-   tester mark, imports, deleted accounts' replies), all four dated that day. The home page `landing/index.html` was left
-   out because it still says `[CONTACT EMAIL]`: `renar.app/` redirects to
-   `/privacy/` until it has a real address. Once it does, deploy it with the
-   rest (Cloudflare Pages project `renar-site`).
+   tester mark, imports, deleted accounts' replies), all four dated that day. The home page `landing/index.html` is not published:
+   `docs/development.md`, "Publish the website", names everything it waits
+   for. Until then `renar.app/` redirects to `/privacy/`.
 4. Ready since 2026-12-22: the 0.29.1 AAB from the release (b3 matches, signed
-   with `renar-upload.jks`); download it from the v0.29.1 release rather than
+   with the upload key); download it from the v0.29.1 release rather than
    rebuilding. The owner picked a personal developer account and the plan
    that Claude drives Play Console through Claude in Chrome (owner signs in,
    Claude checks steps 1–2, uploads, and stops before "Send for review").
@@ -168,69 +167,40 @@ publicación". Still needed, in this order:
    0.30.0 is the first version that shows testers their sailboat.
 5. Keep 12 or more opted-in testers for 14 days in a row, then apply for
    production access.
-6. Back up `renar/secrets/renar-upload.jks` somewhere durable outside this
-   machine (password manager attachment, encrypted cloud drive). Losing it
-   blocks every future update of the Play listing.
+6. Keep the upload key safe, as losing it blocks every future update of the
+   Play listing. Where: see the owner's private notes.
 
 ## 32. Verify in-app updates end to end on a real phone
 
-**Tried on 2026-12-22 (Redmi Note 8 Pro, Android 11, arm64):** 0.28.0 (adb) showed "Renar 0.29.0 is available", Update downloaded and checked the APK, and Android's "Install unknown apps" screen opened. Granting it restarted Renar (Android does that), so Update had to be pressed a second time; then Android's update dialog opened, and Play Protect blocked the install as "Harmful app" (item 88). After "Install anyway" (fingerprint) Android's installer put 0.29.0 on (`installerPackageName=com.google.android.packageinstaller`, 10:13) and MIUI's scan said "Passed security tests". Cold starts of 0.29.0 in OS dark and OS light: splash and sign-in in the right look, no other colour. Left: the three non-phone lines below, and the Play Protect block (item 88).
+**[Pending manual review]** · Area: Android updates (`rust/packaging/android/UpdateInstaller.kt`,
+`rust/crates/platform/update/src/install/android.rs`)
 
-**[Pending manual review]**
-
-**Why:** the in-app updater shipped with unit, view, startup and live-backend
-contract tests (upload → latest → download → delete), and on 2026-11-10 prod
-(`api.renar.app`) got backend 0.20.0 with the `app_releases` table, the build
-PC keyring got prod's publish credentials, and 0.23.0 (the first `app.renar`
-build) was published there for all three ABIs. What still needs a person: a
-phone running a published build, the dev backend (`api.dev.renar.app`), and
-the `aab` manifest check.
-
-**Goal:** a phone on build N updates itself to build N+1 from Profile, and an
-`aab` build is confirmed not to request `REQUEST_INSTALL_PACKAGES`.
+**Why:** the older app updated itself on a real phone (0.28.0 to 0.29.0, 2026-12-22), and the Rust one on the emulator
+(0.31.0 to the signed 0.31.1, 2026-12-27). The Rust app has not done it on a real phone, where Play Protect and the
+maker's own installer take part.
+**Goal:** a phone on a published Rust build updates itself to the next one.
 
 ### Behaviour
-- Same as shipped; this item only checks it on real hardware.
+- As shipped; this item only checks it.
 
 ### Out of scope
-- Any code change, unless the run below finds a bug (then add an item for it).
+- Any code change. A bug found here becomes a new item.
+- The Google Play bundle: `rust/packaging/android/release.py` stops when it still asks to install apps.
 
 ### Implementation
-1. Dev only (prod is done): `uv run alembic upgrade head` on the dev database,
-   and store `api.dev.renar.app:api_token` / `:admin_path` in the keyring
-   (see `docs/development.md` "Build") once the dev `.env` has an `ADMIN_API_TOKEN`.
-2. Uninstall the old `com.breren.renar_frontend` Renar from the phone: from
-   0.23.0 on the app is `app.renar`, a separate app to Android.
-3. `RENAR_BUILD_API_URL` in `.env` is `https://api.renar.app/`, so publishing
-   goes to prod.
-4. Install the published 0.23.0 APK (version N) on the phone, e.g. from the
-   GitHub release or `build/apk/`.
-5. `uv version --bump patch`, then `uv run build apk --split --publish test update`
-   (version N+1): three `published android-… N+1` lines; `<ADMIN_PATH>/app-releases`
-   shows three rows.
-6. On the phone: launch (SnackBar "Renar N+1 is available"), open Profile →
-   App version shows "N · N+1 available" + Update; tap it, accept the
-   "Install unknown apps" screen once, tap Update again, install.
-7. `uv run build aab`, then
-   `bundletool dump manifest --bundle build/aab/*.aab | findstr INSTALL_PACKAGES`
-   prints nothing. Done 2026-12-22 on the 0.29.1 release AAB: its manifest
-   asks only for INTERNET, ACCESS_NETWORK_STATE, CAMERA, BIND_JOB_SERVICE
-   and DUMP (the last two belong to WorkManager's job service and
-   diagnostics receiver), so no `REQUEST_INSTALL_PACKAGES`.
+1. Have the last release on the phone, signed in, with a home-made theme and another language than the phone's.
+2. When the next one is published to the server, open Renar, press the update and accept "Install unknown apps" once.
+3. Look at the notice, the download, Android's question and the first start, in light and in dark.
 
 ### Tests
-- None new; this is the manual run of the shipped tests' real-world path.
+- None new.
 
 ### Docs
-- `docs/design-decisions.md`: note any device-specific surprise found.
+- `docs/design-decisions.md`: anything the phone does by itself.
 
 ### Done when
-- [ ] Backend migration applied on dev.
-- [ ] Publish shows three rows on the admin App Releases page.
-- [x] Phone goes N → N+1 from Profile; screenshots of available, downloading,
-      permission prompt and updated states, light and dark. (2026-12-22, Redmi Note 8 Pro: 0.28.0 → 0.29.0;
-      screenshots looked at and not kept, they show the owner's phone.)
-- [ ] `aab` manifest has no `REQUEST_INSTALL_PACKAGES`.
+- [ ] The phone went from one Rust release to the next from inside the app, and kept the session, the theme and the
+      language.
 
 ## 44. Confirm sign-up on a real phone
 
@@ -275,18 +245,14 @@ Cloudflare doesn't pass an emulator as a person. So sign-up on 0.25.2 has not be
 
 **[Pending manual review]**
 
-**Copies for the backup (2026-12-02):** every renar key still waiting for KeePass is also in `~/Desktop/claudeshareme/renar-release-keys/` (admin, backend and frontend minisign keys, the admin keystore and its `.pass.gpg`). After saving them in KeePass, delete that folder as well (`shred -u ~/Desktop/claudeshareme/renar-release-keys/*`, then remove the folder).
-
-**Done:** the app offers only releases signed with the project's key, on Android and Windows, and checks the downloaded
-file against that signature (`rust/crates/platform/update/src/signature/`, with tests for a missing, a changed and a
-stranger's signature). The server stores the signature and hands it out. On 2026-12-27 the signed 0.31.1 was offered to
-0.31.0 on the emulator and installed.
-
-**Left, for the owner:** save `~/.release-keys/renar-frontend-release-signing.key` and `…-backup.key` in KeePass, then say
-so; then both plain files are shredded (`shred -u -z -n 3 <file>`), keeping the `.gpg`.
+**Why:** the app offers only releases signed with the project's key, on Android and Windows, and checks the downloaded file
+against that signature (`rust/crates/platform/update/src/signature/`). On 2026-12-27 the signed 0.31.1 was offered to
+0.31.0 on the emulator and installed. What is left is the owner's: keeping the keys safe. Where: see the owner's private
+notes.
+**Goal:** the owner has put the release keys away as the private notes say.
 
 ### Done when
-- [ ] The keys are in KeePass and the plain copies are gone.
+- [ ] The owner says it is done.
 
 ## 60. Paint signed-in screens with their theme's background, as the boot screen does
 
@@ -306,133 +272,63 @@ so; then both plain files are shredded (`shred -u -z -n 3 <file>`), keeping the 
 
 ## 67. Scan a book's barcode to add the exact edition
 
-**Why:** the fastest way to know a reader's exact edition is the ISBN printed as the barcode on the back of every
-book (owner's request, 2026-12-06). Backend item 76 resolves an ISBN to the book and its edition
-(`GET /catalog/isbn/{isbn}`). Flet has no barcode scanner control, so the camera needs a Flutter plugin, built like the
-existing `flutter_packages/flet_apk_installer/` (Python control in `src/flet_apk_installer/`, Dart in
-`src/flutter/flet_apk_installer/`, registered in `pyproject.toml` under `[tool.flet.flutter.pubspec.dependencies]`
-and `[tool.uv.sources]`). **Needs backend item 76 in prod** (release gate). After item 66.
+**[Pending manual review]** · Area: Books (`rust/packaging/android/ScanActivity.kt`, `rust/crates/ui/explore/src/isbn/`,
+`rust/crates/ui/book/src/editions.rs`)
 
-**Goal:** in Explore's Books tab a barcode button opens the camera. Pointing it at a book's barcode opens that book
-with the user's exact edition selected, ready to add. On desktop and web the same button lets the user type the
-ISBN. The edition picker (item 66) also gets "Scan barcode" to set the edition of a book already in the library.
+**Why:** scanning, typing the ISBN and picking the edition are in the app on Android, and typing it on Windows. The
+camera has only read a barcode on the emulator's wall, never a printed book. The app's list of third-party licences
+leaves out the two libraries the camera brings, CameraX and ZXing, because `rust/scripts/licenses.py` only reads Rust
+packages.
+**Goal:** a printed book opens with its own edition, and the list names every library in the app.
 
 ### Behaviour
-- Android (and iOS when it ships): the camera view fills the screen with a guide frame and a close button; the
-  first EAN-13 code starting with 978 or 979 (the ISBN "Bookland" prefixes) is taken, the phone vibrates once, and
-  the camera closes. Other barcodes are ignored, with a hint "That's not a book barcode" after 3 seconds of non-ISBN
-  codes.
-- Camera permission asked on first use, with the reason "to read the ISBN barcode on a book". If refused: a line
-  explaining it plus the ISBN text field, never a dead button.
-- Desktop and web: the button opens an inline ISBN field (digits and hyphens, ISBN-10 or -13, checksum checked
-  before sending).
-- Found → the book page opens with that edition shown and "Scanned" in place of "Guessed"; adding uses it
-  (`edition_source = "isbn"`). Already in the library → the page opens on the user's entry and offers "Use this
-  edition" when it differs.
-- 404 → "No book with that ISBN" plus a "Search by title" action that puts the user in Books search. 422 → the
-  field's error text. Network/502 → the usual error SnackBar.
-- The camera is released the moment scanning ends (close, success, error, app paused) and never kept running in
-  the background.
+- As shipped (`docs/user-guide.md`, "Books").
 
 ### Out of scope
-- Scanning several books in a row into the library (a backlog idea if wanted).
+- Scanning several books in a row.
 
 ### Implementation
-1. New `flutter_packages/flet_barcode_scanner/` mirroring `flet_apk_installer`: Dart side wraps the `mobile_scanner`
-   package (check its current version and licence on pub.dev first and record both; add it to the third-party
-   licences list), limited to EAN-13; Python side a `BarcodeScanner` service with `scan() -> str | None` and a
-   `PermissionDenied` error. Android `CAMERA` permission in the plugin's manifest (see the project note on manifest
-   fixes wiped by `flutter` builds: put it in the plugin, not the app's generated manifest).
-2. `pyproject.toml`: register the package like `flet-apk-installer`.
-3. New `views/home/isbn_entry.py`: the button, the camera/field switch by platform, ISBN checksum (shared with the
-   backend's rule but implemented locally to reject typos without a request).
-4. `views/home/explore_books.py` (item 62): the button in the Books search bar; `views/title/edition_picker.py`:
-   "Scan barcode".
-5. `api_client.py`: `book_by_isbn(isbn)`; update the public-methods snapshot.
-6. `i18n/translations.py`: "Scan barcode", "Type the ISBN", "That's not a book barcode", "No book with that ISBN",
-   "Search by title", "Scanned", "Use this edition", the permission reason and refusal text, in `EN`, `GL`, `PT`,
-   `ES`; update the locale snapshot.
-7. Third-party licences view and `license_flutter.py`: the new Flutter dependency.
-8. Lint, format and file headers as in item 62; `dart format` and `flutter analyze` on the plugin.
+1. `rust/scripts/licenses.py`: for Android, also what `LIBRARIES` in `rust/packaging/android/activity.py` names and what
+   those bring, each with its licence's text.
+2. On a real phone: scan a book, use the light, close the camera, and refuse the camera once.
 
 ### Tests
-- `tests/test_isbn_entry.py`: checksum accepts valid 10/13 with hyphens, rejects typos without a request; 978/979
-  filter; found / 404 / 502 paths; permission refused falls back to the field; the scanner is closed on every exit
-  path (mock asserts `stop` called).
-- Plugin: a Dart unit test for the EAN-13 filter.
-- Real phone (adb, per `reference_flet_cross_target_testing`): scan a real book, check the edition and pages;
-  refuse the permission and check the fallback.
-- Rendered UI (Playwright, web): the ISBN field flow, light and dark, reviewed baselines.
-- Locale completeness test passes.
+- `rust/packaging/tests/`: every library of `LIBRARIES` is in the Android list, and in no other system's.
 
 ### Docs
-- `docs/user-guide.md`: scanning books. Developer docs: the new plugin package and how it's built.
-- Changelog: "Added: scan a book's barcode (or type its ISBN) to add your exact edition."
+- `docs/user-guide.md` only if the phone behaves differently.
 
 ### Done when
-- [ ] On a real Android phone, scanning a book opens it with the right edition and page count, and the camera light
-      goes off right after. (Emulator 2026-12-13 ticked the rest: the camera permission prompt appears, a refusal shows
-      "Allow the camera to read the ISBN barcode on a book" with the ISBN field, and allowing opens the camera view with
-      its close button. Emulator 2026-12-20, on the redrawn camera screen: a barcode on its virtual wall opened the right
-      book and Android logged its vibration; a pen's barcode was refused in words; a refused camera said why; closing
-      without scanning left Explore clean; "Type the ISBN" opened the field; both themes looked right. A printed book
-      and the light button still need the phone.)
-- [ ] Typing the ISBN works on desktop and web.
-- [ ] All four locales are complete; the full suite, the plugin test and the rendered tests pass.
+- [ ] A printed book opened with the right edition and page count, the light worked, and the camera went off after it.
+- [ ] Profile, Third-party licenses, names CameraX and ZXing on Android.
 
 ## 68. Authenticator code at login, and anyone can turn one on
 
-**[Pending manual review]** · Area: Auth / Profile
+**[Pending manual review]** · Area: Signing in (`rust/crates/ui/auth/src/`, `rust/crates/ui/security/src/`)
 
-**Left (2026-12-13):** code, unit tests and the web rendered tests
-(`tests/integration/test_e2e_authenticator.py`, light and dark, with the baselines `login_code_*` and `security_{off,on}_*`)
-are done and pass against renar-backend's item 77. The emulator flows are done (2026-12-13). What is left is the first
-"Done when" line on a real phone (an admin's sign-in asks for the code; the panel's code works there) and the locale
-and suite lines.
-
-**Goal:** after the password, an account with an authenticator sees a code screen; an admin without one is taken
-through setting one up before the app opens; in Profile, anyone can turn an authenticator on or off and manage
-recovery codes.
-
-**Why:** the owner asked for it on 2026-12-07: the code is asked of those who set one up, and required for admins.
-Today the app signs in on the password alone, which for an admin account opens everything but the panel.
-
-**Today:** `ApiClient.login` (`api_client.py`) posts `/auth/login` and stores the token; the screens are in
-`views/auth/auth_views.py`. Needs renar-backend item 77 (`code_required` / `authenticator_required` answers, the
-`/auth/login/code` and `/auth/authenticator/*` routes).
+**Why:** the code at sign-in, the set-up that admins and moderators have to make, the recovery codes and Profile,
+Security are in the app, and `rust/window-tests/journey_guard.py` presses all of it on Windows before every push. An
+admin has not signed in with it on a real phone.
+**Goal:** the same on a phone, with the code of a real authenticator app.
 
 ### Behaviour
-- Login answer `code_required`: a code screen (6 digits or a recovery code, the one-time-code autofill hint, paste
-  works), a wrong code shows the error and keeps the screen; "Back" returns to the password.
-- `authenticator_required`: a set-up screen with the QR code, the key as text with a copy button, a code field; then
-  the ten recovery codes once, with copy and "I saved them".
-- Profile › Security: turn on (same set-up screens), new recovery codes, turn off (asks a code; hidden for admins).
-- The same on Android, desktop and web, light and dark, in every locale.
-- Older backends without item 77: login works as today (no new answer ever arrives).
+- As shipped; this item only checks it.
 
 ### Out of scope
-- The backend (renar-backend item 77).
+- Any code change. A bug found here becomes a new item.
 
 ### Implementation
-1. `api_client.py`: the code step and the authenticator calls; typed results for the two new answers.
-2. `views/auth/`: code screen and set-up screen; Profile: a Security section.
-3. Every locale file: the new strings.
+1. Sign in as an admin on a real phone and type the code from the authenticator app; paste one too.
+2. Use the same authenticator's code in the admin panel.
 
 ### Tests
-- Unit: each login answer routes to the right screen; wrong code keeps it; recovery codes shown once.
-- Rendered tests (web and Android, light and dark): code screen, set-up screen, recovery codes, Profile › Security.
+- None new.
 
 ### Docs
-- `docs/user-guide.md` (sign-in). Changelog: "Login asks for your authenticator code when you have one; admins
-  must set one up".
+- None.
 
 ### Done when
-- [ ] Signing in as an admin on a real phone asks for the code, and the panel's code works there. (Emulator 2026-12-13
-      ticked: an admin without an authenticator gets the set-up screen with the key, the code turns it on, ten recovery
-      codes show once, then the app opens; with it on, a wrong code is refused and the correct one signs in. Profile →
-      Security ticked 2026-12-13 for a user account: turn on, ten recovery codes once, new codes after a current
-      code, turn off after a current code.)
-- [ ] All locales are complete; the full suite and the rendered tests pass.
+- [ ] An admin signed in on a real phone with the code, and the panel took its code too.
 
 ## 74. See an all-users Windows copy update through the administrator prompt
 
@@ -465,431 +361,369 @@ are there, but nobody has answered that prompt on a real update yet; only a pers
 
 ## 88. Get the APK update past Google Play Protect
 
-**Done on 2026-12-22:** steps 1, 2 and 4: the cause as far as Google's pages go, the permission check and the advance warning (`ready_text` in `views/update_actions.py`, every locale, tests in `test_update_banner.py` and `test_app_update_tile.py`) are written up in `docs/design-decisions.md` § "Google Play Protect can block a verified update". Left: step 3 (**owner** sends the appeal, the text is in that section) and step 5.
+**[Pending manual review]** · Area: Android release
 
-Area: Android release
-
-**Why:** on 2026-12-22, on a real Redmi Note 8 Pro (Android 11, MIUI, Play Protect on), the in-app update from
-0.28.0 to 0.29.0 was blocked. The download and the signature check worked, Android's own "install an update"
-dialog opened, and after **Install** Play Protect showed **"Harmful app blocked · Renar · This app may be
-harmful"** with **Got it** and **Install anyway** (which asks for the phone's fingerprint or screen lock). 0.28.0
-installed with `adb install` passed, because adb installs skip that scan. 0.28.0 and 0.29.0 ask for the same
-permissions (`aapt2 dump permissions`: INTERNET, ACCESS_NETWORK_STATE, CAMERA, REQUEST_INSTALL_PACKAGES), so the
-block isn't caused by something new in 0.29.0. Every user who updates or installs from a downloaded APK can hit
-it. The emulator never shows it, because it has no Play Protect.
-
-"Harmful app blocked" is the dialog for an app that Play Protect classed as a Potentially Harmful Application or
-mobile unwanted software. It is a different dialog from "App blocked to protect your device", which is the
-automatic block on sideloaded apps that ask for RECEIVE_SMS, READ_SMS, the notification listener or accessibility
-(none of which Renar asks for). Sources: https://developers.google.com/android/play-protect/warning-dev-guidance,
-https://developers.google.com/android/play-protect/client-protections.
-
-**Goal:** a downloaded Renar APK, and the in-app update, install without a Play Protect block. Where a warning
-can't be avoided, the app says ahead of time what the user will see.
+**Why:** on 2026-12-22, on a Redmi Note 8 Pro with Play Protect on, the in-app update of the older app was stopped with
+"Harmful app blocked", and went in with **Install anyway**. The Rust app says beforehand what to press (`ready_text`
+in `rust/crates/ui/update/src/wording.rs`, in every language). Google has not been asked to look at the app again. What is
+known of the cause is in `docs/design-decisions.md`, "Google Play Protect can block a verified update".
+**Goal:** a downloaded Renar and its updates install without that block.
 
 ### Behaviour
-- After the appeal is accepted: the update goes from N to N+1 on a phone with Play Protect on, with only Android's
-  own "install an update" dialog.
-- While a warning can still appear: before Android's installer opens, the update line in Profile says, in every
-  locale, that Android may warn about apps not installed from the Play Store, and which button to press.
+- Once the appeal is accepted, only Android's own question is left.
+- Until then the notice stays.
 
 ### Out of scope
-- The Play Store build (`aab`, item 25): Play-installed apps aren't scanned this way.
-- Turning Play Protect off on any phone.
+- The Google Play copy, and turning Play Protect off on any phone.
 
 ### Implementation
-1. Find what Play Protect objects to: read https://developers.google.com/android/play-protect/potentially-harmful-applications
-   and https://developers.google.com/android/play-protect/mobile-unwanted-software, then check the APK against them:
-   the bundled Python interpreter loading native code from the app's zip (`flet build` packaging),
-   REQUEST_INSTALL_PACKAGES with self-update, CAMERA. Write down what is found in `docs/design-decisions.md`.
-2. Permissions, checked 2026-12-22: each one is used. CAMERA is the book barcode scanner (`barcode_scanner.py`,
-   Explore's ISBN entry), REQUEST_INSTALL_PACKAGES is the updater (stripped from the Play `aab`), INTERNET and
-   ACCESS_NETWORK_STATE are the API. Re-check with `aapt2 dump permissions` when a plugin is added.
-3. Prepare the appeal for the owner: the app's name, package `app.renar`, the signing certificate's SHA-256
-   (`apksigner verify --print-certs`; 0.29.0: `38e49582e033bfc8f78c18dd7681f249985997651540af8874fbe802a5cb5b15`),
-   the release URLs, what the app does and why it installs its own updates.
-   **Owner:** send it from https://support.google.com/googleplay/android-developer/contact/protectappeals (it
-   asks for the developer's contact details, which are the owner's to give).
-4. `src/renar_frontend/views/` update line (where `InstallOutcome.STARTED` is shown) plus every locale in
-   `i18n/translations.py`: the advance warning from Behaviour, until the appeal is accepted.
-5. Check whether Android's developer verification for apps outside Play applies (Google's 2025 announcement:
-   certified devices need registered developers, rolling out by country from 2026). Write down the dates and
-   what registration needs, for the owner to decide.
+1. With the first Rust release that a phone updates to (item 32), see whether the block still comes: the older app's
+   likely causes, a bundled Python and its native code, are gone.
+2. **Owner:** if it does, send the appeal from
+   https://support.google.com/googleplay/android-developer/contact/protectappeals: the package `app.renar`, the
+   certificate's SHA-256 (in `landing/.well-known/assetlinks.json`), the release page, and that the app installs only its
+   own signed updates after checking them.
+3. Read whether Android's developer verification for apps outside Google Play applies to Renar, from when and in which
+   countries, and write down what it needs, for the owner to decide.
+4. Take the notice out once updates go in without the block.
 
 ### Tests
-- `tests/test_app_update*.py`: the warning text is shown on the update line before the installer opens, in
-  every locale (i18n completeness test).
-- Real phone with Play Protect on: N → N+1 from Profile with no "Harmful app blocked" (screenshots).
+- `rust/crates/ui/update/src/wording.rs` has the notice's; change them with it.
 
 ### Docs
-- `docs/design-decisions.md`: the cause, the appeal and its answer. README: the install section mentions the
-  warning while it exists. Changelog: "Updates on Android explain the Play Protect warning before it appears."
+- `docs/design-decisions.md`: the answer of the appeal, and the verification's dates.
 
 ### Done when
-- [x] The cause is written down, with the rule from Google's pages it matches (design decisions, 2026-12-22).
-- [ ] The appeal text is ready and the owner has sent it (date written down).
-- [ ] On a real phone with Play Protect on, N → N+1 installs without the block, or the advance warning shows first.
+- [ ] A phone with Play Protect on updated without the block, or the appeal is sent and its date written down.
+- [ ] What developer verification asks of Renar is written down.
 
 ## 93. Add the premium badge showcase and tier progress, with a premium prompt
 
-**[Blocking for 1.0]** · Area: Badges (frontend half of renar-backend TODO 96)
+**[Blocking for 1.0]** · Area: Badges (`rust/crates/ui/stats/src/badges/`)
 
-**Why:** the owner's premium extras for badges: choose which badges come first on the profile, and see how close every next tier is. Free users see the badges (item 91) but not how to get the next one.
-
-**Goal:** premium users reorder their badges and see progress toward every next tier, including the next daily-streak milestone. Free users see the same screens dimmed, with a clear premium line.
+**Why:** the owner's premium extras for badges: choose which come first on the profile, and see how close every next tier
+is. The Badges screen lists what was earned, and only the daily streak says how far the next badge is
+(`rust/crates/ui/stats/src/streak/road.rs`). The server has all three routes (`GET /badges/catalog`,
+`GET /badges/progress`, `PUT /badges/showcase`), and the app calls none.
+**Goal:** premium readers order their badges and see the way to every next tier. The others see the same, dimmed, with
+one line about premium.
 
 ### Behaviour
-- Showcase at `/profile/showcase` (new `views/profile/badge_showcase_view.py`), reached from the Badges row of Profile. It lists every earned badge in its saved order. "Move up" and "Move down" (existing keys, as the list screen uses them in `views/library/lists_view.py`) reorder; each move saves at once, with no Save button. The first row's "Move up" and the last row's "Move down" are greyed out.
-- A failed save puts the order back and shows the error through `make_notifier` (`views/ui.py`). A second move while a save runs is ignored (latest click wins).
-- The profile shows its best five (`few` in `rust/crates/ui/stats/src/badges/kinds.rs`); with a saved order it shows the first five of that instead. The server returns the order it wants shown, including the default order once premium has lapsed; the app renders what it gets.
-- Progress on the Badges screen (`rust/crates/ui/stats/src/badges/screen.rs`), which today lists the earned ones. Every badge kind is listed, earned or not. Each row: name, current tier, a `ft.ProgressBar` fraction, and the text "{n} more to {tier}" (for example "13 more to silver"). Streak milestones read "{n} days to the {days}-day badge", and after a reset the count returns from 0 toward the next milestone.
-- Free users: the showcase and the progress numbers are shown dimmed (opacity 0.4) and do not respond to taps. A line, "Premium shows your badge order and how close you are to the next one.", with `locked_premium_icon()` (`branding/__init__.py`), opens `/premium` when tapped. No dialog (inline-first rule). The server answers 403 on the write and on the progress call; the app mirrors that.
-- A premium account whose premium lapses sees the locked state; its saved order stays stored.
-- Both screens load off the UI thread with `loading_row(page)`. A failed load shows `failure_with_retry`.
-- Light and dark: dimmed controls keep their contrast rule (design: "Text colours reach 4.5:1 in every theme").
+- "Your badge showcase", a screen opened from the Badges screen: every earned badge in its saved order, with the "Move
+  up" and "Move down" of a list (`rust/crates/ui/lists/src/detail.rs`). Each move is saved at once. One that fails goes
+  back and says so.
+- The profile shows the first five of the server's order. Today the app sorts them itself (`best_first` and `few` in
+  `kinds.rs`), which has to give way to the saved order. Without one, or once premium has ended, the server's
+  answer decides.
+- The Badges screen also lists the kinds that aren't earned yet. Each row: name, tier, a bar, and "{n} more to {tier}".
+  The streak reads "{n} days to the {days}-day badge".
+- Without premium: the order and the numbers are dimmed and can't be pressed, and "Premium shows your badge order and how
+  close you are to the next one." opens Premium. No dialog. Where the server answers 403, the same line shows.
+- When premium ends the saved order stays on the server.
 
 ### Out of scope
-- The card and notification (item 92); the Wrapped extras (item 97).
+- The card of a new badge, and Wrapped (items 96 and 97).
 
 ### Implementation
-1. `src/renar_frontend/api_params.py`: a `BadgeShowcase` dataclass with `badge_ids: tuple[str, ...]` and `to_payload()`, beside `PremiumStyle`.
-2. `src/renar_frontend/api_client.py`: `badge_catalog()` (GET `/badges/catalog`, every kind with its tiers), `badge_progress()` (GET `/badges/progress`, premium only: how close every next tier is; 403 for a free account) and `set_badge_showcase(showcase: BadgeShowcase)` (PUT `/badges/showcase`, premium only). Add all three to the snapshot.
-3. `src/renar_frontend/views/profile/badge_progress.py` (new): `progress_fraction(badge)` (0 to 1, 1 at the top tier) and `progress_text(badge, translate)`.
-4. `src/renar_frontend/views/profile/badges_view.py` (new): `badges_view(page, api)`, route `/badges`.
-5. `src/renar_frontend/views/profile/badge_showcase_view.py` (new): `badge_showcase_view(page, api)`, route `/profile/showcase`; each move makes one request through `views/single_action.py` (`SingleAction`).
-6. `src/renar_frontend/views/profile/profile_view.py`: a "Badges" row in the Profile list, icon `ft.Icons.MILITARY_TECH_OUTLINED` (not used by another Profile row, checked).
-7. `src/renar_frontend/main.py` `_settings_routes()`: `/badges` and `/profile/showcase`, lazy imports.
-8. `src/renar_frontend/i18n/translations.py`: "Badges", "All badges", "Your badge showcase", "{n} more to {tier}", "{n} days to the {days}-day badge", "Premium shows your badge order and how close you are to the next one.", in GL, PT, ES and EO.
-9. Regenerate the locale size snapshot as in item 91; `ruff format`, `ruff check`, `metadata` as in item 91.
+1. `rust/crates/platform/api/src/calls/numbers.rs`: the three calls, with their types from `rust/scripts/wire.py`; take
+   them out of `WITHOUT_A_CALL` in `rust/crates/platform/api/tests/routes.rs` and out of `_UNUSED` in
+   `rust/window-tests/test_window_areas.py`. The server takes at most six badges in the showcase: say how the rest follow.
+2. `badges/road.rs` (new): the bar's part, 1 at the top tier, and its words.
+3. `badges/showcase.rs` (new) and its `Screen` in `rust/crates/ui/shared/src/nav.rs`.
+4. `badges/screen.rs`: the unearned kinds, the bars and the locked look (`LockedRow` in `pieces.rs`).
+5. The texts in every language (`rust/scripts/texts.py`).
 
 ### Tests
-- `tests/test_badge_progress.py` (new): fraction 0 at the start and 1 at the top tier; "13 more to silver"; "1 more to the 7-day badge" at 6 days; the reset case returns to 0.
-- `tests/test_badge_showcase_view.py` (new): first row's "Move up" is disabled and last row's "Move down" is disabled; one move sends one `set_badge_showcase`; a failed save restores the order and shows the error; a free user's taps send no request; a 403 is handled, not raised.
-- `tests/test_badges_view.py` (new): earned and unearned rows; a free account sees the lock line and no progress numbers.
-- `tests/test_api_client_endpoints.py` (existing): the two new calls use the expected methods and paths.
-- `tests/integration/test_e2e_premium.py` (live): a premium account reorders and the profile shelf follows; a free account gets the lock line and the server's 403 is shown as the premium line, not an error.
-- `tests/integration/test_visual_account.py` (web): `/badges` and `/profile/showcase` for a premium and a free account, light and dark; baselines reviewed.
+- The way: none, half, the top tier, and a streak that began again. The order: the first and last can't move further, a
+  failed save goes back, and the profile follows the saved order.
+- `rust/window-tests/`: a premium reader moves a badge and the server holds it; a free one sees the line.
 
 ### Docs
-- `docs/design-decisions.md`, "Premium gates in the UI are visible but locked": the badge screens follow it. Changelog: "Added (Premium): choose the order of your badges, and see how close you are to each next badge."
+- `docs/design-decisions.md`, "Premium gates in the UI are visible but locked"; `docs/user-guide.md`: one line; changelog.
 
 ### Done when
-- [ ] A premium account's new order shows on its profile after one move; a free account sees the dimmed screens and the premium line.
-- [ ] Progress is right for a tier, a milestone and after a streak reset.
-- [ ] Locale completeness and the suite pass; both looks are checked.
-- [ ] Ruff, the limits test and the full suite pass.
+- [ ] A premium reader's new order shows on the profile after one move, and a free one sees the dimmed screens.
+- [ ] The way is right for a tier, for a streak and after it began again.
+- [ ] Every language is complete, both looks were seen, and `scripts/ci.sh rust` passes.
 
 ## 94. Save another user's list, with a saved-lists section
 
-**[Blocking for 1.0]** · Area: Social lists (frontend half of renar-backend TODO 98)
+**[Blocking for 1.0]** · Area: Lists (`rust/crates/ui/lists/`, `rust/crates/ui/social/`; needs renar-backend TODO 98)
 
-**Why:** `views/library/lists_view.py` shows only the signed-in user's lists (`api.all_lists()`, `api.get_list(list_id)`). A user cannot see another user's list or keep one, which the list badge in the owner's social set depends on.
+**Why:** a reader only sees their own lists. The list badge of the social set counts lists that others saved, and nobody
+can see or keep another's. The server has no public lists yet: renar-backend's item 98 adds them.
+**Goal:** a reader opens somebody's public list from their profile, saves it with one button, and finds it under "Saved
+lists".
 
-**Goal:** a user opens another user's public list from that user's profile, saves it with one button, and finds the saved lists under "Saved lists" on their own Lists screen.
-
-**Decision made here:** "save" and "follow" are one action. One button "Save list" follows the list: the saved copy stays in step with the owner's list. A second follow button would duplicate the user follow button (`make_follow_button` in `views/ui.py`).
+**Decided:** saving is following. The saved list stays in step with its owner's, so there is one button.
 
 ### Behaviour
-- The other user's profile (`views/profile/user_profile_view.py`) gets a "Lists" section after the library entry, listing their public lists (name, number of titles). Tapping a list opens `list_detail_view` read-only.
-- Read-only: no remove, no reorder, no rename. Title rows open the title page as they do today.
-- "Save list" is in the list screen's AppBar actions. When saved, the button reads "Saved" and shows the filled bookmark icon. Each tap makes one request (`views/single_action.py`); the button is greyed out while the request runs.
-- Own lists have no "Save list" button.
-- "Saved lists" section on `lists_view()`, below the own lists: each row shows the list name, the owner's name and the number of titles. Tapping opens the read-only detail. An "Unsave" icon removes it at once, with no dialog.
-- If the owner made the list private or deleted it, its row reads "No longer available" (greyed) and its "Unsave" still works. The detail shows the existing notice.
-- Blocked users' lists do not appear; the server decides (the profile is hidden for blocked users).
-- The saved list loads in the same `load()` as the own lists, on `page.run_thread`; a failure shows `failure_with_retry`, and the own lists still show.
+- A list has a "Public" switch in its menu, off at first.
+- Somebody's page gets "Lists" after their library: the public ones, with how many titles each has.
+- Another's list only opens: no removing, ordering or renaming. Its "Save list" turns into "Saved", with a filled mark,
+  and can't be pressed while it is being sent. One's own list has none, and says how many people saved it.
+- "Saved lists" on the Lists screen, under one's own: name, owner and count, with "Unsave", which asks nothing. When they
+  can't be loaded, one's own still show, with "Try again" for these.
+- A list its owner deleted or made private is no longer in what the server sends. One that was open says that it is not
+  available any more.
+- A row of a list opens the title. Today no list's rows do.
 
 ### Out of scope
-- Following users (already exists) and the list badge (renar-backend).
+- Following readers, which exists, and the badge, which is the server's.
 
 ### Implementation
-1. `src/renar_frontend/api_client.py`: `public_lists(user_id)` (GET `/users/{user_id}/lists`), `save_list(list_id)` and `unsave_list(list_id)` (PUT and DELETE `/lists/{list_id}/save`), `saved_lists()` (GET `/lists/saved`). Add them to the snapshot.
-2. `src/renar_frontend/views/library/saved_lists.py` (new): `saved_rows(page, api, saved, on_change)` builds the section rows, so `lists_view.py` stays under 500 lines.
-3. `src/renar_frontend/views/library/lists_view.py` `lists_view()` and `list_detail_view()`: the saved section; read-only mode when the payload's `is_mine` is false; the "Save list" button.
-4. `src/renar_frontend/views/profile/user_lists_section.py` (new): the "Lists" section for `user_profile_view()`.
-5. `src/renar_frontend/views/profile/user_profile_view.py` `user_profile_view()`: place the section in its `load()`.
-6. `src/renar_frontend/i18n/translations.py`: "Lists", "Saved lists", "Save list", "Saved", "Unsave", "No longer available", "{n} titles", in GL, PT, ES and EO.
-7. Locale size snapshot, `ruff`, `metadata` as in item 91.
+1. `rust/crates/platform/api/src/calls/lists.rs`: `GET /users/{id}/lists`, `GET /lists/saved`, `PUT` and `DELETE
+   /lists/{id}/save`, and `is_public` in the change of a list; the types from `rust/scripts/wire.py`.
+2. `rust/crates/ui/lists/src/detail.rs`: the rows open titles; a list of somebody else's has no tools.
+3. `rust/crates/ui/lists/src/saved.rs` (new): the section and the button. `store.rs` keeps the saved ones apart.
+4. `rust/crates/ui/social/src/person.rs`: the "Lists" of a reader's page.
+5. The texts in every language (`rust/scripts/texts.py`).
 
 ### Tests
-- `tests/test_lists_view.py` (existing, extended): the saved section shows saved lists; "Unsave" removes the row at once; an unavailable list is greyed and can be unsaved.
-- `tests/test_saved_lists.py` (new): one tap sends one save; the button is disabled in flight; a failed save restores the button and logs the error; an own list has no "Save list" button; a read-only detail has no remove, rename or reorder control.
-- `tests/test_user_profile_view.py` (existing): the Lists section shows only public lists and is absent for a blocked user.
-- `tests/test_api_client_endpoints.py` (existing): the four calls.
-- `tests/integration/test_e2e_social.py` (live): user A saves user B's list, it shows under A's Saved lists; B deletes it and A sees "No longer available".
-- `tests/integration/test_visual_account.py` (web): the Saved lists section and a read-only list, light and dark.
+- One press sends one save, and a failed one gives the button back; another's list has no tools; a list that is gone is
+  said; a reader who is blocked shows no lists.
+- `rust/window-tests/journey_shelves.py`: a second account's public list is saved and taken out.
 
 ### Docs
-- `docs/design-decisions.md`: save equals follow for lists, and why. Changelog: "Added: save another user's public list and find it under Saved lists."
+- `docs/design-decisions.md`: saving is following, and why. `docs/user-guide.md`: a line. Changelog.
 
 ### Done when
-- [ ] A saved list stays in step with its owner's changes; a deleted one reads "No longer available" and can be removed.
-- [ ] The button is greyed out in flight; no tap sends a second request.
-- [ ] Locale completeness and the suite pass; both looks are checked.
-- [ ] Ruff, the limits test and the full suite pass.
+- [ ] A saved list follows its owner's changes, and one that is gone says so.
+- [ ] Every language is complete, both looks were seen, and `scripts/ci.sh rust` passes.
 
 ## 95. Record where a title was added from, a list or a review
 
-**[Blocking for 1.0]** · Area: Social (frontend half of renar-backend TODO 99)
+**[Blocking for 1.0]** · Area: Adding titles (`rust/crates/ui/title/`, `rust/crates/ui/lists/`; needs renar-backend
+TODO 99, and item 94 first)
 
-**Why:** Renar doesn't know whether a title was added because of a list or a review. The Tastemaker social badge (in the owner's badge set) needs that: people who add titles after seeing them in someone's review or list. Every add path calls `api.create_media(payload)` with no source: `views/home/explore_view.py` (`add_item`), `views/title/title_view.py` (the add handler that builds `payload`), `views/title/book_section.py` (`book_add_payload`) and `views/home/isbn_entry.py`. A title page learns its context from `page.session.store` `title_ctx` (set in `views/home/explore_view.py` line 270, for example), which says nothing about where the user came from.
-
-**Goal:** an add made on a title page that was opened from a list row, or from a review, sends where it came from. Every other add sends no source.
+**Why:** the Tastemaker badge counts people who added a title after seeing it in somebody's list or review, and nothing
+says where an add came from. The server doesn't take it yet: renar-backend's item 99 adds `added_from` to `POST /media`.
+**Goal:** an add made on a page that was opened from a list says which list. Every other add says nothing.
 
 ### Behaviour
-- Opened from a list: a tap on a title row in `list_detail_view` (`views/library/lists_view.py`) stores `title_ctx` with `"source": {"kind": "list", "id": <list id>}`.
-- Opened from a review: a review shown outside its own title page sets `title_ctx` with `"source": {"kind": "review", "id": <review id>}`. The review surfaces outside a title page are the activity feed (`views/social/social_view.py`). Step 1 of Implementation checks whether the feed shows reviews of other titles; if it does not, no review source exists yet and only the list source ships, and the design-decisions entry says so.
-- The title page reads the source once when it is built, and sends it with the add. Another visit to the same title page with a fresh context has no source unless that context carries one.
-- Adds from Explore, Books search, ISBN entry, Home and the library send no source (the field is absent; the server stores none).
-- The source is recorded at the add. Once a title is in the library, the source is not changed, and a second add of the same title keeps the first one (server rule).
-- The app works against a backend without item 99: the server ignores the field.
+- The source is where this page was opened from: `{"kind": "list", "id": <list>}`. The same title opened from anywhere
+  else later has none.
+- Explore, search, the ISBN, Home and the library send none.
+- A source the server no longer takes (a list made private meanwhile) never costs the add: it is sent again without one.
+- No review sends one yet: the feed (`rust/crates/ui/social/src/feed.rs`) shows what readers did, not their reviews, and
+  a title's own page is no source. When a screen shows reviews of other titles, it sends `{"kind": "review", ...}`.
 
 ### Out of scope
-- The Tastemaker badge itself (renar-backend); a source for adds from the library's own lists.
+- The badge itself, and showing the source to anyone.
 
 ### Implementation
-1. `src/renar_frontend/views/social/social_view.py`: check the feed's review tiles; record the answer in `docs/design-decisions.md`.
-2. `src/renar_frontend/views/library/lists_view.py` `list_detail_view()`: the title row tap stores `title_ctx` with the list source.
-3. `src/renar_frontend/api_params.py`: `AddSource` dataclass (`kind: str`, `id: int`) with `to_payload()` returning `{"kind", "id"}`.
-4. `src/renar_frontend/views/title/title_view.py` (the `add` handler's `payload` dict, near line 1880): read `source` from `title_ctx` when the page is built; add it to the payload as `"added_from"` (the field `POST /media` takes, renar-backend TODO 99) when present.
-5. `src/renar_frontend/views/title/title_route.py` only if the context read needs a helper; keep it under 500 lines.
-6. `src/renar_frontend/views/social/social_view.py` feed row, only if step 1 finds reviews: the review tile stores `title_ctx` with the review source.
-7. No change to `explore_view.py`, `book_section.py` or `isbn_entry.py`: they send no source, and the test below proves it.
+1. `rust/crates/ui/shared/src/nav.rs`: `Opening` carries the source; the rows of a list (item 94) give it.
+2. `NewEntry` in the wire types gets `added_from` (`rust/scripts/wire.py`), left out when there is none.
+3. Where the title's page adds: the source of its `Opening`.
 
 ### Tests
-- `tests/test_title_view.py` (existing): an add from a list-opened title sends `added_from` = `{"kind": "list", "id": <id>}`; the same title opened from Explore sends no `added_from` key; a later visit with no context sends none.
-- `tests/test_lists_view.py` (existing): a title row tap stores `title_ctx` with the list source.
-- `tests/test_add_source.py` (new): `AddSource.to_payload()`; the field is absent when there is no source; a source with an unknown kind is refused before the request.
-- `tests/integration/test_api_live.py` (live backend): `create_media` with a source stores it; a second add keeps the first source.
+- From a list the add has the source; from Explore, and on a second visit, it has none; a refused source is sent again
+  without.
+- `rust/window-tests/journey_shelves.py`: a title added from a saved list, asked of the server's record.
 
 ### Docs
-- `docs/design-decisions.md`: the source rules and the feed answer. Changelog: "Added: titles you add from a list remember that list."
+- `docs/design-decisions.md`: the rule, and why no review sends one. Changelog.
 
 ### Done when
-- [ ] An add from a list-opened title sends its source; adds from other places send none; checked against the dev backend.
-- [ ] The feed answer is written down, and the review source ships or is recorded as not yet possible.
-- [ ] Ruff, the limits test and the full suite pass.
+- [ ] An add from a list says so and every other says nothing, seen against a test server.
+- [ ] `scripts/ci.sh rust` passes.
 
 ## 96. Show Wrapped as swipeable story cards, each shareable as an image
 
-**[Blocking for 1.0]** · Area: Wrapped (frontend half of renar-backend TODO 101)
+**[Blocking for 1.0]** · Area: Stats (`rust/crates/ui/stats/`, `rust/crates/platform/share/`; needs renar-backend
+TODO 101)
 
-**Why:** Renar has no yearly recap. The owner wants TV Time's Wrapped: the year in numbers, shown as cards. The backend builds a stored result per user per year; the app shows it and lets each card be shared as an image.
+**Why:** Renar has no recap of the year. The owner wants one like TV Time's Wrapped: the year in numbers, as cards. The
+server will compute and keep each year's (renar-backend's item 101, not built yet); the app shows it.
+**Goal:** Stats has "Your {year} Wrapped", whose cards fill the screen, are swiped, and are shared one by one as pictures
+that carry nobody else's name.
 
-**Goal:** a Wrapped entry on Stats, with the December preview (January to November) and the full year from 1 January. The cards swipe full-screen, and each card can be shared as an image that carries no other user's name.
-
-**Dates (decided):** the first Wrapped is for 2027. Its preview opens on 1 December 2027 and covers January to November 2027; the full year opens on 1 January 2028. The entry on Stats shows from 1 December until the next preview.
+**Dates (decided):** the first is for 2027. Its preview, January to November, opens on 1 December 2027, and the whole
+year on 1 January 2028. The entry shows from 1 December until the next preview.
 
 ### Behaviour
-- Who gets it: a reader with a watch in at least 10 of the 12 months (the owner, 2026-12-27). It opens from Stats, and also from the badge All year round: that one needs all 12 months, so whoever has it has that year's Wrapped. The badge up close gets a "See your {year} Wrapped" button, on the reader's own badge only (Wrapped is private), and only for a year that has a Wrapped they may open.
-- Stats overview (`views/stats/stats_view.py`, `stats_view()`): a card above the first `nav_link_row` titled "Your {year} Wrapped". Its subtitle is "Preview: January to November" in December and "Full year" from 1 January. Hidden before the first Wrapped exists.
-- The year is the viewer's local year (the device clock, `api.client_utc_offset()`). On web the clock is the server's until backlog B68 (browser offset) is done, so a web visitor may see the year on the server's clock; this is stated in the release notes.
-- Data: `GET /wrapped/{year}` (renar-backend TODO 101), on `page.run_thread`, with `loading_row(page)` while it loads and `failure_with_retry` on failure.
-- Cards, in order: (1) year and total minutes watched; (2) episodes, films and books; (3) busiest month; (4) busiest weekday and hour; (5) top five shows and films by minutes; (6) top genres (in the reader's language, `Words::genre`); (7) top actors by minutes of their titles; (8) longest binge and longest streak of days; (9) first and last watch of the year; (10) platforms as percentages and screens (phone, TV, cinema); (11) ratings: the average, the highest-rated new show, and against the community's; (12) new, finished and dropped shows; (13) badges earned in the year; (14) rank as "Top {p}%" only, no names.
-- A year with nothing watched shows one card: "Nothing watched in {year} yet".
-- Swipe: a horizontal drag (`ft.GestureDetector` `on_horizontal_drag_end`) moves forward or back, using the same velocity threshold as `on_swipe_end` in `views/title/episode_nav.py`. A tap in the right or left third moves forward or back (mouse and web). The first card has no back, the last no forward. A dot row shows position, "{n} of {total}".
-- Full screen: route `/wrapped`, a back button (`back_button` in `views/ui.py`), and the safe area kept clear of the system bars.
-- Share: each card has a "Share" button. It renders a PNG (`share_wrapped.py`, new, with the PIL helpers in `share_canvas.py`) and hands it to the share sheet through a new `share_wrapped_card(page, card)` in `share.py`, beside `share_title_card`. The file is written with `share_files._new_card_path("wrapped")`.
-- No other user's name on any image: the builder takes only the card's data, which the server sends without user fields for other people, and it never receives a username. Rank is the number only.
-- Light and dark: the full-screen view follows the app's look; the share image uses its own colours (item 97 adds the choice; this item ships the default).
+- Who gets it: a reader with a watch in at least 10 of the 12 months (the owner, 2026-12-27). It also opens from the
+  reader's own All year round badge: "See your {year} Wrapped" on the badge up close, only for a year they may open.
+- The entry is above the rows of Stats. Under its name: "Preview: January to November" in December, "Full year" after.
+  The year is the device's.
+- Cards, in order: (1) year and minutes; (2) episodes, films and books; (3) busiest month; (4) busiest weekday and hour;
+  (5) the five series and films with most minutes; (6) genres, in the reader's language; (7) actors by minutes; (8) the
+  longest binge and the longest run of days; (9) first and last watch; (10) platforms and screens, as percentages;
+  (11) grades: the average, the best new series, and against everybody's; (12) series begun, finished and dropped;
+  (13) badges earned; (14) the rank as "Top {p}%" alone.
+- A card whose part of the answer is empty is left out. A year with nothing says "Nothing watched in {year} yet".
+- Swiping, pressing the right or left third, and the arrow keys go on and back; the first has no back and the last no
+  forward. Dots say where one is. The system's bars stay clear, and Back leaves.
+- "Share" makes a picture of the card and hands it on as every other. Its maker is given the card's data only, which has
+  no other reader's name.
+- The screen follows the app's look; the picture has its own colours (item 97 adds a choice).
 
 ### Out of scope
-- Card themes and past years (item 97).
+- Card styles and past years (item 97).
 
 ### Implementation
-1. `src/renar_frontend/api_client.py`: `wrapped(year)` (GET `/wrapped/{year}`). Add it to the snapshot.
-2. `src/renar_frontend/views/stats/wrapped_entry.py` (new): `wrapped_entry(page, api, today)` returns the Stats card, hidden before 1 December of the first Wrapped year.
-3. `src/renar_frontend/views/stats/stats_view.py` `stats_view()`: insert the card above the first `nav_link_row`.
-4. `src/renar_frontend/views/stats/wrapped_cards.py` (new): one function per card that returns its title and rows from the payload; each under 40 lines.
-5. `src/renar_frontend/views/stats/wrapped_swipe.py` (new): the swipe and tap handling, with the velocity threshold from `episode_nav.py`.
-6. `src/renar_frontend/views/stats/wrapped_view.py` (new): `wrapped_view(page, api)`, route `/wrapped`, reads `wrapped_ctx` for the year.
-7. `src/renar_frontend/main.py` `_account_routes()`: `/wrapped`, lazy import, beside the Stats routes.
-8. `src/renar_frontend/share_wrapped.py` (new): `build_wrapped_card(card) -> Path` with the PIL helpers from `share_canvas.py`, text from `share_text.py`, colours from `share_palette.py`.
-9. `src/renar_frontend/share.py`: `share_wrapped_card(page, card)` through `_do_share`.
-10. `src/renar_frontend/i18n/translations.py`: "Your {year} Wrapped", "Preview: January to November", "Full year", "Share", "Top {p}%", "Nothing watched in {year} yet", "{n} of {total}", the card titles, in GL, PT, ES and EO.
-11. Locale size snapshot, `ruff`, `metadata` as in item 91.
+1. `rust/crates/platform/api/src/calls/numbers.rs`: `GET /wrapped/{year}` and `GET /wrapped/years`, with their types from
+   `rust/scripts/wire.py`.
+2. `rust/crates/ui/stats/src/wrapped/` (new): the entry and its dates, the cards' words, the swiping (its threshold as in
+   `rust/crates/ui/title/src/episode/steps.rs`), and the screen, a `Screen` of its own.
+3. `rust/crates/platform/share/src/wrapped_card.rs` (new), beside `grid_card.rs`.
+4. `rust/crates/ui/stats/src/badges/detail.rs`: the badge's button.
+5. The texts in every language (`rust/scripts/texts.py`).
 
 ### Tests
-- `tests/test_wrapped_entry.py` (new): hidden on 30 November; "Preview: January to November" on 1 December; "Full year" on 1 January; the year comes from the local clock.
-- `tests/test_wrapped_swipe.py` (new): a fast left drag moves forward, a fast right drag moves back; a slow drag does nothing; the first card has no back and the last no forward; a tap in the right third moves forward.
-- `tests/test_wrapped_cards.py` (new): each card's text from a fixture payload; the empty-year card; the rank card shows a number and no name.
-- `tests/test_share_wrapped.py` (new): the image size; the builder's list of drawn strings never contains the seeded invented username; the pixel check follows `tests/test_share_card_pixels.py`.
-- `tests/integration/test_e2e_stats.py` (live backend): a seeded year, Stats shows the card, a swipe reaches card 5, and Share writes a PNG.
-- `tests/integration/test_visual_stats.py` (web): the first card and one share image, light and dark; baselines reviewed for private data.
-- Android, by hand on the shared emulator with `ANDROID_SERIAL` pinned: swipe through all cards and share one image.
+- The entry on 30 November, 1 December and 1 January; a slow drag that goes nowhere; the ends; an empty year; each card's
+  words. The picture's texts never hold a made-up name put into the answer.
+- `rust/window-tests/`: a year is opened, swiped and shared.
+- On a phone: swiped to the end and shared, in light and in dark.
 
 ### Docs
-- `docs/design-decisions.md`, Stats section: the preview and full dates, and that share images carry no user names. `docs/user-guide.md`: one line. Changelog: "Added: Wrapped, your year in cards, from 1 December (preview) and 1 January (full year)."
+- `docs/design-decisions.md`: the dates, and that no picture names anybody. `docs/user-guide.md`: a line. Changelog.
 
 ### Done when
-- [ ] The entry shows and changes on the right dates; each card swipes and shares; no share image holds a user's name.
-- [ ] The web and Android checks pass in both looks.
-- [ ] Locale completeness and the suite pass.
-- [ ] Ruff, the limits test and the full suite pass.
+- [ ] The entry comes and changes on its days, every card swipes and shares, and no picture has a reader's name.
+- [ ] Every language is complete, both looks were seen on Windows and on a phone, and `scripts/ci.sh rust` passes.
 
 ## 97. Add premium Wrapped extras: card themes and past years
 
-**[Blocking for 1.0]** · Area: Wrapped (frontend half of renar-backend TODO 101)
+**[Blocking for 1.0]** · Area: Stats (after item 96; needs renar-backend TODO 101)
 
-**Why:** the owner's premium extras for Wrapped: card themes for the share images, and past years' Wrapped. Free users see the latest year only, with the default theme.
-
-**Goal:** premium users pick a card theme for their share images and open any past year's Wrapped. Free users keep the default theme and the latest year; the rest are visible and locked.
+**Why:** the owner's premium extras for Wrapped: styles for the pictures, and past years.
+**Goal:** premium readers pick the style of their pictures and open any past year. The others keep the first style and
+the latest year, and see the rest locked.
 
 ### Behaviour
-- Four themes, defined in `share_wrapped.py` as `WRAPPED_THEMES` (a `WrappedTheme` dataclass with `key`, `background`, `text`, `accent`):
-  - Night (free, the default): background `#15171c`, text `#f2efe6`, accent `#d8b25c`.
-  - Paper: background `#f4efe3`, text `#1d1b16`, accent `#8a3b12`.
-  - Tyrian: background from `_TYRIAN_PURPLE` in `share_palette.py`, text `#f2efe6`, accent `#e7c9ff`.
-  - Amber: background `#1a1206`, text `#fff4dc`, accent `#ffb000`.
-- Every theme's text reaches 4.5:1 against its background (design decisions: "Text colours reach 4.5:1 in every theme"); a test computes the ratio.
-- Theme picker: the last card of the Wrapped swipe, "Card style", shows four swatch buttons in a row. The selected swatch has a check. Free users see Night selected and the other three dimmed (opacity 0.4) with a lock; a line, "Premium unlocks the other card styles and past Wrapped years.", with `locked_premium_icon()` opens `/premium` when tapped.
-- Premium: a tap on a swatch applies it at once and saves it to the account (`set_wrapped_theme`). A failed save puts the old swatch back and shows the error through `make_notifier`. Taps while a save runs are ignored.
-- A premium account whose premium lapses gets Night back from the server; the stored choice stays.
-- The theme changes the share images only. The in-app cards follow the app's light or dark look, as in item 96.
-- Past years: the Stats overview gets a "Past Wrapped" card (below "Your {year} Wrapped") that lists every year with a Wrapped, from `GET /wrapped/years` (renar-backend TODO 101). Free: the latest year opens; older years show dimmed with the lock and the premium line. Premium: every year opens `/wrapped` with `wrapped_ctx` `{"year": Y}`.
-- Light and dark for every in-app part of this.
+- Four styles:
+  - Night (everybody's, the first): ground `#15171c`, text `#f2efe6`, accent `#d8b25c`.
+  - Paper: ground `#f4efe3`, text `#1d1b16`, accent `#8a3b12`.
+  - Tyrian: ground the purple of `rust/crates/platform/share/src/palette.rs`, text `#f2efe6`, accent `#e7c9ff`.
+  - Amber: ground `#1a1206`, text `#fff4dc`, accent `#ffb000`.
+- Every text reaches 4.5:1 on its ground; a test measures it.
+- "Card style" is Wrapped's last card: four samples, the picked one with a tick. A press picks and saves it at once
+  (`PUT /wrapped/theme`), and a failed save goes back and says so. Without premium three are dimmed, with a lock and
+  "Premium unlocks the other card styles and past Wrapped years.", which opens Premium.
+- When premium ends the server answers Night, and keeps what was picked.
+- "Past Wrapped" in Stats lists the years of `GET /wrapped/years`. Without premium only the latest opens.
+- The style is the pictures' alone; the screen follows the app's look.
 
 ### Out of scope
-- The base Wrapped (item 96); a theme chooser outside Wrapped.
+- Styles for other pictures.
 
 ### Implementation
-1. `src/renar_frontend/share_wrapped.py`: `WRAPPED_THEMES` and `WrappedTheme`; `build_wrapped_card(card, theme)` takes the theme from item 96's builder.
-2. `src/renar_frontend/api_client.py`: `wrapped_years()` (GET `/wrapped/years`) and `set_wrapped_theme(theme_key)` (PUT `/wrapped/theme`, premium only). Add them to the snapshot.
-3. `src/renar_frontend/views/stats/wrapped_themes.py` (new): `theme_row(page, api, current, on_pick)`, the four swatches and the locked state.
-4. `src/renar_frontend/views/stats/wrapped_view.py`: the theme row as the last card; reads the year from `wrapped_ctx`.
-5. `src/renar_frontend/views/stats/wrapped_entry.py`: the "Past Wrapped" card with the year rows; locked rows for free users.
-6. `src/renar_frontend/views/stats/stats_view.py` `stats_view()`: insert the "Past Wrapped" card.
-7. `src/renar_frontend/i18n/translations.py`: "Night", "Paper", "Tyrian", "Amber", "Card style", "Past Wrapped", "Premium unlocks the other card styles and past Wrapped years.", in GL, PT, ES and EO.
-8. Locale size snapshot, `ruff`, `metadata` as in item 91.
-
-### Tests
-- `tests/test_wrapped_themes.py` (new): every theme's text contrast is at least 4.5:1; a free account can select only Night; a premium tap saves once; a failed save restores the old swatch and shows the error.
-- `tests/test_wrapped_past_years.py` (new): a free account opens the latest year and the others are locked; a premium account opens every year; `wrapped_ctx` carries the chosen year.
-- `tests/test_share_wrapped.py` (extended): each theme gives a different image and no image holds a username.
-- `tests/integration/test_e2e_premium.py` (live backend): a premium account picks Paper and the next share image uses it; a free account gets the locked line.
-- `tests/integration/test_visual_stats.py` (web): the theme row and the Past Wrapped card, light and dark; one share image per theme, baselines reviewed.
-
-### Docs
-- `docs/design-decisions.md`: the four themes, their contrast values, and which parts are premium. Changelog: "Added (Premium): Wrapped card styles and past years."
-
-### Done when
-- [ ] A premium account's chosen style shows on the next share image; a free account sees Night and the locked themes.
-- [ ] Every theme passes the 4.5:1 check; the past-years rules hold for free and premium.
-- [ ] Locale completeness and the suite pass; both looks are checked.
-- [ ] Ruff, the limits test and the full suite pass.
-
-## 98. Draw and name the history badges, the book-against-film ones among them
-
-**[Blocking for 1.0]** · Area: Badges (frontend half of renar-backend TODO 96)
-
-**Why:** the shelf, the badge screen and the card exist (`badges.py`, `branding/badge_art.py`, `views/profile/badge_shelf.py`), but the badges renar-backend item 96 adds (Long haul, Faithful, The Book Was Better, Actually the Movie Was Better, Why Not Both?, Big screen, Opening week, World tour) have no name, reason or drawing in the app: they would show their code in words and a plain medal.
-**Goal:** each of them reads and looks as finished as the live badges.
-
-### Behaviour
-- The Book Was Better, Actually the Movie Was Better and Why Not Both? are original drawings that refer to the meme, never a copied meme image. The Book Was Better: a smug open book wearing a small crown, side-eyeing a film clapperboard. Actually the Movie Was Better: the same drawing flipped, the clapperboard wears the crown. Why Not Both?: they share one crown.
-- Their names keep the joke in every language, not a literal rendering. The reason names the book, the adaptation and the two grades, from the server's facts.
-- The other five look like the live ones (`rust/crates/ui/stats/src/badges/art.rs`): the poster of their title in the hexagon, or a drawing when they aren't about one, and a sign of their own.
-
-### Implementation
-1. `src/renar_frontend/assets/award_<code>.svg`, one per badge not about one title (100 x 100, filled to the edges, nothing that matters in the corners the hexagon cuts nor in the lowest quarter, where the sign is; no text), and the code in `DRAWN` (`branding/badge_art.py`).
-2. `src/renar_frontend/badges.py`: `NAMES` and `_REASONS`; the grades of the book badges need the fields item 96 adds to the answer.
-3. `src/renar_frontend/i18n/translations.py`: every new name and sentence in GL, PT, ES and EO, then the locale size snapshot.
-
-### Tests
-- `tests/test_badges.py`: each name and reason, translated in every table. `tests/test_badge_shelf.py` already checks that every drawing exists.
-- The drawings looked at by eye at 20, 48 and 128 px, on a light and a dark background.
-
-### Docs
-- Changelog: one line naming the new badges.
-
-### Done when
-- [ ] No badge of the backend's catalog falls back to the medal or to its code.
-- [ ] The flipped twin is the same drawing, and the names keep the joke in every language.
-- [ ] Ruff, the limits test and the full suite pass.
-
-## 100. Show a series' grades as a grid of seasons and episodes
-
-**[Blocking for 1.0]** · Area: Title page (Rust app only, `rust/`, branch `rust-slice`)
-
-**Why:** the owner wants the whole of a series at a glance, as Series Graph (seriesgraph.com) draws it, with Renar's own colours. Renar has part of it, but hidden: the season header's grid button only shares an image, with a row per season ("Episode grade grid" in `docs/design-decisions.md`).
-**Done on 2026-12-27** (branch `combined-1-0`): the view, the sources and the image. Renar has no rule that hides
-episodes the reader hasn't seen, so nothing is hidden. Left: the owner sees the pictures; then this item goes.
-
-**Goal:** a view in the app, easy to find from the series' page, with a column per season and a row per episode, each cell coloured by its grade; and the same grid as one image to share.
-
-### Behaviour
-- The view opens from the series' page, from a button people see without opening a season.
-- Seasons are columns and episodes are rows, in the view and in the image. The season numbers and the episode numbers stay in sight while it scrolls. It works on a phone with many seasons (30) and with very long ones (100 episodes).
-- The reader picks whose grades it shows: Mine (only for a series of their library), Renar's (at first) or Metagrades: the mean of the sources that grade the episode, one vote per source, without the reader's own.
-- The sources are one list in one place. A new one is one entry there, and the metagrades take it in by themselves.
-- A cell without a grade stays empty. When most are empty, the view offers to change to the metagrades; it never changes by itself.
-- A cell opens its episode.
-- Grades and names of episodes the reader hasn't seen are hidden wherever Renar hides them elsewhere, by the same rule.
-- The grade is written in the cell, so colour is never the only sign. It is readable in every theme, light and dark.
-- "Share" opens the share sheet on the same grid as one image, with the source it shows.
-
-### Out of scope
-- IMDb's grades. Its free data is for personal, non-commercial use only (https://developer.imdb.com/non-commercial-datasets), which has to be checked against Renar's premium plan first. Neither IMDb nor Series Graph is scraped.
-- The Flet app, which only gets fixes.
-
-### Implementation
-1. `rust/crates/ui/title/src/share.rs`: `GradeSource` becomes the list of sources with the metagrades, used by the view and the image.
-2. A new screen in `rust/crates/ui/title/src/`, opened from the series' page. Seasons load four at a time, as today.
-3. `rust/crates/platform/share/src/grid_card.rs` and `grid.rs`: seasons as columns; the cell's size comes from the longest season and the number of seasons.
+1. `rust/crates/platform/share/src/wrapped_card.rs`: the styles, one list; their keys are the ones the server takes.
+2. `rust/crates/platform/api/src/calls/numbers.rs`: `PUT /wrapped/theme`.
+3. `rust/crates/ui/stats/src/wrapped/`: the last card and the past years, locked with `LockedRow` (`pieces.rs`).
 4. The texts in every language (`rust/scripts/texts.py`).
 
 ### Tests
-- The metagrades with none, one and several sources, and with a new source added to the list.
-- The offer to change to the metagrades: at most half empty, more than half empty, and the metagrades just as empty.
-- The image with 1 and 30 seasons, and with 1 and 100 episodes; an unseen episode where spoilers are hidden.
+- The contrast of each style; without premium only Night and the latest year; one save per press and a failed one undone;
+  a different picture for each style.
+- `rust/window-tests/`: a premium reader picks Paper, and the server holds it.
 
 ### Docs
-- `docs/design-decisions.md`, "Episode grade grid": the new layout, the sources and how to add one. `docs/user-guide.md`: one line. Changelog: one line.
+- `docs/design-decisions.md`: the styles and what is premium. `docs/user-guide.md`: a line. Changelog.
 
 ### Done when
-- [ ] The view is found from the series' page without a hint, and works on a phone with 30 seasons and with 100 episodes.
-- [ ] The owner has seen pictures of the view and of the image, light and dark, before it is released.
-- [ ] The lint and the full suite pass.
+- [ ] The picked style is on the next picture, and without premium the rest is locked.
+- [ ] Every language is complete, both looks were seen, and `scripts/ci.sh rust` passes.
+
+## 98. Draw and name the history badges, the book-against-film ones among them
+
+**[Blocking for 1.0]** · Area: Badges (`rust/crates/ui/stats/src/badges/`; goes out before renar-backend TODO 96 awards
+them)
+
+**Why:** the server's item 96 will award eight badges the app doesn't know: Long haul, Faithful, The Book Was Better,
+Actually the Movie Was Better, Why Not Both?, Big screen, Opening week and World tour. A badge it doesn't know shows its
+code as a name, no reason, and the title's poster or a plain medal.
+**Goal:** each of them reads and looks as finished as the ones there are.
+
+### Behaviour
+- The Book Was Better, Actually the Movie Was Better and Why Not Both? are drawings of our own that nod to the meme, never
+  a copy of its picture. The first: a smug open book with a small crown, looking askance at a clapperboard. The second:
+  the same drawing turned round, with the crown on the clapperboard. The third: they share one crown.
+- Their names keep the joke in each language instead of translating it. The reason names the book, the adaptation and the
+  two grades, from what the server says.
+- The other five look like the live ones (`art.rs`): the poster of their title in the hexagon, or a drawing when they
+  aren't about one, and a sign of their own.
+- Long haul and Faithful are about one series; the rest go under "Milestones" (`Kind::of` in `kinds.rs`).
+
+### Out of scope
+- Awarding them, and Visionary (renar-backend TODO 97).
+
+### Implementation
+1. `rust/crates/ui/stats/src/art/<code>.svg` for each badge that isn't about one title: 100 x 100, filled to the edges,
+   nothing that matters in the corners the hexagon cuts nor in the lowest quarter, where the sign is, and no text.
+2. `badges/art.rs`: `drawing` and `sign`. `badges/words.rs`: `name` and `sentences`; the book badges' grades need the
+   fields renar-backend's item 96 adds.
+3. The texts in every language (`rust/scripts/texts.py`).
+
+### Tests
+- `badges/words.rs` and `badges/art.rs`: every code has a name, a reason and a sign, and a drawing or a title.
+- The drawings looked at at 20, 48 and 128 px, on light and on dark.
+
+### Docs
+- Changelog: a line that names them.
+
+### Done when
+- [ ] No badge of the server's catalogue falls back to its code or to the medal.
+- [ ] The turned one is the same drawing, and the names keep the joke in every language.
+- [ ] `scripts/ci.sh rust` passes.
+
+## 100. Show a series' grades as a grid of seasons and episodes
+
+**[Pending manual review]** · Area: A series' page (`rust/crates/ui/title/src/grades.rs`,
+`rust/crates/platform/share/src/grid_card.rs`)
+
+**Why:** the grid, its sources and its picture are built and on the changelog of 0.32.0. The owner wanted to see them
+before they are released.
+**Goal:** the owner has seen them.
+
+### Behaviour
+- As built: `docs/design-decisions.md`, "Episode grade grid".
+
+### Out of scope
+- IMDb's grades. Its free data is for personal, non-commercial use only
+  (https://developer.imdb.com/non-commercial-datasets), which has to be held against Renar's premium plan first. Neither
+  IMDb nor Series Graph is scraped.
+
+### Implementation
+1. Show the owner the view and the picture, in light and in dark: a short series, one of 30 seasons and one of 100
+   episodes, on a phone.
+
+### Tests
+- `rust/crates/platform/share/src/grid.rs` and `rust/window-tests/journey_series.py` have them.
+
+### Docs
+- None.
+
+### Done when
+- [ ] The owner has seen the pictures.
 
 ## 101. Share a title through one sheet, with a link that opens it
 
-**[Blocking for 1.0]** · Area: Sharing (Rust app only, `rust/`, branch `rust-slice`; the page needs the server and renar.app)
+**[Pending manual review]** · Area: Sharing (`rust/crates/ui/share/`; the page is the server's and renar.app's)
 
-**Why:** sharing sends one image, always with the header picture, and nothing leads back to Renar. The owner wants to choose what is sent without making sharing slower, and a link so that people find Renar.
-**Done on 2026-12-27** (branch `combined-1-0`; the page on renar-backend's branch `title-page`): the sheet and what it
-remembers, the card without the header, the address on the picture and beside it, the public page, the website's two
-files (`landing/_redirects`, `landing/.well-known/assetlinks.json`) and, on Android, links opening the app. Nothing of it
-is live. Left, in this order, each with the owner's yes:
-1. Update the server, so that `https://api.renar.app/t/<id>` answers.
-2. Publish the website (`docs/development.md`, "Publish the website") and open `https://renar.app/t/<id>` in a browser.
-3. Release the app; on a phone, `adb shell pm get-app-links app.renar` says `verified` for renar.app, and a link sent in a
-   chat shows the poster and opens the title.
-
-**Goal:** Share opens one small sheet, set as the last time, so one more tap sends it; and the link opens the title for anyone.
+**Why:** the sheet, the link beside the picture and on it, the public page and the opening of links on Android are built.
+None of it is live, and a link sent before the page is there leads nowhere.
+**Goal:** a link opens the title in Renar where it is installed, and its public page anywhere else.
 
 ### Behaviour
-- The sheet shows a preview and: Picture (Poster, With header, None), Link to Renar (on at first), Title in (the app's language, Original, More), and the Share button. The first time it is Poster, with the link, in the app's language.
-- It remembers the choices on the device. A language picked under More is for that time only.
-- None with the link off can't be shared: turning one off then turns the other on.
-- With Renar installed the link opens the title in the app. Without it, a public page anyone can see without an account shows the poster, the description and a button to get Renar. Chats show the poster and the name as the link's preview.
-- Where an app takes the picture without the text, the link is also on the picture as a short address.
-- The page says nothing about who shared it.
+- As built: `docs/user-guide.md`, "Sharing".
 
 ### Out of scope
-- Comments, reviews and Wrapped keep their own images; they can use the sheet later.
+- Comments, reviews and Wrapped keep their own pictures; they can use the sheet later.
 
 ### Implementation
-1. The three steps above.
+Each step with the owner's yes, in this order:
+1. Update the server, so that `https://api.renar.app/t/<id>` answers.
+2. Publish the website (`docs/development.md`, "Publish the website") and open `https://renar.app/t/<id>` in a browser.
+3. Release the app. On a phone, `adb shell pm get-app-links app.renar` says `verified` for renar.app.
+4. Send a link in a chat, to a phone with Renar and to one without.
 
 ### Tests
-- What is remembered and what isn't; the sheet's rules; the card with and without header; the title in each language, and without a translation.
-- The page: an unknown title, a removed one, a book, a film and a series, and a title with markup in its name.
-- A link opened with and without the app, on the test phone.
+- `rust/crates/ui/share/src/` and `rust/packaging/tests/test_packaging_links.py` have them.
 
 ### Docs
-- `docs/design-decisions.md`: why one sheet that remembers, and why a public page. `docs/user-guide.md`: a short section. Changelog.
+- None.
 
 ### Done when
-- [ ] Sharing as the last time takes two taps.
-- [ ] A link sent to a phone without Renar shows the title, and one with Renar opens it in the app.
-- [ ] The lint and the full suite pass, and the owner agreed to publish the page.
+- [ ] The chat shows the poster and the name, a phone without Renar shows the page, and one with it opens the title.

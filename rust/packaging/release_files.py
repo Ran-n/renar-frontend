@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.921239
-Revised: 2026/12/25 13:52:31.921239
+Revised: 2026/12/28 05:34:29.557800
 
 What every release file gets beside it: a BLAKE3 checksum (`<file>.b3`, b3sum's format, so `b3sum --check` reads it)
 and a signature in minisign's format (`<file>.minisig`, by `renar-sign`), whose trusted comment is the statement the
@@ -64,6 +64,13 @@ def release_key(named: Path | None = None) -> Path:
     return chosen
 
 
+def verify(paths: list[Path]) -> None:
+    """Checks each file's `.minisig` against the file and the keys built into the app, as an installed copy does."""
+    done = subprocess.run([*tool(), "verify", *(str(path.resolve()) for path in paths)], cwd=ROOT, check=False)
+    if done.returncode != 0:
+        raise SystemExit("a release signature doesn't hold: publish nothing")
+
+
 def sign(paths: list[Path], key: Path) -> None:
     """`<file>.minisig` beside each of `paths`, then each checked against the keys built into the app."""
     names = [str(path.resolve()) for path in paths]
@@ -75,7 +82,7 @@ def sign(paths: list[Path], key: Path) -> None:
         raise SystemExit("gpg couldn't decrypt the signing key without a prompt: stop and fix the GPG key")
     if signed.returncode != 0:
         raise SystemExit("renar-sign refused to sign")
-    subprocess.run([*tool(), "verify", *names], cwd=ROOT, check=True)
+    verify(paths)
     _log.info("signed %d files", len(paths))
 
 

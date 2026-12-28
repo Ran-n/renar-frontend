@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 14:19:26.813523
-#+ Revised: 	2026/12/25 14:19:26.813523
+#+ Revised: 	2026/12/28 05:34:25.872231
 # ------------------------------------------------------------------------------
 
 # A tag vX.Y.Z builds the Windows installer and portable zip and drafts the release "Renar X.Y.Z" with them,
@@ -10,17 +10,21 @@
 # come here: the maintainer signs the drafted files, builds and signs the Android files, and publishes
 # (docs/development.md, "Releasing"). Every action is pinned to a commit (its tag beside it). The job that builds
 # can't write a release, and the one that writes it runs no code from the repository.
+# Before the draft, the built installer is installed over a released one and uninstalled, for one user and for all.
+# Started by hand (gh workflow run release.yml --ref <branch>) it builds and tries the same, and attests and drafts nothing.
 name: release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions: {}  # each job names what it needs
 
 env:
   DX: "0.7.10"      # dioxus-cli, at the dioxus crate's version
   B3SUM: "1.8.9"    # pinned b3sum, the checksums' independent check
+  OLD: "0.31.1"     # the released version that the new installer is tried over
   FILES: "4"        # the installer, the zip and their .b3; 6 with the copy for the Flet copies' updater (--old-updater-copy)
 
 jobs:
@@ -33,9 +37,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      # the server the release talks to, compiled in; a repository variable, so a fork builds against its own
-      RENAR_BUILD_API_URL: ${{ vars.RENAR_BUILD_API_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
@@ -47,7 +48,10 @@ jobs:
       - name: the packaging scripts' own packages (checksums)
         run: uv venv && uv pip install "blake3>=1.0.11"
       - name: the tag names the workspace version, and CHANGELOG.md has its section
-        run: uv run --no-project python rust/packaging/release_notes.py "$GITHUB_REF_NAME" notes.md
+        run: |
+          tag="$GITHUB_REF_NAME"
+          [[ "$GITHUB_EVENT_NAME" == push ]] || tag="v$(uv run --no-project python rust/packaging/stamps.py version)"
+          uv run --no-project python rust/packaging/release_notes.py "$tag" notes.md
       - name: the Rust toolchain
         run: |
           rustup toolchain install stable --profile minimal
@@ -60,15 +64,17 @@ jobs:
       - run: choco install innosetup --version 6.7.1 --no-progress -y  # pinned: the runner image has it already
       - name: build the zip, then the installer around the same program (path-checked, checksummed; signed later, by hand)
         run: |
-          uv run --no-project python rust/packaging/windows/portable.py --trial
-          uv run --no-project python rust/packaging/windows/build_installer.py --trial \
+          uv run --no-project python rust/packaging/windows/portable.py --unsigned
+          uv run --no-project python rust/packaging/windows/build_installer.py --unsigned \
             --exe rust/target/dx/renar-rust/release/windows/app/renar-rust.exe
       - name: the checksums hold and the file count is right
         run: |
           cd rust/dist
-          b3sum --check *.b3
-          test "$(ls | wc -l)" -eq "$FILES" || { ls; echo "expected $FILES files"; exit 1; }
+          b3sum --check ./*.b3
+          made=(*)
+          test "${#made[@]}" -eq "$FILES" || { echo "expected $FILES files: ${made[*]}"; exit 1; }
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4
+        if: github.event_name == 'push'  # only a release's files: publish_forges.py trusts what is attested
         with:
           subject-path: |
             rust/dist/*.zip
@@ -83,8 +89,55 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  draft:
+  installs:
     needs: windows
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      attestations: read  # who built the released installer
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - name: the released version's own checkout, whose tool checks that version's signatures
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          ref: v${{ env.OLD }}
+          path: old
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release
+          path: new
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.10.9"
+          python-version: "3.14"
+      - name: the Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: the released installer, checked by its attestation and its release signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          setup="renar-$OLD-windows-x86_64-setup.exe"
+          gh release download "v$OLD" -R "$GITHUB_REPOSITORY" --dir released -p "$setup" -p "$setup.minisig"
+          gh attestation verify "released/$setup" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          setup="$PWD/released/$setup"
+          cd old/rust && cargo run -q --locked -p renar-sign -- verify "$(cygpath -m "$setup")"
+      - name: install, upgrade and uninstall, for one user and for all of them
+        run: |
+          uv run --no-project python rust/packaging/windows/try_installs.py \
+            --old "released/renar-$OLD-windows-x86_64-setup.exe" --new new/rust/dist/*-setup.exe
+
+  draft:
+    needs: [windows, installs]
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write  # the draft release and its files
@@ -97,5 +150,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          test "$(ls rust/dist | wc -l)" -eq "$FILES" || { ls rust/dist; echo "expected $FILES files"; exit 1; }
+          made=(rust/dist/*)
+          test "${#made[@]}" -eq "$FILES" || { echo "expected $FILES files: ${made[*]}"; exit 1; }
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Renar ${GITHUB_REF_NAME#v}" --notes-file notes.md rust/dist/*

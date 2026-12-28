@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:33.075715
-Revised: 2026/12/27 20:32:08.272410
+Revised: 2026/12/28 05:34:29.651176
 
 What every release build has compiled in, and the one place its version comes from.
 
@@ -11,7 +11,7 @@ and every script takes it from here, for file names, Android's build number and 
 
 The stamps reach the compiler as environment variables, which the app reads with `option_env!`:
 
-    RENAR_API_URL         the server, from RENAR_BUILD_API_URL as the Flet build took it; https only
+    RENAR_API_URL         the server: PRODUCTION; another https one, named in RENAR_BUILD_API_URL, only for a trial
     RENAR_BUILD_CHANNEL   how this copy is handed out: apk, aab or windows (a build without it is "source")
     RENAR_RELEASE_TARGET  which release file is this copy's own: android-<abi>, android-aab, windows-x86_64
     RENAR_BUILD_ID        the short commit, which Profile shows beside the version
@@ -31,6 +31,8 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 API_URL_ENV = "RENAR_BUILD_API_URL"
+# the server every release talks to, written only here. A fork that releases its own copies changes it
+PRODUCTION = "https://api.renar.app"
 # is_local in crates/platform/vault/src/lib.rs takes an app built for one of these for a trial copy
 LOOPBACK = ("localhost", "127.0.0.1", "::1")
 # Flutter's --split-per-abi offsets, which every released APK carries: Android only installs a higher number
@@ -71,11 +73,20 @@ def refuse_no_update(version: str) -> None:
         )
 
 
-def api_url(env: Mapping[str, str]) -> str:
-    """The server a release talks to. Refused unless https: the address is compiled in, and sign-in goes through it."""
+def release_url(env: Mapping[str, str]) -> str:
+    """The server of a release, PRODUCTION: the address is compiled in, so one built for another would sign everybody
+    in there. Naming it in the environment isn't needed, and naming another stops the build."""
+    url = trial_url({**env, API_URL_ENV: env.get(API_URL_ENV, "").strip() or PRODUCTION})
+    if url != PRODUCTION:
+        raise SystemExit(f"{API_URL_ENV} is {url!r}: a release talks to {PRODUCTION}. For another server add --trial")
+    return url
+
+
+def trial_url(env: Mapping[str, str]) -> str:
+    """The server a trial talks to, from the environment. https only: sign-in goes through it."""
     url = env.get(API_URL_ENV, "").strip()
     if not url.lower().startswith("https://"):
-        raise SystemExit(f"a release needs {API_URL_ENV} set to an https:// server address; got {url!r}")
+        raise SystemExit(f"{API_URL_ENV} has to be an https:// server address; got {url!r}")
     if urlsplit(url).hostname in LOOPBACK:
         raise SystemExit(f"{API_URL_ENV} is this computer ({url!r}): the app would take itself for a trial copy")
     if env.get("RENAR_EXTRA_CA"):
@@ -98,11 +109,11 @@ def build_id(root: Path = ROOT) -> str:
     return commit
 
 
-def stamped(env: Mapping[str, str], channel: str, target: str) -> dict[str, str]:
-    """`env` with the four stamps of a `channel` build whose own release file is `target`'s."""
+def stamped(env: Mapping[str, str], server: str, channel: str, target: str) -> dict[str, str]:
+    """`env` with the four stamps of a `channel` build for `server` whose own release file is `target`'s."""
     return {
         **env,
-        "RENAR_API_URL": api_url(env),
+        "RENAR_API_URL": server,
         "RENAR_BUILD_CHANNEL": channel,
         "RENAR_RELEASE_TARGET": target,
         "RENAR_BUILD_ID": build_id(),

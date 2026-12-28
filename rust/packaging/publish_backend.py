@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.569133
-Revised: 2026/12/25 13:52:31.569133
+Revised: 2026/12/28 05:34:29.275571
 
 Uploads the release's per-CPU APKs to a Renar server, which is where every installed Flet copy (and any app asking
 `GET /app-releases/latest`) looks for its update: `POST <ADMIN_PATH>/app-releases` with the platform
@@ -12,14 +12,16 @@ the update.
     python packaging/publish_backend.py [--dist <folder>] [--notes <text>]
 
 The files are dist/renar-<version>-<abi>.apk with their .minisig, as packaging/android/release.py wrote them; nothing
-is built or signed here. The server is RENAR_BUILD_API_URL, https only (plain http only to this computer).
+is built or signed here, but every signature is checked again before anything is sent. The server is
+RENAR_BUILD_API_URL, https only (plain http only to this computer).
 
 The server's ADMIN_API_TOKEN and ADMIN_PATH differ per server and are secret, so they come from the system's
 credential store, service `renar-backend-admin`, keyed by the server's host: `<host>:api_token`, `<host>:admin_path`,
 and for a server behind Cloudflare Access `<host>:cf_access_client_id` and `<host>:cf_access_client_secret` (both or
 neither). The admin path has no default: on a server that renamed it, `/admin` bans the caller.
 
-Publish the server's own release first: phones install the new app at once.
+The last step of a release: the server's own release is live by then, and the forges have this one. Phones install the
+new app at once.
 """
 
 import argparse
@@ -32,7 +34,7 @@ from urllib.parse import urlparse
 import httpx
 import keyring
 import stamps
-from release_files import beside
+from release_files import beside, verify
 
 SERVICE = "renar-backend-admin"
 ABIS = tuple(stamps.OFFSET)
@@ -93,11 +95,12 @@ class Admin:
 
 
 def release_files(dist: Path, version: str) -> dict[str, Path]:
-    """Each ABI's APK in `dist`; stops when one or its signature is missing, before anything is uploaded."""
+    """Each ABI's APK in `dist`; stops when one or its signature is missing or wrong, before anything is uploaded."""
     files = {abi: dist / f"renar-{version}-{abi}.apk" for abi in ABIS}
     missing = [p.name for apk in files.values() for p in (apk, beside(apk, ".minisig")) if not p.is_file()]
     if missing:
         raise SystemExit(f"{dist} lacks {', '.join(missing)}: build and sign the release first")
+    verify(list(files.values()))
     return files
 
 

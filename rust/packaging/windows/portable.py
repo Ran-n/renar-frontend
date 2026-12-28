@@ -2,13 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 14:19:29.234766
-Revised: 2026/12/25 14:33:32.196689
+Revised: 2026/12/28 05:34:29.955211
 
 Builds the Windows release's portable form: the zip Renar has always shipped, searched for build-machine paths, with its
 BLAKE3 checksum and release signature. The installer is build_installer.py's.
 
     python packaging/windows/portable.py [--exe <built exe>] [--out <folder>] [--release-key <file.gpg>]
-                                      [--old-updater-copy] [--trial]
+                                      [--old-updater-copy] [--unsigned] [--trial]
 
 Writes dist/renar-<version>-windows-x86_64-portable.zip (.b3, .minisig). The zip holds the program at its root, with no
 folder around it: unpack it anywhere and open it; nothing is installed. The program keeps the name the Flet releases
@@ -19,7 +19,8 @@ name.
 signature of its own. That is the name the Flet copies' updater (0.28.0 to 0.30.0) looks for in a release; with it
 there, their "Update and restart" swaps their folder for this zip's files and starts PROGRAM.
 
-`--trial` leaves the release signature out, for trying the build.
+`--unsigned` leaves the release signature out: GitHub builds the release, and the maintainer signs it later. `--trial`
+is for trying the build: no signature either, and any https server in RENAR_BUILD_API_URL, not only the production one.
 """
 
 import argparse
@@ -64,9 +65,9 @@ def built_exe() -> Path:
     return target_dir / "dx" / "renar-rust" / "release" / "windows" / "app" / "renar-rust.exe"
 
 
-def build_exe() -> Path:
-    """dx's release build, stamped as the Windows release and with this machine's paths remapped."""
-    env = stamps.stamped(release_env.release_env(), CHANNEL, TARGET)
+def build_exe(server: str) -> Path:
+    """dx's release build for `server`, stamped as the Windows release and with this machine's paths remapped."""
+    env = stamps.stamped(release_env.release_env(), server, CHANNEL, TARGET)
     # the app shows every package's license; the list isn't in the repository
     subprocess.run([sys.executable, ROOT / "scripts" / "licenses.py", "--system", "windows"], check=True)
     command = ["dx", "build", "--platform", "desktop", "--release"]
@@ -103,26 +104,34 @@ def write_zip(files: list[Path], stage: Path, out: Path) -> Path:
     return out
 
 
+def settle(args: argparse.Namespace) -> tuple[str, Path | None]:
+    """The server to build for and the signing key, or None without a signature. Asked for before the long build."""
+    server = (stamps.trial_url if args.trial else stamps.release_url)(os.environ)
+    return server, None if args.trial or args.unsigned else release_key(args.release_key)
+
+
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build the Windows portable zip.")
     parser.add_argument("--exe", type=Path, help="an already built program (skips the build)")
     parser.add_argument("--out", type=Path, default=ROOT / "dist")
     parser.add_argument("--release-key", type=Path, help="the GPG-encrypted signing key (default: RENAR_RELEASE_KEY)")
     parser.add_argument("--old-updater-copy", action="store_true", help="also the name the Flet copies update from")
-    parser.add_argument("--trial", action="store_true", help="no release signature")
+    parser.add_argument("--unsigned", action="store_true", help="no release signature: it is signed later")
+    parser.add_argument("--trial", action="store_true", help="no release signature, any server")
     return parser.parse_args()
 
 
 def main() -> None:
     args = arguments()
     version = stamps.workspace_version()
-    signing_key = None if args.trial else release_key(args.release_key)  # asked for before the long build
-    exe = args.exe or build_exe()
+    server, signing_key = settle(args)
+    exe = args.exe or build_exe(server)
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="renar-portable-") as scratch:
         stage = Path(scratch) / "zip"
         made = [write_zip(staged(exe, stage), stage, args.out / zip_name(version))]
     release_env.check(made[0])  # before it is signed or copied: a leaked path never ships
+    release_env.check_server(made[0], server)
     if args.old_updater_copy:
         made.append(Path(shutil.copyfile(made[0], args.out / old_updater_name(version))))
     finish(made, signing_key)

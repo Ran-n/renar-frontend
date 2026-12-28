@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 04:23:00.851614
++ Revised: 	2026/12/28 05:34:27.215786
 -->
 
 # Design decisions
@@ -934,16 +934,13 @@ anywhere in the working tree — same "empty = disabled" convention as
 `brevo_api_key`/OneSignal's REST key.
 
 **Done, outside this patch's scope:** the upload keystore is generated
-(`keytool -genkeypair`, stored at `renar/secrets/renar-upload.jks`, a
-sibling directory to both repos, never inside either working tree) and
+(`keytool -genkeypair`, never inside a working tree; where: see the
+owner's private notes) and
 `uv run build aab` — not the raw `flet build aab`, which skips
 `_patch_android_signing_config()` entirely and silently produces a
 debug-signed bundle — has been confirmed to produce a correctly
 release-signed `.aab` via `jarsigner -verify -certs`. The Play Console
-developer account is also created ($25 paid). **Still open:** the local
-`.jks` copy has no durable backup outside this one machine yet — losing it
-before that backup exists would permanently block future updates to the
-Play listing.
+developer account is also created ($25 paid).
 
 ### The signup checks the username as it is typed (decided 2026-12-08)
 
@@ -1242,8 +1239,8 @@ release on delete); `tests/test_session_exit.py` (task tracking and cancel, rele
 ### APK updates carry a minisign-format release signature
 
 `uv run build apk --split --publish` signs each APK (`release_sign.py`,
-`uv run renar-sign`) with the signing key, decrypted in memory from
-`~/.release-keys/renar-frontend-release-signing.key.gpg`, and sends the
+`uv run renar-sign`) with the signing key, decrypted in memory from the
+GPG-encrypted file that `RENAR_RELEASE_KEY` names, and sends the
 `.minisig` text as the upload's `signature` field. The app
 (`update_signature.py`) offers an update only when that signature is a
 built-in key's statement of this version, this APK's file name
@@ -1352,12 +1349,12 @@ an installed Python dependency; it is installed non-editable so that folder
 really lands in `site-packages` for `_stage_flutter_extensions()`.
 
 **Play and sideloaded copies can't replace each other.** The APKs and the AAB
-are both signed with the upload key `renar/secrets/renar-upload.jks` (cert
+are both signed with the upload key (cert
 SHA-256 `38e49582e033bfc8f78c18dd7681f249985997651540af8874fbe802a5cb5b15`),
 but Play App Signing re-signs what it delivers with Google's own key. Android
 refuses an update whose signature differs, so moving a phone from one channel
 to the other needs an uninstall, which loses the local data. The first AAB
-uploaded to Play fixes `renar-upload.jks` as the upload key.
+uploaded to Play fixed it as the upload key.
 
 ### The startup update notice is a banner that stays, not a SnackBar
 
@@ -1416,7 +1413,7 @@ So:
   (`apksigner verify --print-certs`;
   `38e49582e033bfc8f78c18dd7681f249985997651540af8874fbe802a5cb5b15`). It also
   needs the release page and the explanation that the app installs only its own
-  signed updates, after checking them. TODO 88 holds the text and the status.
+  signed updates, after checking them. TODO 88 holds the status.
 
 Sources:
 https://developers.google.com/android/play-protect/warning-dev-guidance,
@@ -1444,6 +1441,43 @@ newer release found while one downloads waits for it: the file being written
 belongs to the release it was started for. Old downloads are only cleaned up
 after a check that succeeded, so starting offline never deletes the verified
 APK waiting to be installed.
+
+### Why the app was written again in Rust (decided 2026-12-24)
+
+Flet draws from Python, and the freezes that were measured came from that layer. The rule was written before any number
+existed: Rust passes if its median cold start is at least 30 % shorter, its slowest start beats Flet's fastest, and a tap
+to a title's page takes at most 10 % longer. On a Redmi Note 8 Pro (Android 11), signed in, five starts of each in turns,
+both asking a test server on the PC over USB (`rust/bench/time_apps.py`):
+
+| Median (range) | Flet 0.30.0 | Rust | Rust is |
+|---|---|---|---|
+| Cold start, window opening to the settled Library | 3.07 s (3.03 to 3.27) | 0.70 s (0.67 to 0.78) | 77 % shorter |
+| Tap to the settled title page | 0.62 s (0.55 to 0.63) | 0.22 s (0.22 to 0.23) | 65 % shorter |
+
+The test version had no writes, no other languages and no update check, which flatters it. It ran on the phone and not on
+the emulator the rule named, because the PC was never quiet, and an emulator draws without a graphics chip. What Flet
+could have won without a rewrite (a spinner of at least 0.4 s, requests one after another) doesn't close a gap of 2.4 s.
+
+**Rejected:** Flutter with Dart. The admin app stays in Kotlin: it is native around the server's page already.
+
+### A release is built for one server, and published only as it was signed
+
+`PRODUCTION` in `rust/packaging/stamps.py` is the only place with the server's address, and a build for another needs
+`--trial`. The address is compiled in: a release for the wrong server would send everybody's sign-in there, and only show
+once people had it. So each script looks for it in the finished program too, as it looks for this PC's paths, and
+`publish_forges.py` does again. An installer is packed whole, so its program is looked into before. `--unsigned` is apart
+from `--trial`, because GitHub builds the real Windows files without the signing key.
+
+Publishing can be run again after an upload that was cut off. On GitHub the files wait in a draft, whose hashes say what
+is missing or broken. GitLab has no drafts and tells no hashes, so it only gets what GitHub has already published, which
+never changes. A published release is never touched.
+
+### The installer is tried on a machine that is thrown away
+
+`rust/packaging/windows/try_installs.py` installs the released 0.31.1, the new version over it, and uninstalls, for one
+user and for all. It changes the computer, and a developer's has their own Renar on it, so it refuses any but GitHub's
+Windows runners. Those run as an administrator without asking, so Windows' question is still a person's to answer (TODO
+74).
 
 ### The Rust app on Windows updates by running its signed installer
 
@@ -3843,7 +3877,8 @@ dev environment complete.
 
 ### Source layout: a package under `src/` (approved 2026-12-07)
 
-The user approved this layout for Python + Flet apps (BACKLOG B33 moves the tree into it):
+The user approved this layout for Python + Flet apps. This app's tree never moved into it, and won't: the Flet app gets no
+more releases (2026-12-28).
 
 ```
 src/
@@ -4226,8 +4261,9 @@ itself, naming the BACKLOG item that removes it: `# noqa: <codes> until BACKLOG 
 ruff, `# Size reason: over the limits until BACKLOG Bnn splits it.` above the `def` for the checker. A file over 500
 lines keeps its `# File-size reason:`. Both checks report a park on something within the limits (`RUF100` an unused
 `noqa`, the checker a stale reason), so a split must remove its parks, and `grep -rn "BACKLOG Bnn"` lists what an item
-has left. The view splits (B36-B45, B60-B62), the test modules (B63) and the remaining modules (B67) hold them
-all (the share cards were brought within the limits the same day, every card image byte-identical); a new function within the limits needs no marker, and a new one over them fails.
+has left. The view splits (B36-B45, B60-B62), the test modules (B63) and the remaining modules (B67) held them
+all. B33 and B36-B45 were dropped on 2026-12-28, since the Flet app gets no more releases: the marks that name them stay
+as the reason their code is long (the share cards were brought within the limits the same day, every card image byte-identical); a new function within the limits needs no marker, and a new one over them fails.
 
 **When a split makes a parameter keyword-only:** the unit tests won't notice a caller that still passes it
 positionally where the callee is mocked, because `MagicMock(spec=ApiClient)` checks names, not signatures. List every

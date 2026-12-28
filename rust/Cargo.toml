@@ -1,10 +1,10 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.234474
-#+ Revised: 	2026/12/27 19:46:51.901054
+#+ Revised: 	2026/12/28 05:34:28.960343
 # ------------------------------------------------------------------------------
 
-# Renar's app in Rust, being ported from the Flet one in src/ (BACKLOG B69).
+# Renar's app in Rust, which took the place of the Flet one in src/ (docs/design-decisions.md, "Why the app was written again in Rust").
 [workspace]
 resolver = "3"
 members = ["crates/*/*"]

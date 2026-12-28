@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.808913
-Revised: 2026/12/28 03:38:52.587733
+Revised: 2026/12/28 05:34:29.463928
 
 Keeps build-machine paths out of release artifacts.
 
@@ -12,6 +12,7 @@ environment with `RUSTFLAGS` remapping those folders to neutral ones (`/renar`, 
 `scan()` then looks inside a finished artifact (a file, or a zip, APK or AAB with every nested zip unpacked in memory)
 for anything still naming the home folder or the user, and the build fails on any finding before it signs. The same
 search refuses a program that would listen to a test (`TEST_VARIABLE`): it wasn't built as a release.
+`check_server()` looks the same way for the server's address in every program of an artifact.
 
 Remapping isn't enough: Dioxus's `asset!` keeps each asset's absolute source path in the binary as plain data, which
 dx reads to bundle the file (it canonicalizes it, so building through a `subst` drive or a junction doesn't help).
@@ -182,6 +183,23 @@ def scan(path: Path, home: Path | None = None, user: str | None = None) -> list[
 def rehearsals(path: Path) -> list[Finding]:
     """Every file in `path` that listens to a test: it was built without the release profile."""
     return _search(path, {TEST_VARIABLE: [TEST_VARIABLE.lower().encode("utf-8")]})
+
+
+# the app's own programs: the Windows one, and the library an APK or a bundle has for each CPU
+PROGRAMS = (".exe", "libmain.so")
+
+
+def check_server(path: Path, server: str) -> None:
+    """Fails unless every program in `path` holds the address of `server`: one that doesn't was built for another.
+    An installer can't be looked into, being packed; its program is checked before."""
+    address = server.encode("utf-8")
+    found = {where: address in data for where, data in _members(str(path), path.read_bytes())}
+    programs = {where: holds for where, holds in found.items() if where.endswith(PROGRAMS)}
+    if not programs:
+        raise SystemExit(f"{path} holds no program to look for {server} in")
+    if wrong := [where for where, holds in programs.items() if not holds]:
+        raise SystemExit(f"not built for {server}: {', '.join(wrong)}")
+    _log.info("%s talks to %s", path, server)
 
 
 def _search(path: Path, forms: dict[str, list[bytes]]) -> list[Finding]:

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/27 06:31:23.531588
-Revised: 2026/12/27 06:31:23.531588
+Revised: 2026/12/28 05:34:29.072582
 
 Links to a title's page on renar.app open the app, put into the Gradle project dx writes on every build (activity.py).
 
@@ -16,6 +16,7 @@ import re
 import sys
 from pathlib import Path
 
+SITE_FILE = Path(__file__).resolve().parents[3] / "landing" / ".well-known" / "assetlinks.json"
 MANIFEST = Path("app") / "src" / "main" / "AndroidManifest.xml"
 ACTIVITY = "dev.dioxus.main.LinkActivity"
 APP = "app.renar"
@@ -60,6 +61,27 @@ def asset_links(certificates: list[str]) -> str:
         prints.append(":".join(re.findall("..", digits)))
     target = {"namespace": "android_app", "package_name": APP, "sha256_cert_fingerprints": prints}
     return json.dumps([{"relation": ["delegate_permission/common.handle_all_urls"], "target": target}], indent=2)
+
+
+def plain(certificate: str) -> str:
+    """A certificate's SHA-256 as apksigner prints it: small letters, no colons."""
+    return certificate.replace(":", "").lower()
+
+
+def published_certificates(file: Path = SITE_FILE) -> frozenset[str]:
+    """The certificates the website's file names for the app: what a released APK is signed with."""
+    try:
+        statements = json.loads(file.read_text(encoding="utf-8"))
+        targets = [statement["target"] for statement in statements]
+        named = [
+            one for target in targets for one in target["sha256_cert_fingerprints"] if target["package_name"] == APP
+        ]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise SystemExit(f"{file} doesn't name the released app's certificate: {error!r}") from error
+    prints = frozenset(map(plain, named))
+    if not prints or not all(re.fullmatch(r"[0-9a-f]{64}", one) for one in prints):
+        raise SystemExit(f"{file} names no SHA-256 for {APP}")
+    return prints
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:21:54.012259
-+ Revised: 	2026/12/27 23:47:13.490629
++ Revised: 	2026/12/28 04:18:26.951248
 */
 
 //! The app's frame: it draws the open screen and the ones kept under it, keeps the tab bar, and runs the session.
@@ -110,8 +110,10 @@ pub fn App(children: Element) -> Element {
             Returns {}
         }
         for layer in nav.layers() {
-            div { key: "{layer.key}", class: if layer.open { "layer" } else { "layer under" },
-                OneScreen { number: layer.key, screen: layer.screen }
+            div {
+                key: "{layer.key}", class: if layer.open { "layer" } else { "layer under" },
+                "data-screen": cfg!(debug_assertions).then(|| layer.screen.name()),
+                OneScreen { number: layer.key, screen: layer.screen.clone() }
             }
         }
         renar_ui_update::UpdateBanner {}

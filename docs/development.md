@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/27 23:00:15.916947
++ Revised: 	2026/12/28 04:35:42.155689
 -->
 
 # Development guide
@@ -381,7 +381,7 @@ and when started by hand (`gh workflow run ci.yml --ref <branch>`); GitLab runs 
 
 ```bash
 bash scripts/ci.sh          # the Flet app's format, lint and default tests; on Windows, the Rust app too
-bash scripts/ci.sh rust     # the Rust app alone: format, clippy (desktop and Android), tests, cargo audit
+bash scripts/ci.sh rust     # the Rust app alone: format, clippy (desktop and Android), tests, cargo audit, window tests
 bash scripts/ci.sh python   # the Python side alone, the packaging scripts' tests included
 bash scripts/ci.sh full     # before a release: every group below too (needs a sibling renar-backend and the network)
 ```
@@ -390,6 +390,23 @@ The packaging scripts' own tests are `rust/packaging/tests/` (numbers, names, th
 the default `uv run pytest` finds them. The Rust tests run with `cargo test --workspace --features renar-rust/desktop`
 in `rust/`; the test of the Windows take-over encrypts a made-up session with Windows itself and writes nothing to
 Credential Manager.
+
+The window tests (`rust/window-tests/`, marker `window`, Windows only) start the real program against a test server and
+press everything in it, as a reader does. Run them alone with `uv run pytest -m window rust/window-tests`, or one area
+with `-k series`; they take about a minute once both programs are built. They need:
+
+- a `renar-backend` checkout with `rust/crates/tools/contract-server`, beside this repository or named in
+  `RENAR_BACKEND_DIR`. The tests build it as it stands and start it, so it has to be as new as what the app shows: an
+  older one has no streak, say, and its button is then missed. It plays the catalogues itself, so nothing leaves this
+  computer;
+- PostgreSQL on this computer, where the server makes a schema for the run and removes it at the end.
+
+An area is a `journey_<area>.py` with a `play`, listed in `AREAS` in `window_run.py`; four play at once, each with its
+own program, folder, account and recording proxy. After every step the program must still run, its output must tell of
+no panic, and its page of no error; what was saved is asked of the server. The last tests say what was left out: a new
+write in `platform/api/src/calls/` or a new `Screen` fails the check until a journey reaches it, or `UNSENT`/`UNSEEN` in
+`test_window_areas.py` says why none can. A failure tells the last steps and leaves a picture of the page in
+`rust/target/window-tests/`. `RENAR_SHOW_TEST_WINDOW=1` shows the windows, which otherwise stay out of sight.
 
 `uv run pytest` alone covers the pure modules: locale-table completeness, the status-label and
 verb mappings, `ApiClient`'s result-cache, URL-building and request/response

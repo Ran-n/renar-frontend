@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:10.989073
-+ Revised: 	2026/12/27 23:00:16.248213
++ Revised: 	2026/12/28 04:18:25.806499
 */
 
 //! Opening the app on each platform. The stylesheet and the theme are in the page itself, so its first frame already
@@ -87,11 +87,13 @@ window.addEventListener("contextmenu", event => {
 
 /// The window's title, by which a second start finds the first one's.
 #[cfg(all(feature = "desktop", not(feature = "mobile")))]
-pub fn title() -> &'static str {
-    if renar_platform_vault::is_trial() {
-        "Renar trial"
-    } else {
-        "Renar"
+pub fn title() -> String {
+    use renar_platform_vault::{is_trial, rehearsal};
+
+    match rehearsal::name() {
+        Some(run) => format!("Renar test {run}"),
+        None if is_trial() => "Renar trial".to_owned(),
+        None => "Renar".to_owned(),
     }
 }
 

@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:57:07.893304
-+ Revised: 	2026/12/25 13:57:07.893304
++ Revised: 	2026/12/28 04:18:25.947435
 */
 
 //! Windows: its own open and "save as" dialogs, its share sheet (`share.rs`) and its clipboard (`clipboard.rs`). The
 //! dialogs and the disk are waited for on a thread of their own, so the window stays alive meanwhile.
 
 mod clipboard;
+mod rehearsed;
 mod share;
 mod write;
 
@@ -16,12 +17,10 @@ use std::fs;
 use std::path::Path;
 
 use futures_channel::oneshot;
+use renar_platform_vault::rehearsal;
 use rfd::FileDialog;
 
-pub use clipboard::copied_text;
-pub use share::share;
-
-use crate::{File, FileError, Saved};
+use crate::{File, FileError, Saved, Shared};
 
 fn refused(error: impl Into<Box<dyn Error>>) -> FileError {
     FileError::System(error.into().to_string())
@@ -70,7 +69,10 @@ fn dialog(extensions: &[&str]) -> FileDialog {
 pub async fn pick(kinds: &[&str], limit: usize) -> Result<Option<File>, FileError> {
     let extensions = extensions(kinds);
     aside(move || {
-        let picked = dialog(&extensions).pick_file();
+        let picked = match rehearsal::folder() {
+            Some(run) => rehearsed::picked(run, &extensions),
+            None => dialog(&extensions).pick_file(),
+        };
         picked.map(|path| read(&path, limit)).transpose()
     })
     .await
@@ -93,14 +95,33 @@ pub async fn save(file: &Path, name: &str, _kind: &str) -> Result<Saved, FileErr
     let (file, name) = (file.to_owned(), name.to_owned());
     aside(move || {
         let extension = Path::new(&name).extension().and_then(|text| text.to_str());
-        let dialog = dialog(extension.as_slice()).set_file_name(&name);
-        let Some(target) = dialog.save_file() else {
+        let chosen = match rehearsal::folder() {
+            Some(run) => Some(rehearsed::target(run, &name).map_err(refused)?),
+            None => dialog(extension.as_slice())
+                .set_file_name(&name)
+                .save_file(),
+        };
+        let Some(target) = chosen else {
             return Ok(Saved::Cancelled);
         };
         write::copy(&file, &target).map_err(refused)?;
         Ok(Saved::Done)
     })
     .await
+}
+
+pub fn share(shared: &Shared, kind: &str) -> Result<(), FileError> {
+    match rehearsal::folder() {
+        Some(run) => rehearsed::share(run, shared).map_err(refused),
+        None => share::share(shared, kind),
+    }
+}
+
+pub async fn copied_text() -> Result<Option<String>, FileError> {
+    match rehearsal::folder() {
+        Some(run) => Ok(rehearsed::copied(run)),
+        None => clipboard::copied_text().await,
+    }
 }
 
 #[cfg(test)]

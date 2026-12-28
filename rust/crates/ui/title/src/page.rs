@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.656749
-+ Revised: 	2026/12/27 23:47:12.052708
++ Revised: 	2026/12/28 04:18:26.750507
 */
 
 //! What a title's page and an episode's page know, and how they keep up with the other screens. What the opener knew is
@@ -407,6 +407,7 @@ impl Page {
                 self.stale();
             }
         }
+        self.pick_season(); // it waited for this when the title was added before the catalog had answered
     }
 }
 

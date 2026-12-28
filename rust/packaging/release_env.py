@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.808913
-Revised: 2026/12/25 13:52:31.808913
+Revised: 2026/12/28 03:38:52.587733
 
 Keeps build-machine paths out of release artifacts.
 
@@ -10,7 +10,8 @@ A Rust binary carries the source path of every panic location: the workspace's a
 the builder's home folder, so a release would name the user who built it. `release_env()` returns the build
 environment with `RUSTFLAGS` remapping those folders to neutral ones (`/renar`, `/cargo`, `/rustup`, `/home`);
 `scan()` then looks inside a finished artifact (a file, or a zip, APK or AAB with every nested zip unpacked in memory)
-for anything still naming the home folder or the user, and the build fails on any finding before it signs.
+for anything still naming the home folder or the user, and the build fails on any finding before it signs. The same
+search refuses a program that would listen to a test (`TEST_VARIABLE`): it wasn't built as a release.
 
 Remapping isn't enough: Dioxus's `asset!` keeps each asset's absolute source path in the binary as plain data, which
 dx reads to bundle the file (it canonicalizes it, so building through a `subst` drive or a junction doesn't help).
@@ -131,6 +132,10 @@ class Finding:
 HOSTED_ACCOUNT = "runner"
 
 
+# what a debug build lets the window tests say to it (crates/platform/vault/src/rehearsal.rs); no release holds it
+TEST_VARIABLE = "RENAR_TEST_FOLDER"
+
+
 def needles(home: Path | None = None, user: str | None = None) -> dict[str, list[bytes]]:
     """What betrays the builder, each as it may be stored: the user name (the home folder's own name, the account's
     folder; Windows' display name can be shorter and too common a string to look for) and the home folder (both
@@ -171,7 +176,15 @@ def scan_bytes(where: str, data: bytes, forms: dict[str, list[bytes]]) -> list[F
 
 def scan(path: Path, home: Path | None = None, user: str | None = None) -> list[Finding]:
     """Every file in `path` (a file, or every file under a folder) that names the user or the home folder."""
-    forms = needles(home, user)
+    return _search(path, needles(home, user))
+
+
+def rehearsals(path: Path) -> list[Finding]:
+    """Every file in `path` that listens to a test: it was built without the release profile."""
+    return _search(path, {TEST_VARIABLE: [TEST_VARIABLE.lower().encode("utf-8")]})
+
+
+def _search(path: Path, forms: dict[str, list[bytes]]) -> list[Finding]:
     files = sorted(p for p in path.rglob("*") if p.is_file()) if path.is_dir() else [path]
     findings = []
     for file in files:
@@ -180,10 +193,12 @@ def scan(path: Path, home: Path | None = None, user: str | None = None) -> list[
 
 
 def check(path: Path) -> None:
-    """Fails naming every finding in `path`; a clean artifact passes silently."""
+    """Fails naming every finding in `path`: what names the builder, and what only a test's build may hold."""
     findings = scan(path)
     if findings:
         raise SystemExit(f"{path} names its builder:\n" + "\n".join(f"  {f}" for f in findings))
+    if findings := rehearsals(path):
+        raise SystemExit(f"{path} is no release build:\n" + "\n".join(f"  {f}" for f in findings))
     _log.info("%s holds no build-machine path", path)
 
 

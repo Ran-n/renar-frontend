@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:11.041739
-+ Revised: 	2026/12/27 23:00:16.361554
++ Revised: 	2026/12/28 04:18:25.839804
 */
 
 //! Renar's program: what it does before its window opens, and which modules it is made of.
@@ -37,7 +37,7 @@ fn main() {
     #[cfg(windows)]
     {
         #[cfg(all(feature = "desktop", not(feature = "mobile")))]
-        if !renar_platform_update::install::windows::may_open(launch::title()) {
+        if !renar_platform_update::install::windows::may_open(&launch::title()) {
             tracing::info!("Renar is open already: its window was brought forward");
             return;
         }

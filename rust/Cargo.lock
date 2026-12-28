@@ -4236,6 +4236,7 @@ dependencies = [
  "jni 0.21.1",
  "renar-platform-android",
  "renar-platform-settings",
+ "renar-platform-vault",
  "rfd",
  "tempfile",
  "thiserror 2.0.24",

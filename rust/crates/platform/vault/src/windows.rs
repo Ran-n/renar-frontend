@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:08.056397
-+ Revised: 	2026/12/27 19:43:09.510929
++ Revised: 	2026/12/28 04:18:26.546091
 */
 
 //! Windows Credential Manager: one generic credential per secret, under the target `renar/<name>`, kept for this
@@ -16,14 +16,18 @@ use windows_sys::Win32::Security::Credentials::{
     CredWriteW,
 };
 
-use crate::{VaultError, is_trial};
+use crate::{VaultError, is_trial, rehearsal};
 
 const PREFIX: &str = "renar/";
 const TRIAL_PREFIX: &str = "renar-trial/";
 
 /// The NUL-terminated wide target name of the secret `name`.
 fn target(name: &str) -> Vec<u16> {
-    let prefix = if is_trial() { TRIAL_PREFIX } else { PREFIX };
+    let prefix = match rehearsal::name() {
+        Some(run) => format!("renar-test/{run}/"),
+        None if is_trial() => TRIAL_PREFIX.to_owned(),
+        None => PREFIX.to_owned(),
+    };
     format!("{prefix}{name}")
         .encode_utf16()
         .chain(once(0))

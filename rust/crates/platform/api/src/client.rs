@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/27 23:00:17.240009
++ Revised: 	2026/12/28 04:18:25.888759
 */
 
 //! The one client every request goes through: its session, its retries, and what the last writes were.
@@ -9,6 +9,7 @@
 use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 use std::time::Duration;
 
+use renar_platform_vault::rehearsal;
 use reqwest::header::{AUTHORIZATION, HeaderValue};
 use reqwest::{Certificate, Client, Method, Request, Response, StatusCode};
 use tokio::sync::Notify;
@@ -18,7 +19,7 @@ use crate::flights::Flights;
 use crate::session::{Memory, Writing};
 use crate::{ApiError, token};
 
-pub(crate) const BASE: &str = match option_env!("RENAR_API_URL") {
+const BASE: &str = match option_env!("RENAR_API_URL") {
     Some(url) => url,
     None => "https://localhost:8443",
 };
@@ -49,6 +50,11 @@ struct Inner {
     again: Notify,
     /// Whether the session outlives the app.
     saved: bool,
+}
+
+/// The server this copy opens with: the one it was built for, or the one a test gave it.
+fn first_server() -> &'static str {
+    rehearsal::server().unwrap_or(BASE)
 }
 
 fn new_client(base: &str) -> Client {
@@ -84,7 +90,7 @@ impl Api {
     #[must_use]
     pub fn open(server: Option<&str>) -> Self {
         let api = Self(Arc::new(Inner {
-            base: RwLock::new(BASE.to_owned()),
+            base: RwLock::new(first_server().to_owned()),
             http: OnceLock::new(),
             memory: Memory::with_token(token::load()),
             flights: Flights::default(),
@@ -220,7 +226,7 @@ impl Api {
     /// Whether this build may talk to the server at `address`: only one made for a plain-http server may use another.
     #[must_use]
     pub fn may_use(address: &str) -> bool {
-        is_secure(address) || !is_secure(BASE)
+        is_secure(address) || !is_secure(first_server())
     }
 
     /// Sends requests to the server at `address` from now on. `false`, and nothing changes, when this build

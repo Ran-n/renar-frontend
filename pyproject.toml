@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/11/30 22:16:35.450179
-#+ Revised: 	2026/12/24 11:35:35.321397
+#+ Revised: 	2026/12/28 03:38:49.791130
 # ------------------------------------------------------------------------------
 
 [project]
@@ -241,6 +241,7 @@ markers = [
     "snapshot: compares a derived value against a checked-in baseline (tests/snapshots/); re-run with UPDATE_SNAPSHOTS=1 to accept an intentional change",
     "security: SAST (bandit) + dependency vulnerability (pip-audit) scan — hits the network, kept out of the default run",
     "desktop: starts the app in a Windows window and compares its rendered screens (tests/rendered/); kept out of the default run",
+    "window: starts the Rust app's own Windows program against a test server and presses everything in it (rust/window-tests/); kept out of the default run",
 ]
 # All non-unit marker kinds spin up real processes (backend server,
 # sometimes a browser) and take seconds instead of milliseconds — kept out
@@ -248,7 +249,7 @@ markers = [
 # also needs network access (pip-audit queries a vulnerability database).
 # Select them explicitly: `pytest -m integration`, `pytest -m ui`, or
 # `pytest -m "integration or ui or visual" tests/integration`.
-addopts = "-m \"not integration and not ui and not visual and not security and not desktop\""
+addopts = "-m \"not integration and not ui and not visual and not security and not desktop and not window\""
 
 [tool.coverage.run]
 # Every data file (incl. the per-subprocess parallel ones) stays in one

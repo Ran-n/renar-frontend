@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/27 23:47:11.815971
++ Revised: 	2026/12/28 04:18:26.656503
 */
 
 //! Asking for everything on a page at once.
@@ -128,7 +128,12 @@ impl Page {
         }
     }
 
-    async fn show_answer(mut self, found: Result<Option<Entry>, ApiError>, before: Option<i64>) {
+    /// Shows the entry the server has, or that there is none. `before` is the one that was asked for.
+    pub async fn show_answer(
+        mut self,
+        found: Result<Option<Entry>, ApiError>,
+        before: Option<i64>,
+    ) {
         match found {
             Ok(entry) => self.show_entry(entry, before).await,
             Err(ApiError::SessionOver) => {}
@@ -143,6 +148,10 @@ impl Page {
     }
 
     async fn show_entry(mut self, entry: Option<Entry>, before: Option<i64>) {
+        // the question was on its way when the reader added it
+        if entry.is_none() && self.entry_id().is_some() {
+            return;
+        }
         let found = entry.as_ref().map(|entry| entry.id);
         if *self.entry.peek() != entry {
             self.entry.set(entry);
@@ -249,7 +258,7 @@ impl Page {
 
     /// Opens the season the reader is at, once both the seasons and what they watched are known. A season they chose
     /// stays.
-    fn pick_season(mut self) {
+    pub fn pick_season(mut self) {
         if self.season.peek().is_some() || !*self.settled.peek() {
             return;
         }

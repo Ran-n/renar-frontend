@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 00:16:29.096437
++ Revised: 	2026/12/28 03:38:49.444225
 -->
 
 # Changelog
@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [0.32.0] - 2026-12-27
 
 ### Added
+- The checks before every push and release start the Windows app itself against a test server and press everything in it: every save, change, delete and undo, and every screen. They fail when the app closes, when its page reports an error, when a save isn't on the server, or when a new write or screen has no test
 - The daily streak has a card at the top of Stats › Activity: the days in a row, the longest run, how far the next badge is, and whether today counts already
 - "See the calendar" on that card opens the streak's history a month at a time: a stronger colour for the days with more watched, a flame on those that count, and what was watched on the day pressed. It needs a server that has it, and stays away otherwise
 - A Badges screen has every badge somebody earned: the last whole year on top, a row for each kind with the best first, and filters by kind and by metal that are remembered
@@ -33,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A library of thousands of titles scrolls as smoothly at its end as at its start: the posters are laid out in blocks, and a page that comes no longer lays out all the ones above it
 
 ### Fixed
+- A series added in the first moments of its page showed no episodes until it was opened again, and any title added that early could look as if it wasn't in the library
 - The app closed when a button was pressed that had only just become available: saving a new username or e-mail, taking a title out right after adding it in Explore, withdrawing a verification request, following someone, sharing a comment or a series' grades
 - A copy built to try the app against a server on the same computer keeps its own folder and session, instead of the installed app's
 - In Galician, the rewatch button says "mantén premido"

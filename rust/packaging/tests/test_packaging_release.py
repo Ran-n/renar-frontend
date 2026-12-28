@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:33.075582
-Revised: 2026/12/27 20:18:03.015301
+Revised: 2026/12/28 03:38:52.698636
 
 The release's rules that need no build: numbers, names, stamps, the notes and what may be uploaded where.
 """
@@ -15,6 +15,7 @@ import portable
 import publish_backend
 import publish_forges
 import pytest
+import release_env
 import release_files
 import release_notes
 import stamps
@@ -49,6 +50,17 @@ def test_a_release_is_only_built_against_an_https_server(url: str) -> None:
 def test_a_release_is_never_built_for_this_computer(url: str) -> None:
     with pytest.raises(SystemExit, match="this computer"):
         stamps.api_url({stamps.API_URL_ENV: url})
+
+
+def test_a_program_that_listens_to_a_test_is_never_released(tmp_path: Path) -> None:
+    seam = Path(__file__).resolve().parents[2] / "crates" / "platform" / "vault" / "src" / "rehearsal.rs"
+    name = release_env.TEST_VARIABLE
+    assert f'"{name}"' in seam.read_text(encoding="utf-8")
+    artifact = tmp_path / "renar.zip"
+    with zipfile.ZipFile(artifact, "w") as archive:
+        archive.writestr("renar.exe", b"\0" + name.encode() + b"\0")
+    with pytest.raises(SystemExit, match="is no release build"):
+        release_env.check(artifact)
 
 
 def test_the_server_address_is_stamped_without_its_last_slash() -> None:

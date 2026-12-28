@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:07.970020
-+ Revised: 	2026/12/27 20:18:02.603907
++ Revised: 	2026/12/28 04:18:26.421048
 */
 
 //! The system's own store for secrets (Android's keystore, Windows Credential Manager), so the session never sits in a
@@ -9,6 +9,7 @@
 
 #[cfg(target_os = "android")]
 mod android;
+pub mod rehearsal;
 #[cfg(not(any(windows, target_os = "android")))]
 mod unsupported;
 #[cfg(windows)]
@@ -21,11 +22,11 @@ use unsupported as store;
 #[cfg(windows)]
 use windows as store;
 
-/// Whether this copy was built for a server on this computer. It keeps its session and its files apart from the installed
-/// app's, which would otherwise be signed out by a trial.
+/// Whether this copy was built for a server on this computer, or a test gave it one. It keeps its session and its
+/// files apart from the installed app's, which would otherwise be signed out by a trial.
 #[must_use]
 pub fn is_trial() -> bool {
-    is_local(option_env!("RENAR_API_URL"))
+    rehearsal::server().is_some() || is_local(option_env!("RENAR_API_URL"))
 }
 
 /// Whether the address a build was given is this computer's; without one a build talks to the bench server on it.

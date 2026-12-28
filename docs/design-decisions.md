@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 00:02:09.014411
++ Revised: 	2026/12/28 04:23:00.851614
 -->
 
 # Design decisions
@@ -5254,6 +5254,35 @@ for the OS, Gruvbox light on a light OS, with no off-theme frame.
 Still open (TODO 60 (a)): the light-to-light status-bar switch was not captured with the app in front; the owner's
 OS-dark Midnight case, about 1 s of Gruvbox soft's `#272727` in 1 of 3 starts on an earlier build, was not reproduced
 (15 pre-fix and 10 fixed-build starts, plus 5 more here) and its cause is not known.
+
+## Window tests of the Windows program (2026-12-28)
+
+### The program itself is pressed, not its components
+
+The app closed when a reader saved a new username, while more than 700 unit tests passed. The main thread of a Windows
+program has a small stack, and a save with one piece of work inside another filled it: something no test of a component
+can see, because a test runs on a thread of its own with a stack of its own. So `rust/window-tests/` starts the program
+and presses it. The copy it starts has 1 MB of stack, what Windows gives a program that asks for nothing, and an eighth
+of what ours ships with: work that needs more and more of it fails there first. Half was tried, and the old fault passed. What was saved is asked of the server and never read off the screen, which shows a change before it is stored.
+
+### The program takes a test's word only in a debug build
+
+`platform/vault/src/rehearsal.rs` is the only place that reads what a test says: a server on this computer, and a folder
+for everything the app keeps. Settings, cache, the credentials' names, the check for a second copy, and the dialogs that
+open or save a file all ask it. In a release build it has no code and no variable names: `scripts/ci.sh` runs its test in
+the release profile, and `packaging/release_env.py` refuses an artifact that holds the names.
+
+### The windows are on a desktop of their own
+
+Windows can hold several desktops and shows one. The tests make another (`window_desktop.py`) and start the program there,
+so its window is drawn and lives as any other, but can't come on the screen, into the taskbar or Alt+Tab, or take the
+keyboard. Tried first and dropped: a window the program itself cloaked. It was out of sight, but WebView2 took the
+keyboard from whoever was typing each time one started. A hidden or minimised window stops its page.
+
+### A missing server fails the check
+
+It would be easy to skip the group where there is no `renar-backend`, and then nobody notices that it no longer runs.
+Only GitHub's runners leave it out, and `scripts/ci.sh` writes that in its results.
 
 ## Beyond films, series and books (product direction, open)
 

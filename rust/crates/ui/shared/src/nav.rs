@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 01:41:24.468932
-+ Revised: 	2026/12/27 23:47:04.149251
++ Revised: 	2026/12/28 04:18:26.588367
 */
 
 //! Which screen is open and the ones kept under it. Screens ask to go somewhere; the workspace draws them.
@@ -133,6 +133,14 @@ impl Screen {
             Self::Starting | Self::SignIn | Self::Welcome => Place::Alone,
             _ => Place::Over,
         }
+    }
+
+    /// The name it has in [`Screen`], for a test that looks which one is open.
+    #[must_use]
+    pub fn name(&self) -> String {
+        let whole = format!("{self:?}");
+        let end = whole.find(|letter: char| !letter.is_alphanumeric());
+        whole[..end.unwrap_or(whole.len())].to_owned()
     }
 
     /// The name on the bar of the tab it is, if it is one of the bar's.
@@ -388,6 +396,13 @@ mod tests {
         assert_eq!(open.len(), 1, "one screen is open: {layers:?}");
         let open = open[0].screen.clone();
         (open, layers.into_iter().map(|layer| layer.screen).collect())
+    }
+
+    #[test]
+    fn a_screen_s_name_holds_nothing_of_what_it_shows() {
+        assert_eq!(title(1).name(), "Title");
+        assert_eq!(Screen::User("somebody".into()).name(), "User");
+        assert_eq!(STATS.name(), "Stats");
     }
 
     #[test]

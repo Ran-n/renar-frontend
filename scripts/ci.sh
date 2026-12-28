@@ -2,20 +2,23 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 11:35:11.877901
-#+ Revised: 	2026/12/26 23:49:29.591358
+#+ Revised: 	2026/12/28 03:38:52.856132
 # ------------------------------------------------------------------------------
 
 # The checks before every push to master or of a version tag, run by the dev PC's pre-push hook on the pushed commit
 # (docs/development.md, "Tests"). GitHub runs the same script for pull requests (.github/workflows/ci.yml); GitLab runs
 # nothing.
 #
-#   scripts/ci.sh          the Flet app (format, lint, default tests) and, on Windows, the Rust app
+#   scripts/ci.sh          the Flet app (format, lint, default tests) and, on Windows, the Rust app with its window tests
 #   scripts/ci.sh full     before a release: the same, then every other test group of the Flet app. It needs a sibling
 #                          renar-backend checkout, its test database, the network and, for the desktop group, Windows
 #   scripts/ci.sh python   only the Python side: the Flet app and the packaging scripts' own tests (rust/packaging/tests,
 #                          which the default test run finds)
 #   scripts/ci.sh rust     only the Rust app, on Windows: format, clippy for the desktop and for Android, the tests,
-#                          cargo audit
+#                          cargo audit, and the window tests: the real program pressed against a test server. Those build
+#                          the server from a renar-backend checkout, found beside this repository (or beside the one a
+#                          clone was made from) or named in RENAR_BACKEND_DIR, and need this PC's PostgreSQL. Without
+#                          them the check fails; only GitHub's runners, which have neither, leave it out and say so
 #
 # Each pytest group is a run of its own: one run that mixes them breaks the unit tests (docs/development.md). Building
 # and signing a release is not a check and stays out: rust/packaging/android/release.py, rust/packaging/windows/portable.py.
@@ -71,6 +74,21 @@ android_clippy() {
         cargo clippy --locked --workspace --target x86_64-linux-android --features renar-rust/mobile -- -D warnings
 }
 
+# a release takes no server and no folder from a test, whatever the variables say
+release_seams() {
+    RENAR_API_URL=http://127.0.0.1:1 RENAR_TEST_FOLDER=C:/none \
+        cargo test --locked --release -p renar-platform-vault a_release_listens_to_no_test
+}
+
+window_tests() {
+    if [[ -n "${CI:-}" && "$mode" != full ]]; then
+        results+=("rust-window: LEFT OUT, GitHub's runners have no renar-backend and no PostgreSQL")
+        return
+    fi
+    uv sync --locked --extra desktop || exit 1
+    check rust-window uv run --no-sync pytest -q -m window rust/window-tests
+}
+
 rust_checks() {
     if ! is_windows; then
         echo "the Rust checks run on Windows (this PC and GitHub's windows-latest)" >&2
@@ -84,7 +102,9 @@ rust_checks() {
     check rust-tests cargo test --locked --workspace --features renar-rust/desktop
     # a known vulnerability in any dependency fails (cargo install cargo-audit --locked)
     check rust-audit cargo audit
+    check rust-release-seams release_seams
     popd >/dev/null || exit 1
+    window_tests
 }
 
 case "$mode" in

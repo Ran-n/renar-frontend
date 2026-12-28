@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 20:41:46.815453
-+ Revised: 	2026/12/27 23:47:12.280920
++ Revised: 	2026/12/28 04:18:26.818091
 */
 
 //! What each screen of a title loads again when anything may have changed.
@@ -9,9 +9,10 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use renar_model_api::Kind;
+use renar_model_api::{Details, Entry, Kind};
 use renar_ui_shared::testing::{settle, use_app};
 use renar_ui_shared::{Change, Changes, Opening};
+use serde_json::json;
 
 use super::{Answer, Loads, Page, use_page};
 
@@ -127,4 +128,46 @@ fn a_reload_that_fails_leaves_the_reader_s_controls() {
     });
     settle(&mut dom);
     assert!(!problem(&dom));
+}
+
+fn entry() -> Entry {
+    let entry = json!({
+        "id": 7, "media_type": "tv_show", "title": "Winter Meridian", "display_title": "Winter Meridian", "title_id": 1,
+        "status": "want_to_watch", "episodes_watched": 0, "is_favorite": false, "created_at": "2026-01-01T00:00:00Z",
+        "updated_at": "2026-01-01T00:00:00Z", "authors": [], "genres": [], "pages_read": 0,
+    });
+    serde_json::from_value(entry).expect("an entry")
+}
+
+/// The catalog answered after the reader had added the series: the episodes never came, only the wheel.
+#[test]
+fn a_series_added_before_its_seasons_are_known_opens_one() {
+    let (mut dom, page) = series();
+    let details = json!({
+        "id": 1, "type": "series", "title": "Winter Meridian",
+        "seasons": [{ "season": 1, "name": "Season 1", "episode_count": 2 }],
+    });
+    let details: Details = serde_json::from_value(details).expect("details");
+    dom.in_scope(ScopeId::APP, || {
+        let (mut history, mut known) = (page.history, page.details);
+        history.set(Answer::Waiting);
+        known.set(Answer::Came(Rc::new(details)));
+        assert_eq!(*page.season.peek(), None);
+        consume_context::<Changes>().note(Change::Entry(Box::new(entry())));
+    });
+    settle(&mut dom);
+    assert_eq!(dom.in_scope(ScopeId::APP, || *page.season.peek()), Some(1));
+}
+
+/// The server was asked before the reader added it, and answers afterwards.
+#[test]
+fn an_answer_from_before_the_title_was_added_doesn_t_take_it_away() {
+    let (mut dom, page) = series();
+    dom.in_scope(ScopeId::APP, || {
+        let mut held = page.entry;
+        held.set(Some(entry()));
+        page.run(page.show_answer(Ok(None), None));
+    });
+    settle(&mut dom);
+    assert!(dom.in_scope(ScopeId::APP, || page.entry.peek().is_some()));
 }

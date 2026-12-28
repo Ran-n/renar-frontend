@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.623568
-+ Revised: 	2026/12/28 16:33:08.912660
++ Revised: 	2026/12/28 19:22:32.162860
 */
 
 //! How far a series is, how Home draws it, and how many rows fit under the large card.
@@ -77,13 +77,6 @@ pub fn season_share(entry: &Entry) -> Option<f64> {
 #[must_use]
 pub fn series_share(entry: &Entry) -> Option<f64> {
     entry.episodes().map(Seen::share)
-}
-
-/// `share` as a whole percentage: 100 only for all of it.
-#[must_use]
-pub fn percent(share: f64) -> String {
-    let most = if share < 1.0 { 99.0 } else { 100.0 };
-    format!("{:.0}%", (share * 100.0).round_ties_even().min(most))
 }
 
 /// Entries asked for: more than the tallest screen shows.
@@ -175,14 +168,6 @@ mod tests {
             "episodes_watched": 9, "total_episodes": 18, "episodes_aired": 12, "episodes_left": 3
         });
         assert_eq!(series_share(&entry(&show)), Some(0.75));
-    }
-
-    #[test]
-    fn a_percentage_is_whole() {
-        assert_eq!(percent(0.324), "32%");
-        assert_eq!(percent(1.0), "100%");
-        assert_eq!(percent(0.0), "0%");
-        assert_eq!(percent(299.0 / 300.0), "99%", "one is left");
     }
 
     #[test]

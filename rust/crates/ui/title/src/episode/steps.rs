@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.397885
-+ Revised: 	2026/12/28 16:33:09.219545
++ Revised: 	2026/12/28 19:22:32.342212
 */
 
 //! Going to the next episode or the one before, by sliding a finger or a pen across the page. A mouse that is dragged
@@ -104,8 +104,9 @@ impl Page {
         let Some(other) = season_beside(known.as_deref(), season, way) else {
             return self.say(words().tr("No more episodes"));
         };
-        // one that may have changed since it came is asked for again
-        if self.stale.write().renew(other) || self.episodes_of(other).is_none() {
+        if self.episodes_of(other).is_some() {
+            self.run(self.load_season(other)); // again if it may have changed, without keeping the reader waiting
+        } else {
             self.fetch_season(other).await;
         }
         let answer = self.seasons.peek().get(&other).cloned();

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:28.928293
-Revised: 2026/12/28 07:30:19.509561
+Revised: 2026/12/28 19:53:57.859344
 
 A reader at the app: presses what is on the open screen by the name it has for everybody, types, and looks. After each
 step the app must still run, its output must tell of nothing broken, its page of no error, and nothing may have been
@@ -234,7 +234,11 @@ class Reader:
     # --- looking -------------------------------------------------------------------------------------------------
 
     def sees(self, text: str | re.Pattern[str]) -> None:
-        expect(self.here.get_by_text(text).locator("visible=true").first).to_be_visible(timeout=_PATIENCE_MS)
+        """Wait until `text` shows. A dialog may close meanwhile, so where to look is found out again each time."""
+        end = time.monotonic() + _PATIENCE_MS / 1000
+        while time.monotonic() < end and not self.here.get_by_text(text).locator("visible=true").count():
+            time.sleep(0.02)
+        expect(self.here.get_by_text(text).locator("visible=true").first).to_be_visible()
         self.check()
 
     def sees_no_more(self, text: str) -> None:
@@ -277,7 +281,7 @@ class Reader:
             phone.detach()
 
     def fits_a_finger(self, *selectors: str) -> None:
-        """Whether each of these buttons can be pressed in a square of 44 pixels that no other button takes a part of."""
+        """Whether each of these buttons can be pressed in a square of 44 pixels that is all its own."""
         with self.on_a_phone():
             for selector in selectors:
                 found = self.page.evaluate("selector => window.reachOf(selector)", selector)

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:54:42.282922
-+ Revised: 	2026/12/24 23:00:54.521377
++ Revised: 	2026/12/28 19:22:32.124457
 */
 
 // The barcode camera (MainActivity.scanBarcode): full screen, reading EAN-13 codes until one is a book's (978 or 979).
@@ -67,7 +67,12 @@ class ScanActivity : AppCompatActivity() {
             addView(frame, MATCH_PARENT, MATCH_PARENT)
         })
         val allowed = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-        if (allowed == PackageManager.PERMISSION_GRANTED) open() else permission.launch(Manifest.permission.CAMERA)
+        if (allowed == PackageManager.PERMISSION_GRANTED) {
+            open()
+        } else if (savedInstanceState == null) {
+            // turning the phone makes this screen again with the question still open: a second one would count as refused
+            permission.launch(Manifest.permission.CAMERA)
+        }
     }
 
     private fun open() {

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 12:19:20.608517
++ Revised: 	2026/12/28 14:48:51.128675
 -->
 
 # Changelog
@@ -156,6 +156,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Marking or deleting a notification no longer hides one that comes at that moment
 - The question about marking or unmarking other episodes no longer closes a dialog that was opened meanwhile
 - The first Enter on a button after holding it down has opened a dialog works. It did nothing
+- "In your library" on the book a film or series is based on follows what is added or removed while the page is open
 - What was watched, the ratings and the lists of rewatches no longer go back to an older answer when something is changed while they load
 - In Galician, "reconto", "carteis", "cartel", "sobrescribe" and "mantén premido" are written as they should, two questions lost their Spanish opening mark, and the reminder's close button says "Pechar"
 - Taking back a like is "Forigi ŝaton" in Esperanto, which had the word for disliking. Galician and Spanish say "Quitar gústame" and "Quitar me gusta", no longer so near to "Non me gusta" and "No me gusta"

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.869131
-+ Revised: 	2026/12/26 19:40:37.483020
++ Revised: 	2026/12/28 12:03:42.077917
 */
 
 //! Explore: a search over every film, series and book, what is trending and popular, and adding any of it to the
@@ -47,7 +47,7 @@ pub fn ExploreScreen() -> Element {
     // the button that opens the panel is only among the books
     use_effect(move || {
         if !explore.shows_books() {
-            isbn.put_away();
+            isbn.close();
         }
     });
     rsx! {

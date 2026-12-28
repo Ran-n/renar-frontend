@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 09:43:49.001139
++ Revised: 	2026/12/28 12:03:41.071012
 -->
 
 # Design decisions
@@ -3498,6 +3498,9 @@ to the end when the screen is left, and tells a failure nobody waits for any mor
 signed in is dropped. A slow picture therefore holds back a setting changed after it, though a switch shows it at once.
 The account's language isn't taken over from any answer while one picked here is on its way.
 
+A theme of the app is put on once the account has it. If the reader puts on a custom one before that, the custom one
+stays, as the newer choice, and "Switch back" returns to the theme that the account now has.
+
 ### New recovery codes belong to the app, not to Security (Rust app)
 
 Making them ends the old ones, and the server never shows them again. `ui/auth/src/fresh.rs` keeps them
@@ -5007,6 +5010,10 @@ oldest first under their parent in both modes.
 
 **Why a toggle button and not a dropdown:** there are two values; one tap
 switches, and the icon and tooltip name the current order.
+
+In the Rust app the comments on screen stay until the other order is there. If it can't be loaded, the button and the
+saved choice go back to the order shown: a control never says another order than the one below it. The next page asked
+for meanwhile waits for the turn to end.
 
 ### Reviews have the same like/dislike pills as comments, plus share
 

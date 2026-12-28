@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:50:49.216382
-+ Revised: 	2026/12/28 05:51:17.874914
++ Revised: 	2026/12/28 12:03:41.693158
 */
 
 //! What the sign-up screen holds, and sending it.
@@ -17,7 +17,7 @@ use renar_ui_shared::{
 use crate::account::go_in;
 use crate::confirm::{Target, stamp};
 use crate::draft::draft;
-use crate::frame::{Server, use_server};
+use crate::frame::{Applied, Server, use_server};
 use crate::human::Proof;
 use crate::typed::address;
 
@@ -34,6 +34,8 @@ pub struct SignUp {
     pub round: Signal<u32>,
     pub accepted: Signal<bool>,
     pub rules: Signal<RegistrationStatus>,
+    /// Whether `rules` are the server's own word.
+    heard: Signal<bool>,
     pub busy: Signal<bool>,
     pub problem: Signal<String>,
     pub server: Server,
@@ -89,6 +91,7 @@ pub fn use_sign_up() -> SignUp {
         round: use_signal(|| 0),
         accepted: use_signal(|| false),
         rules: use_signal(unknown_rules),
+        heard: use_signal(|| false),
         busy: use_signal(|| false),
         problem: use_signal(String::new),
         server: use_server(),
@@ -99,12 +102,19 @@ pub fn use_sign_up() -> SignUp {
 impl SignUp {
     /// Asks who may sign up, and with what.
     pub async fn load_rules(mut self) {
-        match consume_context::<Api>().registration_status().await {
+        let api = consume_context::<Api>();
+        let asked = api.address();
+        let answer = api.registration_status().await;
+        if api.address() != asked {
+            return; // they are the server before's
+        }
+        match answer {
             Ok(rules) => {
                 if !rules.registration_open {
                     self.complain("Registration is currently closed");
                 }
                 self.rules.set(rules);
+                self.heard.set(true);
             }
             Err(error) => tracing::warn!(%error, "could not ask for the rules of signing up"),
         }
@@ -166,19 +176,47 @@ impl SignUp {
         }
     }
 
-    /// Sends the form, once, or says what is missing.
+    /// Sends the form, once, or says what is missing. Another server's rules are asked for first.
     pub fn submit(mut self) {
         if *self.busy.peek() {
             return;
         }
+        self.problem.set(String::new());
+        match self.server.apply() {
+            Applied::Refused => {}
+            Applied::Changed => {
+                self.forget_rules();
+                self.send_by_new_rules();
+            }
+            Applied::Same if !*self.heard.peek() => self.send_by_new_rules(),
+            Applied::Same => self.send_filled(),
+        }
+    }
+
+    /// What is known of who may sign up, and the check that it is a person, are another server's.
+    fn forget_rules(mut self) {
+        self.heard.set(false);
+        self.rules.set(unknown_rules());
+        self.human.set(Proof::Starting);
+        *self.round.write() += 1;
+    }
+
+    fn send_by_new_rules(mut self) {
+        self.busy.set(true);
+        spawn(async move {
+            self.load_rules().await;
+            self.busy.set(false);
+            if self.rules.peek().registration_open {
+                self.send_filled();
+            }
+        });
+    }
+
+    fn send_filled(mut self) {
         let form = match self.filled() {
             Ok(form) => form,
             Err(missing) => return self.complain(missing),
         };
-        self.problem.set(String::new());
-        if !self.server.apply() {
-            return;
-        }
         self.busy.set(true);
         spawn(async move {
             let done = self.send(form).await;
@@ -247,12 +285,65 @@ fn just_signed_up(form: Registration) -> Confirming {
 #[cfg(test)]
 mod tests {
     use dioxus::prelude::*;
-    use renar_platform_api::ApiError;
+    use renar_platform_api::{Api, ApiError};
     use renar_platform_settings::Settings;
-    use renar_ui_shared::testing::use_app;
+    use renar_ui_shared::testing::{live, serve, use_app, use_app_on};
     use renar_ui_shared::{Confirming, Toasts};
 
-    use super::unheard;
+    use super::{SignUp, unheard, use_sign_up};
+
+    #[component]
+    fn Form(server: String) -> Element {
+        use_app_on(&server);
+        use_context_provider(Settings::default);
+        let form = use_sign_up();
+        use_context_provider(|| form);
+        use_future(move || form.load_rules());
+        rsx! {}
+    }
+
+    /// Another server than the first; nobody answers there.
+    const ANOTHER: &str = "https://127.0.0.1:0";
+    const INVITED: &str =
+        r#"{"registration_open": true, "invite_only": true, "email_confirmation_enabled": true}"#;
+
+    /// The form went on asking for the invite code that only the server before wanted.
+    #[tokio::test]
+    async fn another_server_is_not_held_to_the_rules_of_the_one_before() {
+        let server = serve(|asked| {
+            assert_eq!(asked, "GET /auth/registration-status");
+            (200, INVITED.into())
+        });
+        let mut dom = VirtualDom::new_with_props(Form, FormProps { server });
+        dom.rebuild_in_place();
+        let form = dom.in_scope(ScopeId::APP, consume_context::<SignUp>);
+        let asks = |dom: &VirtualDom| dom.in_scope(ScopeId::APP, || form.rules.peek().invite_only);
+        live(&mut dom, asks).await;
+        dom.in_scope(ScopeId::APP, || {
+            let SignUp {
+                mut username,
+                mut email,
+                mut password,
+                mut accepted,
+                ..
+            } = form;
+            username.set("ana".to_owned());
+            email.set("ana@example.com".to_owned());
+            password.set("long enough".to_owned());
+            accepted.set(true);
+            let mut address = form.server.typed;
+            address.set(ANOTHER.to_owned());
+            assert!(form.server.is_edited());
+            form.submit();
+        });
+        assert!(!asks(&dom));
+        let said = |dom: &VirtualDom| dom.in_scope(ScopeId::APP, || form.problem.peek().clone());
+        live(&mut dom, |dom| !said(dom).is_empty()).await;
+        assert_eq!(said(&dom), "Cannot reach server");
+        dom.in_scope(ScopeId::APP, || {
+            assert_eq!(consume_context::<Api>().address(), ANOTHER);
+        });
+    }
 
     fn said(made: Result<Option<Confirming>, ApiError>) -> Option<String> {
         fn app() -> Element {

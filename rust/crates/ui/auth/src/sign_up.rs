@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.293098
-+ Revised: 	2026/12/25 14:19:35.592249
++ Revised: 	2026/12/28 12:03:41.624395
 */
 
 //! Making an account.
@@ -29,9 +29,15 @@ pub fn SignUpScreen() -> Element {
     let form = use_sign_up();
     let check = use_name_check();
     use_future(move || form.load_rules());
-    use_hook(|| check.typed(&form.username.peek())); // a name brought along is checked once
+    // a name brought along is checked once, and again when another server is asked
+    use_effect(move || {
+        let _ = form.server.address();
+        check.typed(&form.username.peek());
+    });
     use_drop(move || form.keep());
-    let locked = (form.busy)() || !form.rules.read().registration_open;
+    // a server that takes nobody can still be changed for another
+    let is_closed = !form.rules.read().registration_open && !form.server.is_edited();
+    let locked = (form.busy)() || is_closed;
     rsx! {
         Frame { server: form.server,
             h2 { {words.tr("Create account")} }

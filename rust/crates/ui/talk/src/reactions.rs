@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.597978
-+ Revised: 	2026/12/28 07:30:16.467981
++ Revised: 	2026/12/28 12:03:42.557089
 */
 
 //! Likes and dislikes, of a comment or a review.
@@ -9,9 +9,9 @@
 use dioxus::prelude::*;
 use renar_model_api::{Comment, Review};
 use renar_platform_api::{Api, Mark, Post};
-use renar_ui_shared::{Icon, Symbol, outlive, said_of, use_words};
+use renar_ui_shared::{Icon, Symbol, said_of, use_words};
 
-use crate::failure::complain_of_post;
+use crate::home::{Home, Job};
 
 /// How many liked and disliked something, and what the reader did.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -81,18 +81,53 @@ impl Tally {
     }
 }
 
-/// The two pills of `post`; `onmark` gets the reader's reaction once the server has it, `None` when it was taken back.
+/// A press on one of the pills.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Press {
+    /// The reader reacts so.
+    Give(Mark),
+    /// They take this one back.
+    TakeBack(Mark),
+}
+
+impl Press {
+    /// The reader's reaction once the server has it.
+    const fn leaves(self) -> Option<Mark> {
+        match self {
+            Self::Give(mark) => Some(mark),
+            Self::TakeBack(_) => None,
+        }
+    }
+}
+
+/// Sends a press on a post of the section `home`, one at a time for each post: two that crossed would leave the server
+/// with either. `then` gets the reader's reaction once the server has it, in the section, as the row may be gone by then.
+pub fn react(home: Home, on: (Post, Press), then: impl FnOnce(Option<Mark>) + 'static) {
+    let (post, press) = on;
+    let (Post::Comment(id) | Post::Review(id) | Post::Profile(id)) = post;
+    let send = move |api: Api| async move {
+        match press {
+            Press::Give(mark) => api.mark(post, mark).await,
+            Press::TakeBack(mark) => api.unmark(post, mark).await,
+        }
+    };
+    home.once(Job::React(id), send, move |()| then(press.leaves()));
+}
+
+/// The two pills of the post with the id `post`, of the section `home`. Neither can be pressed while one is on its way.
 #[component]
 pub fn Reactions(
-    post: Post,
+    home: Home,
+    post: i64,
     of: String,
     tally: Tally,
-    onmark: EventHandler<Option<Mark>>,
+    onpress: EventHandler<Press>,
 ) -> Element {
-    let [likes, dislikes] = [Mark::Like, Mark::Dislike].map(|mark| tally.mine == Some(mark));
+    let sending = use_memo(move || home.is_busy(Job::React(post)));
     rsx! {
-        Pill { post, of: of.clone(), mark: Mark::Like, on: likes, count: tally.likes, onmark }
-        Pill { post, of, mark: Mark::Dislike, on: dislikes, count: tally.dislikes, onmark }
+        for mark in [Mark::Like, Mark::Dislike] {
+            Pill { key: "{mark:?}", of: of.clone(), mark, tally, sending: sending(), onpress }
+        }
     }
 }
 
@@ -107,45 +142,32 @@ const fn look(mark: Mark, tally: Option<Mark>) -> (Symbol, &'static str) {
 
 #[component]
 fn Pill(
-    post: Post,
     of: String,
     mark: Mark,
-    on: bool,
-    count: i32,
-    onmark: EventHandler<Option<Mark>>,
+    tally: Tally,
+    sending: bool,
+    onpress: EventHandler<Press>,
 ) -> Element {
     let words = use_words();
-    let mut sending = use_signal(|| false);
+    let on = tally.mine == Some(mark);
+    let count = if mark == Mark::Like {
+        tally.likes
+    } else {
+        tally.dislikes
+    };
     let (symbol, label) = look(mark, on.then_some(mark));
     let label = words.tr(label);
     let named = said_of(&format!("{label} {count}"), &of);
-    let press = move |_| {
-        if sending() {
-            return;
-        }
-        sending.set(true);
-        let api = consume_context::<Api>();
-        let call = async move {
-            if on {
-                api.unmark(post, mark).await
-            } else {
-                api.mark(post, mark).await
-            }
-        };
-        spawn(async move {
-            let answer = outlive(call).await;
-            sending.set(false);
-            match answer {
-                Some(Ok(())) => onmark.call((!on).then_some(mark)),
-                Some(Err(error)) => complain_of_post(&error),
-                None => {}
-            }
-        });
+    let press = if on {
+        Press::TakeBack(mark)
+    } else {
+        Press::Give(mark)
     };
     rsx! {
         button {
             class: if mark == Mark::Like { "talk-pill like" } else { "talk-pill dislike" },
-            r#type: "button", title: label, aria_label: named, aria_pressed: on, disabled: sending(), onclick: press,
+            r#type: "button", title: label, aria_label: named, aria_pressed: on, disabled: sending,
+            onclick: move |_| onpress.call(press),
             Icon { symbol, size: 15 }
             if count != 0 {
                 span { "{count}" }

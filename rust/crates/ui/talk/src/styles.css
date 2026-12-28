@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.904069
-+ Revised: 	2026/12/28 07:30:16.787712
++ Revised: 	2026/12/28 12:03:42.650920
 */
 
 /* comments, reviews and ratings */
@@ -29,6 +29,7 @@
 /* drawn small in its row, and still as big as a finger */
 .talk-small::after, .talk-send::after, .talk-pill::after, .talk-reply::after, .talk-face::after { content: ""; position: absolute; top: -6px; right: 0; bottom: -6px; left: 0; }
 .talk-send { position: relative; }
+.talk-send:disabled { opacity: .38; }
 .talk-small:active { background: var(--primary-container); }
 .talk-small:disabled { opacity: .38; }
 .talk-small.bad { color: var(--text-error); }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.952956
-+ Revised: 	2026/12/28 07:30:16.341789
++ Revised: 	2026/12/28 12:03:42.464291
 */
 
 //! One comment, with what can be done to it and the replies under it.
@@ -9,11 +9,11 @@
 use dioxus::prelude::*;
 use renar_model_api::Comment;
 use renar_model_i18n::fill;
-use renar_platform_api::Post;
 use renar_ui_shared::{Icon, Symbol, said_of, use_words};
 
 use super::store::{Asking, Talk};
 use crate::author::{Author, Face, Name};
+use crate::home::Job;
 use crate::reactions::Reactions;
 use crate::share::{Said, Share, ShareCard};
 use crate::small::{SmallButton, written_on};
@@ -57,7 +57,7 @@ fn Message(talk: Talk, comment: Comment) -> Element {
         }
         p { class: "talk-text", dir: "auto", {comment.text.clone()} }
         div { class: "talk-actions",
-            Reactions { post: Post::Comment(id), of: name.clone(), tally: (&comment).into(), onmark: move |mark| talk.mark(id, mark) }
+            Reactions { home: talk.home, post: id, of: name.clone(), tally: (&comment).into(), onpress: move |press| talk.react(id, press) }
             button {
                 class: "talk-reply", r#type: "button", aria_label: said_of(words.tr("Reply"), &name),
                 aria_expanded: is_answered(), onclick: move |_| talk.writing.toggle_reply(id),
@@ -104,6 +104,7 @@ fn Answer(talk: Talk, to: i64) -> Element {
     // one the reader just opened takes the cursor; one taken up from an earlier screen doesn't steal it
     let is_new = use_hook(|| start.is_empty());
     let hint = words.tr("Write a reply…");
+    let sending = use_memo(move || talk.home.is_busy(Job::Post(Some(to))));
     rsx! {
         form { class: "talk-writer",
             onsubmit: move |event| {
@@ -120,7 +121,7 @@ fn Answer(talk: Talk, to: i64) -> Element {
                     }
                 },
             }
-            SmallButton { symbol: Symbol::Send, label: "Post", onclick: move |()| talk.send_reply(to) }
+            SmallButton { symbol: Symbol::Send, label: "Post", disabled: sending(), onclick: move |()| talk.send_reply(to) }
         }
     }
 }

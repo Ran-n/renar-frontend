@@ -4426,6 +4426,7 @@ dependencies = [
  "renar-ui-talk",
  "renar-ui-watch",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 
@@ -4539,6 +4540,8 @@ dependencies = [
  "renar-ui-shared",
  "renar-ui-stats",
  "renar-ui-update",
+ "serde_json",
+ "tokio",
  "tracing",
 ]
 
@@ -4614,6 +4617,7 @@ dependencies = [
  "renar-ui-talk",
  "renar-ui-watch",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 

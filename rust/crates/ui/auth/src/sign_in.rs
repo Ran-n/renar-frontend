@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.173493
-+ Revised: 	2026/12/28 06:59:46.564218
++ Revised: 	2026/12/28 12:03:41.570430
 */
 
 //! Signing in with a username or address and the password.
@@ -16,7 +16,7 @@ use renar_ui_shared::{
 
 use crate::account::go_in;
 use crate::draft::draft;
-use crate::frame::{Frame, Server, ServerField, use_server};
+use crate::frame::{Applied, Frame, Server, ServerField, use_server};
 use crate::typed::sign_in_name;
 
 /// The server's word for an account whose days without a confirmed address are over.
@@ -49,7 +49,7 @@ impl SignIn {
             return;
         }
         self.problem.set(String::new());
-        if !self.server.apply() {
+        if self.server.apply() == Applied::Refused {
             return;
         }
         self.busy.set(true);
@@ -140,7 +140,7 @@ pub fn SignInScreen() -> Element {
         server: use_server(),
         words,
     };
-    let is_open = use_registration();
+    let is_open = use_registration(form.server);
     let busy = (form.busy)();
     rsx! {
         Frame { server: form.server,
@@ -163,9 +163,13 @@ pub fn SignInScreen() -> Element {
                 Problem { text: (form.problem)() }
                 Submit { symbol: Symbol::SignIn, label: words.tr("Log in"), busy }
             }
-            if is_open() {
+            // another server than the one that answered may take whoever comes
+            if is_open() || form.server.is_edited() {
                 IconButton { symbol: Symbol::SignUp, label: "No account? Register",
                     onclick: move |_| {
+                        if form.server.apply() == Applied::Refused {
+                            return;
+                        }
                         form.forget_password();
                         nav.go(Screen::SignUp);
                     },
@@ -175,14 +179,24 @@ pub fn SignInScreen() -> Element {
     }
 }
 
-/// Whether anyone may sign up; yes while the server hasn't said, as the next screen says no by itself.
-fn use_registration() -> ReadSignal<bool> {
+/// Whether anyone may sign up; yes while the server hasn't said, as the next screen says no by itself. Another `server`
+/// is asked again.
+fn use_registration(server: Server) -> ReadSignal<bool> {
     let mut open = use_signal(|| true);
-    use_future(move || async move {
-        match consume_context::<Api>().registration_status().await {
-            Ok(status) => open.set(status.registration_open),
-            Err(error) => tracing::warn!(%error, "could not ask whether signing up is open"),
-        }
+    use_effect(move || {
+        let asked = server.address();
+        open.set(true);
+        spawn(async move {
+            let api = consume_context::<Api>();
+            let answer = api.registration_status().await;
+            if api.address() != asked {
+                return; // it is the server before's
+            }
+            match answer {
+                Ok(status) => open.set(status.registration_open),
+                Err(error) => tracing::warn!(%error, "could not ask whether signing up is open"),
+            }
+        });
     });
     open.into()
 }

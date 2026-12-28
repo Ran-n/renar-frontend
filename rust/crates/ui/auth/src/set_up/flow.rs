@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.069956
-+ Revised: 	2026/12/28 05:51:17.776619
++ Revised: 	2026/12/28 12:03:41.518093
 */
 
 //! What the set-up does: ask for a secret, send its first code.
@@ -11,7 +11,7 @@ use renar_model_api::AuthenticatorSecret;
 use renar_platform_api::{Api, ApiError, Challenge, Proof};
 use renar_ui_shared::{Words, outlive_or, use_words};
 
-use crate::account::{end_half_session, ended};
+use crate::account::{amend, end_half_session, ended};
 use crate::fresh::fresh;
 use crate::qr::Qr;
 use crate::saved::type_again;
@@ -147,6 +147,8 @@ impl Flow {
         let work = async move {
             let codes = api.confirm_authenticator(challenge.as_ref(), &code).await?;
             if challenge.is_none() {
+                // the server asks for its codes from now on, wherever the reader goes before saving these
+                amend(|user| user.authenticator_enabled = true);
                 fresh.show(codes.clone());
             }
             Ok(codes)
@@ -191,11 +193,43 @@ fn unheard(codes: &Result<Vec<String>, ApiError>) {
 #[cfg(test)]
 mod tests {
     use dioxus::prelude::*;
-    use renar_model_api::AuthenticatorSecret;
+    use renar_model_api::{AuthenticatorSecret, User};
     use renar_platform_api::{Api, ApiError};
-    use renar_ui_shared::testing::use_app;
+    use renar_platform_settings::Settings;
+    use renar_ui_shared::Account;
+    use renar_ui_shared::testing::{live, serve, use_app, use_app_on};
 
-    use super::{Key, grouped, unheard};
+    use super::{Flow, Key, grouped, unheard, use_flow};
+
+    #[component]
+    fn SettingUp(server: String) -> Element {
+        use_app_on(&server);
+        use_context_provider(Settings::default);
+        let flow = use_flow(None);
+        use_context_provider(|| flow);
+        rsx! {}
+    }
+
+    /// Changing the password had no field for the code until "I saved them" was pressed, and the server refused it.
+    #[tokio::test]
+    async fn the_account_has_its_authenticator_as_soon_as_the_first_code_is_right() {
+        let server = serve(|asked| {
+            assert_eq!(asked, "POST /auth/authenticator/confirm");
+            (200, r#"{"recovery_codes": ["one", "two"]}"#.into())
+        });
+        let mut dom = VirtualDom::new_with_props(SettingUp, SettingUpProps { server });
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            consume_context::<Account>().set(Some(User::default()));
+            let mut flow = consume_context::<Flow>();
+            flow.code.set("123 456".to_owned());
+            flow.confirm();
+        });
+        let codes = |dom: &VirtualDom| dom.in_scope(ScopeId::APP, || crate::fresh().codes());
+        live(&mut dom, |dom| codes(dom).is_some()).await;
+        let user = dom.in_scope(ScopeId::APP, || consume_context::<Account>().now());
+        assert!(user.is_some_and(|user| user.authenticator_enabled));
+    }
 
     /// Whether somebody is still signed in after `codes` came to a sign-in that was left.
     fn stays(codes: &Result<Vec<String>, ApiError>) -> bool {

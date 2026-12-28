@@ -1,20 +1,20 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.754639
-+ Revised: 	2026/12/28 10:41:43.682790
++ Revised: 	2026/12/28 12:03:42.588742
 */
 
 //! The reviews on screen, and what the reader does to them.
 
 use dioxus::prelude::*;
 use renar_model_api::Review;
-use renar_platform_api::{Api, ApiError, Mark, TitleRef};
+use renar_platform_api::{Api, ApiError, Mark, Post, TitleRef};
 use renar_ui_shared::{Change, Words, refill, use_changes};
 use renar_ui_watch::complain;
 
 use crate::failure::is_over;
 use crate::home::{Home, Job, use_home};
-use crate::reactions::Tally;
+use crate::reactions::{Press, Tally, react};
 use crate::report::Reported;
 
 /// A dialog over the reviews.
@@ -137,6 +137,12 @@ impl Shelf {
             move |api| async move { api.delete_review(id).await },
             move |()| self.reload(),
         );
+    }
+
+    /// The reader pressed a pill of the review `id`.
+    pub fn react(self, id: i64, press: Press) {
+        let post = Post::Review(id);
+        react(self.home, (post, press), move |mine| self.mark(id, mine));
     }
 
     /// The server has `mine` as the reader's reaction to the review `id`.

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.367358
-+ Revised: 	2026/12/28 07:30:12.824910
++ Revised: 	2026/12/28 12:54:25.787554
 */
 
 //! The films and series made from the book.
@@ -15,11 +15,28 @@ use renar_ui_talk::{Home, is_over, use_home};
 /// The size of a poster in the row.
 const POSTER: PictureSize = PictureSize("w342");
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 struct Links {
     title: i64,
     found: Signal<Vec<Adaptation>>,
+    /// Counts the loads: an older answer is dropped.
+    load: CopyValue<u32>,
+    /// Counts what changed in the library: an answer on its way meanwhile may be from before it.
+    edits: CopyValue<u32>,
     home: Home,
+}
+
+fn use_links(title: i64) -> Links {
+    let links = Links {
+        title,
+        found: use_signal(Vec::new),
+        load: use_hook(|| CopyValue::new(0)),
+        edits: use_hook(|| CopyValue::new(0)),
+        home: use_home(),
+    };
+    use_hook(|| links.load());
+    use_changes(move |change| links.hear(&change));
+    links
 }
 
 /// In the order they came out; the ones without a year first.
@@ -46,8 +63,15 @@ fn note_failure(error: &ApiError) {
 
 impl Links {
     fn load(mut self) {
+        let (load, edits) = (*self.load.peek() + 1, *self.edits.peek());
+        self.load.set(load);
         self.home.run(async move {
-            match consume_context::<Api>().adaptations(self.title).await {
+            let answer = consume_context::<Api>().adaptations(self.title).await;
+            if *self.load.peek() != load {
+                return;
+            }
+            match answer {
+                Ok(_) if *self.edits.peek() != edits => self.load(),
                 Ok(links) => self.found.set(in_order(links)),
                 // a book typed by hand isn't in the catalog, and has none
                 Err(error) if error.is_missing() => self.found.set(Vec::new()),
@@ -61,6 +85,7 @@ impl Links {
             self.load();
             return;
         };
+        *self.edits.write() += 1;
         let is_it = |link: &Adaptation| Some(link.id) == entry.title_id && !link.in_library;
         let found = self.found.peek().iter().position(is_it);
         if let Some(at) = found {
@@ -73,13 +98,7 @@ impl Links {
 #[component]
 pub fn OnScreen(title: i64) -> Element {
     let words = use_words();
-    let links = Links {
-        title,
-        found: use_signal(Vec::new),
-        home: use_home(),
-    };
-    use_hook(|| links.load());
-    use_changes(move |change| links.hear(&change));
+    let links = use_links(title);
     let links = links.found.read();
     if links.is_empty() {
         return rsx! {};
@@ -140,9 +159,73 @@ fn Link(link: Adaptation) -> Element {
 
 #[cfg(test)]
 mod tests {
-    use renar_model_api::{Adaptation, AdaptationMatch, CatalogKind};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
+    use std::thread;
+    use std::time::Duration;
 
-    use super::in_order;
+    use dioxus::prelude::*;
+    use renar_model_api::{Adaptation, AdaptationMatch, CatalogKind};
+    use renar_ui_shared::testing::{live, serve, use_app_on};
+    use renar_ui_shared::{Change, Changes};
+    use serde_json::json;
+
+    use super::{Links, in_order, use_links};
+    use crate::testing::entry;
+
+    #[component]
+    fn Row(server: String) -> Element {
+        use_app_on(&server);
+        let links = use_links(2);
+        use_context_provider(|| links);
+        rsx! {}
+    }
+
+    /// What the server has, and whether it keeps its answers back.
+    #[derive(Default)]
+    struct Server {
+        asked: AtomicUsize,
+        is_added: AtomicBool,
+        is_open: AtomicBool,
+    }
+
+    fn open(there: Arc<Server>) -> String {
+        serve(move |_| {
+            let film = json!([{
+                "id": 5, "type": "film", "title": "Winter Meridian", "match": "direct",
+                "in_library": there.is_added.load(SeqCst)
+            }]);
+            there.asked.fetch_add(1, SeqCst);
+            while !there.is_open.load(SeqCst) {
+                thread::sleep(Duration::from_millis(1));
+            }
+            (200, film.to_string())
+        })
+    }
+
+    /// The server had read the library before the film was added, and its answer came after it.
+    #[tokio::test]
+    async fn a_film_added_while_the_row_loads_is_in_the_library() {
+        let state = Arc::new(Server::default());
+        let server = open(state.clone());
+        let mut dom = VirtualDom::new_with_props(Row, RowProps { server });
+        dom.rebuild_in_place();
+        live(&mut dom, |_| state.asked.load(SeqCst) == 1).await;
+        state.is_added.store(true, SeqCst);
+        let film = entry(&json!({"id": 9, "media_type": "film", "title_id": 5}));
+        dom.in_scope(ScopeId::APP, || {
+            consume_context::<Changes>().note(Change::Entry(Box::new(film)));
+        });
+        dom.render_immediate_to_vec();
+        state.is_open.store(true, SeqCst);
+        let found = dom.in_scope(ScopeId::APP, consume_context::<Links>).found;
+        let own = |dom: &VirtualDom| {
+            let read = || found.peek().first().map(|link| link.in_library);
+            dom.in_scope(ScopeId::APP, read)
+        };
+        live(&mut dom, |dom| own(dom).is_some()).await;
+        assert_eq!(own(&dom), Some(true));
+    }
 
     fn link(title: &str, year: Option<i32>) -> Adaptation {
         Adaptation {

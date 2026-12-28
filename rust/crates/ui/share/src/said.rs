@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:29.644161
-+ Revised: 	2026/12/28 09:43:48.850171
++ Revised: 	2026/12/28 12:54:25.947360
 */
 
 //! The card of a comment or a review. The discussion knows only which title or episode it is under, so the poster and
@@ -10,7 +10,7 @@
 use dioxus::prelude::*;
 use futures_util::future::join3;
 use jiff::Timestamp;
-use renar_model_api::{Comment, Details, Entry, Episode, Review};
+use renar_model_api::{Comment, Details, Entry, Episode, Review, User};
 use renar_model_i18n::Lang;
 use renar_platform_api::{Api, ApiError, Thread};
 use renar_share::{Badge, CommentArt, CommentCard, comment_card};
@@ -29,6 +29,15 @@ struct Under {
     details: Option<Details>,
     entry: Option<Entry>,
     episode: Option<Episode>,
+}
+
+impl Under {
+    /// The name the title goes by for `user`; the discussion knows only the one it was made with.
+    fn shown_name(&self, user: Option<&User>) -> Option<String> {
+        let own = self.entry.as_ref().map(|entry| shown_title(entry, user));
+        let name = own.or_else(|| self.details.as_ref().map(|details| details.title.as_str()));
+        name.filter(|name| !name.is_empty()).map(str::to_owned)
+    }
 }
 
 /// What the server answered, or nothing with a warning: the card is then drawn from what is known.
@@ -144,31 +153,31 @@ fn name(
 ) -> Option<CommentCard> {
     let user = consume_context::<Account>().now();
     card.kind = Some(kind_text(&shared.under, &shared.said, lang));
+    let title = under
+        .shown_name(user.as_ref())
+        .unwrap_or_else(|| shared.under.title.name.clone());
     let Some((season, number)) = shared.under.episode else {
-        card.title.clone_from(&shared.under.title.name);
+        card.title = title;
         return Some(card);
     };
     // without the episode's name there is nothing true to put on the card
     card.title.clone_from(&under.episode.as_ref()?.name);
-    let series = under
-        .entry
-        .as_ref()
-        .map(|entry| shown_title(entry, user.as_ref()).to_owned());
-    let series = series.or_else(|| under.details.as_ref().map(|details| details.title.clone()));
-    card.show_title = Some(series.unwrap_or_else(|| shared.under.title.name.clone()));
+    card.show_title = Some(title);
     let style = user.as_ref().map(EpisodeStyle::of).unwrap_or_default();
     card.episode_label = Some(style.write(season, number, lang));
     Some(card)
 }
 
-/// The card with the `translated` name of an episode's series when `writes` says that the one it has can't be written.
+/// The card with the `translated` name of the title, or of an episode's series, when `writes` says that the one it has
+/// can't be written.
 fn written(
     mut card: CommentCard,
     translated: Option<String>,
     writes: impl Fn(&str) -> bool,
 ) -> CommentCard {
-    if card.show_title.as_deref().is_some_and(|name| !writes(name)) && translated.is_some() {
-        card.show_title = translated;
+    let name = card.show_title.as_mut().unwrap_or(&mut card.title);
+    if let Some(translated) = translated.filter(|_| !writes(name)) {
+        *name = translated;
     }
     card
 }
@@ -209,9 +218,85 @@ pub(crate) async fn share_said(shared: ShareCard) {
 
 #[cfg(test)]
 mod tests {
+    use dioxus::prelude::*;
+    use renar_model_api::{Kind, User};
+    use renar_model_i18n::Lang;
+    use renar_platform_api::{Thread, TitleRef};
     use renar_share::CommentCard;
+    use renar_ui_shared::Account;
+    use renar_ui_shared::testing::use_app;
+    use renar_ui_talk::{Said, ShareCard};
+    use serde_json::json;
 
-    use super::written;
+    use super::{Under, name, written};
+
+    /// What the card of a comment on a film calls it, for `reader`.
+    fn called(under: &Under, reader: &User) -> String {
+        fn app() -> Element {
+            use_app();
+            rsx! {}
+        }
+        let shared = ShareCard {
+            under: Thread {
+                title: TitleRef {
+                    kind: Kind::Film,
+                    id: Some(2),
+                    name: "Winter Meridian".into(),
+                },
+                episode: None,
+            },
+            said: Said::Comment(Box::default()),
+        };
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            consume_context::<Account>().set(Some(reader.clone()));
+            let card = name(CommentCard::default(), &shared, under, Lang::Galician);
+            card.expect("a card").title
+        })
+    }
+
+    /// The picture had the English name on a page that said it in Galician.
+    #[test]
+    fn a_film_goes_by_the_name_the_reader_sees() {
+        let details = json!({"id": 2, "type": "film", "title": "Meridiano de inverno"});
+        let entry = json!({
+            "id": 1, "media_type": "film", "title_id": 2, "title": "Winter Meridian",
+            "display_title": "Meridiano de inverno", "original_title": "Midvinter", "status": "completed",
+            "episodes_watched": 0, "is_favorite": false,
+            "created_at": "2026-12-24T20:00:00Z", "updated_at": "2026-12-24T20:00:00Z"
+        });
+        let own = Under {
+            entry: Some(serde_json::from_value(entry).expect("an entry")),
+            ..Under::default()
+        };
+        let known = Under {
+            details: Some(serde_json::from_value(details).expect("details")),
+            ..Under::default()
+        };
+        let reader = User::default();
+        let of_originals = User {
+            show_original_titles: true,
+            ..User::default()
+        };
+        assert_eq!(called(&known, &reader), "Meridiano de inverno");
+        assert_eq!(called(&own, &reader), "Meridiano de inverno");
+        assert_eq!(called(&own, &of_originals), "Midvinter");
+        assert_eq!(called(&Under::default(), &reader), "Winter Meridian");
+    }
+
+    #[test]
+    fn a_film_whose_name_can_t_be_written_goes_by_the_translated_one() {
+        let card = CommentCard {
+            title: "جدایی".to_owned(),
+            ..CommentCard::default()
+        };
+        let card = written(card, Some("A Separation".to_owned()), |_| false);
+        assert_eq!(
+            (card.title.as_str(), card.show_title),
+            ("A Separation", None)
+        );
+    }
 
     #[test]
     fn a_series_whose_name_can_t_be_written_goes_by_the_translated_one() {

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 10:41:36.462998
++ Revised: 	2026/12/28 12:03:40.674571
 -->
 
 # Changelog
@@ -157,6 +157,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The question about marking or unmarking other episodes no longer closes a dialog that was opened meanwhile
 - The first Enter on a button after holding it down has opened a dialog works. It did nothing
 - What was watched, the ratings and the lists of rewatches no longer go back to an older answer when something is changed while they load
+- Changing the password asks for the authenticator's code as soon as the authenticator is on. When Security was left before pressing "I saved them", the form had no field for it and the server refused the change
+- A session that the server refuses after a right authenticator code is told, and signing in starts again at the password. The button did nothing from then on
+- Signing up on another server follows that server's rules, its invite code and its check that it is a person included, and an address changed on one of the two screens counts on the other. The rules of the server before stayed
+- A book looked up by its ISBN no longer opens after the panel was closed, nor takes the place of an edition picked meanwhile
+- A discussion whose order couldn't be turned round stays as it was, and so does its button. The button said the other order, and "Load more comments" mixed the two
+- A book's editions start again from the first when the app's language has changed, and none is listed twice. The next page came in the order of the other language, with some missing
+- A book's page no longer goes back to the language before, nor loses "In your library" on a film or series just added, when two answers come in the wrong order
+- A custom theme put on while one of the app's is being saved stays, and a theme picked over a custom one is put on also when Profile was left before the server answered
+- Reporting somebody just after following them stays on their profile. It disappeared until the profile was loaded again
+- "Like" and "Dislike" of a comment or a review wait for each other, and a like of a reply shows also when the replies were hidden before the server answered. Both pressed quickly could end as either
+- "Post" can't be pressed while a comment or a reply is on its way, and what is written meanwhile stays in the box. A second comment wasn't sent, without a word
+- A rating given while the comments load shows on the reader's own comments, instead of the one before
+- The picture of a comment or a review names the title as the reader sees it, not as it was made
+- A very long username on the picture of a comment ends in "…" before the badge and the grade. It was written over them and past the edge
 - In Galician, "reconto", "carteis", "cartel", "sobrescribe" and "mantén premido" are written as they should, two questions lost their Spanish opening mark, and the reminder's close button says "Pechar"
 - Taking back a like is "Forigi ŝaton" in Esperanto, which had the word for disliking. Galician and Spanish say "Quitar gústame" and "Quitar me gusta", no longer so near to "Non me gusta" and "No me gusta"
 - Profile, Third-party licenses, names on Android every library that Gradle packs in the app, 64 with those that CameraX, AppCompat and Material bring, and the libyuv in CameraX with its own license. It named none of them. Packaging the app stops when the list and Gradle differ

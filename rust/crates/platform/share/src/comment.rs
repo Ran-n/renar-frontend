@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:16.002369
-+ Revised: 	2026/12/28 09:31:12.258706
++ Revised: 	2026/12/28 12:03:41.117440
 */
 
 //! Draws a comment's card: the sheet, the header with the poster, the author's row, the quote, its day, and the
@@ -27,6 +27,7 @@ use renar_model_theme::Hex;
 use crate::palette::{ACCENT, BG, FG, FG_DIM, PANEL, sheer, solid};
 use crate::shapes::{Area, line, rounded};
 use crate::soft::{Shadow, drop_shadow};
+use crate::text::cut;
 use crate::{CommentArt, Error};
 
 /// How tall the orange strip along the sheet's top is.
@@ -106,10 +107,17 @@ fn paint_header(canvas: &mut Canvas, kit: &Kit, layout: &Layout, poster: Option<
 }
 
 /// The author's name in the colour they chose, moved until it reads on the dark sheet; a colour that could vanish
-/// into it gets a light halo, since a dark one wouldn't show there.
-fn paint_name(canvas: &mut Canvas, kit: &Kit, card: &CommentCard, at: (f64, f64)) -> f64 {
+/// into it gets a light halo, since a dark one wouldn't show there. One longer than `max_width` is cut. Answers its
+/// width.
+fn paint_name(
+    canvas: &mut Canvas,
+    kit: &Kit,
+    card: &CommentCard,
+    (at, max_width): ((f64, f64), f64),
+) -> f64 {
     let font = kit.font(Weight::SemiBold, cs(AUTHOR_SIZE));
-    let wide = font.width(&card.author_name);
+    let name = cut(&font, &card.author_name, max_width);
+    let wide = font.width(&name);
     let chosen = card.author_name_colour;
     let fill = chosen.map_or(FG, |colour| colour.readable_on(Hex(BG)).0);
     let mut look = Look::new(font, fill, Anchor::LEFT_MIDDLE);
@@ -119,8 +127,29 @@ fn paint_name(canvas: &mut Canvas, kit: &Kit, card: &CommentCard, at: (f64, f64)
             colour: sheer(FG, 130),
         });
     }
-    write(canvas, at, &card.author_name, &look);
+    write(canvas, at, &name, &look);
     wide
+}
+
+/// The author's own grade at the right end of their row, and the tick of having seen it before that. Answers where they
+/// start.
+fn paint_verdict(canvas: &mut Canvas, kit: &Kit, card: &CommentCard, end: (f64, f64)) -> f64 {
+    let (mut left, cy) = end;
+    if let Some(rating) = card.author_rating {
+        left -= mini_grade_pill(canvas, kit, (left, cy), (rating, cs(27.0)));
+    }
+    if card.author_seen {
+        let r = cs(10.0);
+        let right = if card.author_rating.is_some() {
+            left - cs(14.0)
+        } else {
+            left
+        };
+        let cx = right - r;
+        seen_mark(canvas, Circle { cx, cy, r });
+        left = right - 2.0 * r;
+    }
+    left
 }
 
 /// The avatar, the name and the badge; and, from the right, the author's own grade and the tick of having seen it.
@@ -140,30 +169,19 @@ fn paint_author(
     };
     draw_avatar(canvas, kit, &avatar, Circle { cx: pad + r, cy, r });
     let name_x = pad + 2.0 * r + cs(16.0);
-    let name_wide = paint_name(canvas, kit, card, (name_x, cy));
+    let verdict_x = paint_verdict(canvas, kit, card, (layout.metrics.panel_w - pad, cy));
+    // air after the name: flush against its last letter the badge read as part of it
+    let (badge_gap, badge_r) = (cs(26.0), cs(11.0));
+    let after = card.author_badge.map_or(0.0, |_| badge_gap + badge_r);
+    let room = verdict_x - cs(20.0) - after - name_x;
+    let name_wide = paint_name(canvas, kit, card, ((name_x, cy), room));
     if let Some(badge) = card.author_badge {
-        // air after the name: flush against its last letter the badge read as part of it
         let spot = Circle {
-            cx: name_x + name_wide + cs(26.0),
+            cx: name_x + name_wide + badge_gap,
             cy,
-            r: cs(11.0),
+            r: badge_r,
         };
         badge_mark(canvas, spot, badge);
-    }
-    let mut right = layout.metrics.panel_w - pad;
-    if let Some(rating) = card.author_rating {
-        right -= mini_grade_pill(canvas, kit, (right, cy), (rating, cs(27.0))) + cs(14.0);
-    }
-    if card.author_seen {
-        let r = cs(10.0);
-        seen_mark(
-            canvas,
-            Circle {
-                cx: right - r,
-                cy,
-                r,
-            },
-        );
     }
 }
 

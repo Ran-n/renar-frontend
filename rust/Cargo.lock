@@ -4633,6 +4633,7 @@ dependencies = [
  "renar-ui-shared",
  "renar-ui-watch",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 

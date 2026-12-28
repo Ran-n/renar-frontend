@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.946692
-+ Revised: 	2026/12/28 08:39:27.184353
++ Revised: 	2026/12/28 09:28:27.616341
 */
 
 //! A button that does one thing when pressed and another when held down. The keyboard has the second one too, on the
@@ -43,6 +43,7 @@ pub fn HoldButton(
     // the web view tells of a finger on a disabled button too
     let onhold = onhold.filter(|_| !disabled);
     let mut waiting = use_signal(|| None::<Task>);
+    // a long press was done and its button not let go; what opens a dialog is let go over that, which presses nothing here
     let mut held = use_signal(|| false);
     let mut stop = move || {
         if let Some(task) = waiting.write().take() {
@@ -66,7 +67,9 @@ pub fn HoldButton(
             onpointerup: move |_| stop(),
             onpointercancel: move |_| stop(),
             onpointerleave: move |_| stop(),
+            onblur: move |_| held.set(false),
             onkeydown: move |event| {
+                held.set(false);
                 let Some(onhold) = onhold.filter(|_| is_hold(&event.key(), event.modifiers())) else { return };
                 event.prevent_default(); // Enter would press the button too
                 if !event.is_auto_repeating() {
@@ -97,9 +100,11 @@ mod tests {
     use dioxus::core::{ElementId, Mutation};
     use dioxus::prelude::*;
     use dioxus_html::{
-        PlatformEventData, SerializedHtmlEventConverter, SerializedKeyboardData,
-        SerializedMouseData, set_event_converter,
+        PlatformEventData, SerializedFocusData, SerializedHtmlEventConverter,
+        SerializedKeyboardData, SerializedMouseData, SerializedPointerData, set_event_converter,
     };
+    use renar_ui_shared::testing::live;
+    use serde_json::json;
 
     use super::{HoldButton, is_hold};
 
@@ -127,19 +132,25 @@ mod tests {
         dom.runtime().handle_event(name, event, button);
     }
 
-    /// Presses the button, holds it with the keyboard, and presses it again.
-    fn use_it(dom: &VirtualDom, button: ElementId) {
-        act(dom, button, "click", SerializedMouseData::default());
-        let (key, code) = (Key::ContextMenu, Code::ContextMenu);
-        let (at, none) = (Location::Standard, Modifiers::empty());
-        let held = SerializedKeyboardData::new(key, code, at, false, none, false);
-        act(dom, button, "keydown", held);
+    fn click(dom: &VirtualDom, button: ElementId) {
         act(dom, button, "click", SerializedMouseData::default());
     }
 
-    /// A handler that comes to a part drawn without one ends the app when it is called.
-    #[test]
-    fn a_button_that_gets_something_to_hold_can_be_pressed_and_held() {
+    fn key_down(dom: &VirtualDom, button: ElementId, (key, code): (Key, Code)) {
+        let (at, none) = (Location::Standard, Modifiers::empty());
+        let pressed = SerializedKeyboardData::new(key, code, at, false, none, false);
+        act(dom, button, "keydown", pressed);
+    }
+
+    /// Presses the button, holds it with the keyboard, and presses it again.
+    fn use_it(dom: &VirtualDom, button: ElementId) {
+        click(dom, button);
+        key_down(dom, button, (Key::ContextMenu, Code::ContextMenu));
+        click(dom, button);
+    }
+
+    /// The drawn button.
+    fn drawn() -> (VirtualDom, ElementId) {
         set_event_converter(Box::new(SerializedHtmlEventConverter));
         let mut dom = VirtualDom::new(Check);
         let drawn = dom.rebuild_to_vec();
@@ -147,7 +158,54 @@ mod tests {
             Mutation::NewEventListener { id, .. } => Some(*id),
             _ => None,
         });
-        let button = button.expect("the button listens");
+        (dom, button.expect("the button listens"))
+    }
+
+    fn finger() -> SerializedPointerData {
+        serde_json::from_value(json!({
+            "alt_key": false, "button": 0, "buttons": 1, "client_x": 0.0, "client_y": 0.0, "ctrl_key": false,
+            "meta_key": false, "offset_x": 0.0, "offset_y": 0.0, "page_x": 0.0, "page_y": 0.0, "screen_x": 0.0,
+            "screen_y": 0.0, "shift_key": false, "pointer_id": 1, "width": 1.0, "height": 1.0, "pressure": 0.5,
+            "tangential_pressure": 0.0, "tilt_x": 0, "tilt_y": 0, "twist": 0, "pointer_type": "touch", "is_primary": true
+        }))
+        .expect("a pointer")
+    }
+
+    /// Holds the button down with a finger until it does its second thing.
+    async fn hold(dom: &mut VirtualDom, button: ElementId) {
+        DONE.set((0, 0));
+        act(dom, button, "pointerdown", finger());
+        live(dom, |_| DONE.get().1 == 1).await;
+    }
+
+    /// The first Enter after a long press that opened a dialog did nothing.
+    #[tokio::test]
+    async fn letting_go_after_a_long_press_is_no_press_and_the_next_one_is() {
+        HAS_MORE.set(true);
+        let (mut dom, button) = drawn();
+        hold(&mut dom, button).await;
+        click(&dom, button);
+        assert_eq!(DONE.get(), (0, 1), "it was let go");
+        click(&dom, button);
+        assert_eq!(DONE.get(), (1, 1));
+        hold(&mut dom, button).await; // and let go over the dialog
+        key_down(&dom, button, (Key::Enter, Code::Enter));
+        click(&dom, button);
+        assert_eq!(DONE.get(), (1, 1), "with a key");
+        hold(&mut dom, button).await;
+        act(&dom, button, "blur", SerializedFocusData::default());
+        click(&dom, button);
+        assert_eq!(
+            DONE.get(),
+            (1, 1),
+            "by a screen reader, after the dialog had the focus"
+        );
+    }
+
+    /// A handler that comes to a part drawn without one ends the app when it is called.
+    #[test]
+    fn a_button_that_gets_something_to_hold_can_be_pressed_and_held() {
+        let (mut dom, button) = drawn();
         for (has_more, done) in [
             (false, (2, 0)),
             (true, (4, 1)),

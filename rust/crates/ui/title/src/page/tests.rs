@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 20:41:46.815453
-+ Revised: 	2026/12/28 08:39:26.724097
++ Revised: 	2026/12/28 09:34:03.116015
 */
 
 //! What each screen of a title loads again when anything may have changed.
@@ -11,11 +11,15 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use dioxus::prelude::*;
 use renar_model_api::{Details, Entry, EntryChange, Episode, Kind};
+use renar_platform_api::ApiError;
 use renar_ui_shared::testing::{live, serve, settle, use_app, use_app_on};
 use renar_ui_shared::{Change, Changes, Opening, use_changes, written};
 use serde_json::{Value, json};
 
 use super::{Answer, Loads, Page, use_page};
+use crate::history::{History, Mark, Spot};
+
+mod offers;
 
 #[component]
 fn Series(loads: Loads) -> Element {
@@ -143,24 +147,83 @@ fn entry_text() -> Value {
     })
 }
 
+/// What the catalog knows of the series: two seasons.
+fn details() -> Answer<Rc<Details>> {
+    let season = |number| json!({ "season": number, "name": "Season", "episode_count": 2 });
+    let details = json!({
+        "id": 1, "type": "series", "title": "Winter Meridian", "seasons": [season(1), season(2)],
+    });
+    let details: Details = serde_json::from_value(details).expect("details");
+    Answer::Came(Rc::new(details))
+}
+
+/// What a reader who watched the episodes at `spots` did.
+fn seen(spots: &[Spot]) -> Answer<History> {
+    let mut history = History::default();
+    let lots: Vec<_> = spots.iter().map(|spot| (spot.0, vec![spot.1])).collect();
+    history.mark(&lots, Mark::Watched);
+    Answer::Came(history)
+}
+
 /// The catalog answered after the reader had added the series: the episodes never came, only the wheel.
 #[test]
 fn a_series_added_before_its_seasons_are_known_opens_one() {
     let (mut dom, page) = series();
-    let details = json!({
-        "id": 1, "type": "series", "title": "Winter Meridian",
-        "seasons": [{ "season": 1, "name": "Season 1", "episode_count": 2 }],
-    });
-    let details: Details = serde_json::from_value(details).expect("details");
     dom.in_scope(ScopeId::APP, || {
         let (mut history, mut known) = (page.history, page.details);
         history.set(Answer::Waiting);
-        known.set(Answer::Came(Rc::new(details)));
+        known.set(details());
         assert_eq!(*page.season.peek(), None);
         consume_context::<Changes>().note(Change::Entry(Box::new(entry())));
     });
     settle(&mut dom);
     assert_eq!(dom.in_scope(ScopeId::APP, || *page.season.peek()), Some(1));
+}
+
+/// A series' page whose seasons came, and which couldn't find out whether the reader has it.
+fn series_nobody_knows_the_reader_s_part_of() -> (VirtualDom, Page) {
+    let (mut dom, page) = series();
+    dom.in_scope(ScopeId::APP, || {
+        let mut known = page.details;
+        known.set(details());
+        page.show_answer(Err(ApiError::Unreachable), None);
+    });
+    settle(&mut dom);
+    (dom, page)
+}
+
+/// The wheel turned under the error for as long as the page was open.
+#[test]
+fn a_series_shows_its_episodes_when_only_the_reader_s_part_failed() {
+    let (dom, page) = series_nobody_knows_the_reader_s_part_of();
+    assert_eq!(dom.in_scope(ScopeId::APP, || *page.season.peek()), Some(1));
+    let (dom, page) = series(); // the other way round: the error was there first
+    dom.in_scope(ScopeId::APP, || {
+        let mut known = page.details;
+        known.set(details());
+        page.pick_season();
+        assert_eq!(*page.season.peek(), Some(1));
+    });
+}
+
+#[test]
+fn a_season_opened_for_want_of_better_gives_way_to_the_reader_s_and_one_they_chose_stays() {
+    for (chosen, opens) in [(None, 2), (Some(1), 1)] {
+        let (mut dom, page) = series_nobody_knows_the_reader_s_part_of();
+        dom.in_scope(ScopeId::APP, || {
+            if let Some(chosen) = chosen {
+                page.open_season(chosen);
+            }
+            let (mut problem, mut history) = (page.problem, page.history);
+            problem.set(None); // "Try again"
+            page.show_answer(Ok(Some(entry())), None);
+            history.set(seen(&[(2, 1)]));
+            page.pick_season();
+        });
+        settle(&mut dom);
+        let open = dom.in_scope(ScopeId::APP, || *page.season.peek());
+        assert_eq!(open, Some(opens), "{chosen:?}");
+    }
 }
 
 /// The server was asked before the reader added it, and answers afterwards.
@@ -181,8 +244,12 @@ fn an_answer_from_before_the_title_was_added_doesn_t_take_it_away() {
 struct Kept {
     is_favorite: bool,
     is_watched: bool,
+    /// How the requests begin that are answered as if the entry were gone.
+    missing: Option<&'static str>,
     entries: u32,
     histories: u32,
+    /// Which answer waits until the test lets it go.
+    held: u32,
     lets_go: bool,
 }
 
@@ -194,33 +261,45 @@ impl Kept {
     }
 }
 
-/// A server whose first answers, as the entry was before any write, come only when the test lets them go.
+/// A server one of whose answers, as the entry was before any write, comes only when the test lets it go.
 #[derive(Clone, Default)]
 struct Slow(Arc<(Mutex<Kept>, Condvar)>);
 
+/// The numbers of a series with this many episodes `watched`.
+fn summary(watched: i32) -> Value {
+    json!({
+        "rated_episodes": 0, "rewatch_count": 0, "item_status": "watching",
+        "item_episodes_watched": watched,
+    })
+}
+
 impl Slow {
+    fn holding_the_first() -> Self {
+        let slow = Self::default();
+        slow.change(|kept| kept.held = 1);
+        slow
+    }
+
     fn change<T>(&self, change: impl FnOnce(&mut Kept) -> T) -> T {
         let changed = change(&mut self.0.0.lock().expect("whole"));
         self.0.1.notify_all();
         changed
     }
 
-    /// Holds up the answer when it is the first one, until the test lets it go.
+    /// Holds up the answer when it is the one to wait, until the test lets it go.
     fn hold(&self, number: u32) {
-        if number == 1 {
-            let kept = self.0.0.lock().expect("whole");
+        let kept = self.0.0.lock().expect("whole");
+        if number == kept.held {
             let waiting = self.0.1.wait_while(kept, |kept| !kept.lets_go);
             drop(waiting.expect("whole"));
         }
     }
 
     fn answer(&self, asked: &str) -> (u16, String) {
-        let summary = |watched: bool| {
-            json!({
-                "rated_episodes": 0, "rewatch_count": 0, "item_status": "watching",
-                "item_episodes_watched": i32::from(watched),
-            })
-        };
+        let missing = self.change(|kept| kept.missing);
+        if missing.is_some_and(|start| asked.starts_with(start)) {
+            return (404, "{}".into());
+        }
         let body = match asked {
             "GET /media/7" => {
                 let (body, number) = self.change(|kept| {
@@ -236,7 +315,7 @@ impl Slow {
                     (kept.is_watched, kept.histories)
                 });
                 self.hold(number);
-                let mut body = summary(watched);
+                let mut body = summary(i32::from(watched));
                 let one = json!({ "season": 1, "episode": 1, "rewatch_count": 0 });
                 body["watched"] = if watched { json!([one]) } else { json!([]) };
                 body
@@ -245,9 +324,9 @@ impl Slow {
                 kept.is_favorite = true;
                 kept.entry()
             }),
-            "PUT /media/7/episodes/1/1" => {
+            asked if asked.starts_with("PUT /media/7/episodes/1/") => {
                 self.change(|kept| kept.is_watched = true);
-                summary(true)
+                summary(1)
             }
             _ => return (404, "{}".into()),
         };
@@ -290,7 +369,7 @@ struct Shown {
 /// The heart and the check went back to what they were, for as long as the page was open.
 #[tokio::test]
 async fn an_answer_from_before_a_write_doesn_t_undo_it() {
-    let slow = Slow::default();
+    let slow = Slow::holding_the_first();
     let kept = slow.clone();
     let server = serve(move |asked| slow.answer(asked));
     let mut dom = VirtualDom::new_with_props(Known, KnownProps { server });
@@ -330,4 +409,62 @@ async fn an_answer_from_before_a_write_doesn_t_undo_it() {
         let history = history.came().expect("what was watched");
         assert!(history.watched.contains_key(&(1, 1)));
     });
+}
+
+/// The page of an entry that has loaded from `slow`.
+async fn known(slow: &Slow) -> (VirtualDom, Page) {
+    let answers = slow.clone();
+    let server = serve(move |asked| answers.answer(asked));
+    let mut dom = VirtualDom::new_with_props(Known, KnownProps { server });
+    dom.rebuild_in_place();
+    let Shown { page, is_loaded } = dom.in_scope(ScopeId::APP, consume_context::<Shown>);
+    live(&mut dom, |dom| {
+        dom.in_scope(ScopeId::APP, || *is_loaded.peek())
+    })
+    .await;
+    (dom, page)
+}
+
+/// A write that fails because the entry is gone tells nobody to read it again.
+#[tokio::test]
+async fn what_was_watched_is_read_again_after_a_write_that_failed_meanwhile() {
+    let slow = Slow::default();
+    let (mut dom, page) = known(&slow).await;
+    let asked = slow.change(|kept| {
+        (kept.missing, kept.held) = (Some("PATCH"), kept.histories + 1);
+        kept.held
+    });
+    dom.in_scope(ScopeId::APP, || page.run(page.read_again()));
+    live(&mut dom, |_| slow.change(|kept| kept.histories == asked)).await;
+    let failed = dom.in_scope(ScopeId::APP, || {
+        let failed = Signal::new(false);
+        page.run(async move {
+            let mut failed = failed;
+            page.change_entry(EntryChange::default()).await;
+            failed.set(true);
+        });
+        failed
+    });
+    live(&mut dom, |dom| {
+        dom.in_scope(ScopeId::APP, || *failed.peek())
+    })
+    .await;
+    slow.change(|kept| (kept.is_watched, kept.lets_go) = (true, true));
+    live(&mut dom, |dom| {
+        dom.in_scope(ScopeId::APP, || page.watch_of((1, 1)).is_some())
+    })
+    .await;
+}
+
+/// It said that what was watched couldn't be loaded, over a title that isn't there.
+#[tokio::test]
+async fn a_title_another_device_removed_can_be_added_again() {
+    let slow = Slow::default();
+    let (mut dom, page) = known(&slow).await;
+    slow.change(|kept| kept.missing = Some(""));
+    dom.in_scope(ScopeId::APP, || page.run(page.read_again()));
+    live(&mut dom, |dom| {
+        dom.in_scope(ScopeId::APP, || page.entry.peek().is_none())
+    })
+    .await;
 }

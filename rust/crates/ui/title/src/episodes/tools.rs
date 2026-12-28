@@ -1,10 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.432242
-+ Revised: 	2026/12/28 08:39:26.048249
++ Revised: 	2026/12/28 09:28:27.390076
 */
 
 //! The row over the episodes: which season, and what can be done with all of it.
+
+use std::rc::Rc;
 
 use dioxus::prelude::*;
 use renar_model_i18n::fill;
@@ -15,7 +17,6 @@ use crate::asks::Ask;
 use crate::bar::ShareButton;
 use crate::facts::is_all_marked;
 use crate::history::Mark;
-use crate::marks::spot;
 use crate::page::{Answer, Job, use_this_page};
 
 /// "Season 2 · 8 eps".
@@ -93,19 +94,18 @@ fn Tool(
 fn MarkSeason() -> Element {
     let words = use_words();
     let page = use_this_page();
-    let all = use_memo(move || {
+    // of the episodes that can be marked, as the whole show's
+    let marked = use_memo(move || {
         let (seasons, history) = (page.seasons.read(), page.history.read());
-        let answer = page.season.read().and_then(|season| seasons.get(&season));
-        let episodes = answer.and_then(Answer::came)?;
-        let watched = &history.came()?.watched;
-        Some(
-            !episodes.is_empty()
-                && episodes
-                    .iter()
-                    .all(|episode| watched.contains_key(&spot(episode))),
-        )
+        let season = (*page.season.read())?;
+        let episodes = seasons.get(&season).and_then(Answer::came)?;
+        let episodes = episodes.iter().map(Rc::as_ref);
+        Some(history.came()?.is_all_marked(season, episodes))
     });
-    let Some(all) = all() else { return rsx! {} };
+    let Some(marked) = marked() else {
+        return rsx! {};
+    };
+    let all = marked == Some(true);
     let name = if all {
         words.tr("Unmark season as watched")
     } else {
@@ -113,7 +113,7 @@ fn MarkSeason() -> Element {
     };
     rsx! {
         Tool {
-            name, on: all, disabled: page.is_busy(Job::Season),
+            name, on: all, disabled: marked.is_none() || page.is_busy(Job::Season),
             onclick: move |()| if all {
                 page.open(Ask::UnmarkSeason);
             } else {
@@ -177,5 +177,75 @@ fn RateSeason() -> Element {
         Tool { name, on: false, disabled: false, onclick: move |()| page.open(Ask::RateSeason(season)),
             RatingArc { rating }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use dioxus::prelude::*;
+    use renar_model_api::{Episode, Kind};
+    use renar_ui_shared::Opening;
+    use renar_ui_shared::testing::{told, use_app};
+
+    use super::MarkSeason;
+    use crate::history::{History, Mark};
+    use crate::page::{Answer, use_page};
+
+    const OUT: &str = "2001-01-01";
+    const TO_COME: &str = "9000-01-01";
+
+    /// The button over a season whose episodes are of `days`, and the numbers of those `watched`.
+    #[component]
+    fn Season(days: Vec<&'static str>, watched: Vec<i32>) -> Element {
+        use_app();
+        let series = Opening {
+            kind: Kind::TvShow,
+            title_id: Some(1),
+            name: "Winter Meridian".into(),
+            poster: None,
+            entry: None,
+            isbn: None,
+        };
+        let page = use_page(&series, None);
+        use_hook(|| {
+            let episode = |(number, day): (i32, &&str)| Episode {
+                season: 1,
+                episode: number,
+                air_date: Some((*day).to_owned()),
+                ..Episode::default()
+            };
+            let episodes: Vec<_> = (1..).zip(&days).map(|day| Rc::new(episode(day))).collect();
+            let mut history = History::default();
+            history.mark(&[(1, watched.clone())], Mark::Watched);
+            let (mut seasons, mut season, mut known) = (page.seasons, page.season, page.history);
+            seasons.write().insert(1, Answer::Came(Rc::new(episodes)));
+            season.set(Some(1));
+            known.set(Answer::Came(history));
+        });
+        rsx! { MarkSeason {} }
+    }
+
+    /// What the button says, and whether it can't be pressed.
+    fn button(days: &[&'static str], watched: &[i32]) -> (String, bool) {
+        let props = SeasonProps {
+            days: days.to_vec(),
+            watched: watched.to_vec(),
+        };
+        let drawn = VirtualDom::new_with_props(Season, props).rebuild_to_vec();
+        let is_off = told(&drawn, "disabled") == ["true"];
+        (told(&drawn, "title").remove(0), is_off)
+    }
+
+    /// With every episode that is out marked, it offered to mark them and did nothing.
+    #[test]
+    fn a_season_still_airing_can_be_unmarked_once_all_that_is_out_is_marked() {
+        let (mark, unmark) = ("Mark season watched", "Unmark season as watched");
+        let days = [OUT, OUT, TO_COME];
+        assert_eq!(button(&days, &[1]), (mark.into(), false));
+        assert_eq!(button(&days, &[1, 2]), (unmark.into(), false));
+        assert_eq!(button(&[OUT], &[1]), (unmark.into(), false));
+        assert_eq!(button(&[TO_COME, TO_COME], &[]), (mark.into(), true));
     }
 }

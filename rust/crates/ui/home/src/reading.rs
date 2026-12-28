@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.663777
-+ Revised: 	2026/12/28 05:51:19.093772
++ Revised: 	2026/12/28 09:28:27.079867
 */
 
 //! The saves of one book card: the quick taps, the typed page, and "Mark as read".
@@ -179,16 +179,27 @@ impl Reading {
         }));
     }
 
+    /// The page in the field, when it is another one than the card shows.
+    fn typed_anew(self) -> Option<i32> {
+        typed_page(&self.typed.peek()).filter(|typed| *typed != self.pages.peek().shown())
+    }
+
     /// The page typed or tapped that the server hasn't been told.
     fn kept_back(self) -> Option<i32> {
         let pages = *self.pages.peek();
-        let typed = typed_page(&self.typed.peek()).filter(|typed| *typed != pages.shown());
-        typed.or_else(|| pages.to_send(pages.newest_tap()))
+        self.typed_anew()
+            .or_else(|| pages.to_send(pages.newest_tap()))
     }
 
-    /// Moves on by `step` at once; one save carries the total once the taps rest.
+    /// Moves on by `step` at once, from the page in the field also when that isn't saved yet; one save carries the total
+    /// once the taps rest.
     pub fn tap(mut self, step: i32) {
-        let tap = self.pages.write().tap(step);
+        let mut pages = *self.pages.peek();
+        if let Some(typed) = self.typed_anew() {
+            pages.go_to(typed);
+        }
+        let tap = pages.tap(step);
+        self.pages.set(pages);
         self.repaint();
         self.run(async move {
             tokio::time::sleep(REST).await;

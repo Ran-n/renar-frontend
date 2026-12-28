@@ -1,12 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 05:51:10.471058
-+ Revised: 	2026/12/28 08:39:24.653412
++ Revised: 	2026/12/28 09:28:27.192475
 */
 
 //! What is written to an entry of the library goes in one order, whichever screen it comes from: two marks or ratings
 //! pressed quickly end on the later one, on the server and on screen. Every screen is then told how the entry is. Who
-//! asks the server about an entry can tell whether the answer is older than a write ([`AsOf`]).
+//! asks the server about an entry gets no answer older than a write ([`newest`]).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -64,23 +64,21 @@ impl Answered {
 
 /// The moment something about an entry is asked of the server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AsOf {
+struct AsOf {
     entry: i64,
     writes: u64,
 }
 
 impl AsOf {
     /// Now, before the request. Call it inside a component or its work.
-    #[must_use]
-    pub fn now(entry: i64) -> Self {
+    fn now(entry: i64) -> Self {
         let writes = answered().of(entry);
         Self { entry, writes }
     }
 
     /// Whether the answer still says how the entry is: from no screen was anything written to it since, nor is anything
     /// on its way.
-    #[must_use]
-    pub fn holds(self) -> bool {
+    fn holds(self) -> bool {
         answered().of(self.entry) == self.writes && line_of(self.entry).unanswered.get() == 0
     }
 }
@@ -89,6 +87,28 @@ impl AsOf {
 pub async fn written(entry: i64) {
     let line = line_of(entry);
     line.turns.ended().await;
+}
+
+/// What `ask` answers about `entry`, asked again when something was written to it meanwhile, on any screen: an answer from
+/// before a write would undo it on screen. Each new round takes another write, so it ends. `None` once `is_old` says that
+/// nobody wants this answer any more. Call it in the work of a component.
+pub async fn newest<T, F>(entry: i64, is_old: impl Fn() -> bool, ask: impl Fn() -> F) -> Option<T>
+where
+    F: Future<Output = T>,
+{
+    while !is_old() {
+        let asked = AsOf::now(entry);
+        let answer = Box::pin(ask()).await;
+        if is_old() {
+            return None;
+        }
+        if asked.holds() {
+            return Some(answer);
+        }
+        tracing::debug!("the entry was changed while it was being read: it is read again");
+        written(entry).await;
+    }
+    None
 }
 
 /// Whether `error` leaves open what became of the entry: work of two steps may have done the first, and a request

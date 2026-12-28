@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.842262
-+ Revised: 	2026/12/28 07:30:18.573328
++ Revised: 	2026/12/28 09:28:27.587940
 */
 
 //! The list of an entry's or an episode's rewatches: each with its date to change, and a button that removes it.
@@ -23,14 +23,18 @@ struct History {
     /// A change is on its way: a second press must not repeat it.
     saving: Signal<bool>,
     onchanged: EventHandler<RatingsSummary>,
+    /// Counts loads: an older one that answers late is dropped.
+    load: CopyValue<u32>,
 }
 
 impl History {
     async fn load(mut self) {
+        let load = self.load.cloned() + 1;
+        self.load.set(load);
         let answer = consume_context::<Api>()
             .watch_events(self.entry, self.part)
             .await;
-        if answer.as_ref().is_err_and(renar_ui_auth::ended) {
+        if self.load.cloned() != load || answer.as_ref().is_err_and(renar_ui_auth::ended) {
             return;
         }
         // the first watch isn't a rewatch: removing it here would leave the title watched without a watch
@@ -95,6 +99,7 @@ pub fn WatchEvents(
         events: use_signal(|| None),
         saving: use_signal(|| false),
         onchanged,
+        load: use_hook(|| CopyValue::new(0)),
     };
     use_future(move || history.load());
     rsx! {

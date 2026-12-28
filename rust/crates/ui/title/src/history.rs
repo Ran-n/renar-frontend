@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.507616
-+ Revised: 	2026/12/25 10:20:10.793148
++ Revised: 	2026/12/28 09:28:27.417871
 */
 
 //! What the reader has watched of a title, and what they gave its episodes and seasons.
@@ -174,6 +174,19 @@ impl History {
                 && !is_future(episode.air_date.as_deref())
         });
         open.map(|episode| episode.episode).collect()
+    }
+
+    /// Whether every one of a season's `episodes` that can be marked is; `None` when none can, as before the first is out.
+    pub fn is_all_marked<'a>(
+        &self,
+        season: i32,
+        episodes: impl IntoIterator<Item = &'a Episode>,
+    ) -> Option<bool> {
+        let markable = markable(episodes, Mark::Watched);
+        let mut open = markable
+            .iter()
+            .filter(|episode| !self.watched.contains_key(&(season, **episode)));
+        (!markable.is_empty()).then(|| open.next().is_none())
     }
 
     /// The reader's own picture of an episode.

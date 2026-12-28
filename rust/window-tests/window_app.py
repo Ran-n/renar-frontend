@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:26.875575
-Revised: 2026/12/28 04:18:27.787103
+Revised: 2026/12/28 09:55:53.589014
 
 The real program, started as a person starts it but out of their sight (`renar_platform_vault::rehearsal`), and closed
 as they close it.
@@ -75,7 +75,11 @@ class App:
     def _is_listening(self) -> bool:
         """The browser of the page picks a free port and writes down which."""
         self.check()
-        if self._told.is_file() and (said := self._told.read_text(encoding="utf-8").split()):
+        try:
+            said = self._told.read_text(encoding="utf-8").split()
+        except (FileNotFoundError, PermissionError):  # not there yet, or being written, which Windows lets nobody read
+            return False
+        if said:
             self.port = int(said[0])
         return bool(self.port)
 

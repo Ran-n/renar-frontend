@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 02:50:47.687923
-#+ Revised: 	2026/12/28 08:39:27.089601
+#+ Revised: 	2026/12/28 09:28:27.559545
 # ------------------------------------------------------------------------------
 
 [package]
@@ -30,6 +30,7 @@ tracing.workspace = true
 [dev-dependencies]
 renar-ui-shared = { workspace = true, features = ["testing"] }
 dioxus-html.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true

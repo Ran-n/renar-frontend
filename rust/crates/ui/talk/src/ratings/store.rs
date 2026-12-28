@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.557386
-+ Revised: 	2026/12/25 14:19:37.901682
++ Revised: 	2026/12/28 09:28:27.362165
 */
 
 //! What a title or an episode is rated: by the reader, by Renar's readers and by TMDB's.
@@ -33,6 +33,10 @@ pub struct Rated {
     pub(super) tmdb: Signal<Option<(i32, i32)>>,
     /// What the page knows, when it says so.
     pub(super) given: Option<Given>,
+    /// Counts the times the reader's own part was asked for or given: an older answer is dropped.
+    pub(super) mine_load: CopyValue<u32>,
+    /// The same for what Renar's readers give.
+    pub(super) renar_load: CopyValue<u32>,
     pub(super) home: Home,
     pub(super) words: Words,
 }
@@ -48,6 +52,8 @@ pub fn use_rated(of: &Thread, own: Option<i32>) -> Rated {
         renar: use_signal(Ratings::default),
         tmdb: use_signal(|| None),
         given: try_use_context::<Given>(),
+        mine_load: use_hook(|| CopyValue::new(0)),
+        renar_load: use_hook(|| CopyValue::new(0)),
         home: use_home(),
         words: use_words(),
     };

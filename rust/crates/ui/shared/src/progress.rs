@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 18:59:30.256336
-+ Revised: 	2026/12/28 05:36:15.040988
++ Revised: 	2026/12/28 20:29:59.123138
 */
 
 //! The bar that says how far the reader is in a title, and the colour of each status. The colour alone never says it: a
@@ -73,24 +73,35 @@ pub fn use_status_colours() {
     use_context_provider(|| colours);
 }
 
+fn hundredths(share: f64) -> f64 {
+    let most = if share < 1.0 { 99.0 } else { 100.0 };
+    (share * 100.0).round_ties_even().min(most)
+}
+
+/// `share`, 0 to 1, as a whole percentage: 100 only for all of it.
+#[must_use]
+pub fn percent(share: f64) -> String {
+    format!("{:.0}%", hundredths(share))
+}
+
 /// Where the reader is, in words: "Up to date", "Finished", or the percentage.
 fn in_words(progress: Progress, kind: Kind, lang: Lang) -> String {
     match progress.standing {
         Standing::UpToDate => lang.tr("Up to date").to_owned(),
         Standing::At(Status::Completed) => lang.tr(Status::Completed.label_of(kind)).to_owned(),
-        Standing::At(_) => format!("{:.0}%", progress.share * 100.0),
+        Standing::At(_) => percent(progress.share),
     }
 }
 
 #[component]
 fn Bar(class: &'static str, progress: Progress, kind: Kind, colour: String) -> Element {
     let words = use_words();
-    let percent = progress.share * 100.0;
+    let (width, now) = (progress.share * 100.0, hundredths(progress.share));
     rsx! {
         div {
             class, role: "progressbar", aria_label: words.tr("Progress"), aria_valuemin: "0", aria_valuemax: "100",
-            aria_valuenow: "{percent:.0}", aria_valuetext: in_words(progress, kind, words.lang()),
-            i { width: "{percent}%", background_color: colour }
+            aria_valuenow: "{now:.0}", aria_valuetext: in_words(progress, kind, words.lang()),
+            i { width: "{width}%", background_color: colour }
         }
     }
 }
@@ -128,7 +139,7 @@ mod tests {
     use renar_model_i18n::Lang;
     use renar_model_theme::{BUILT_IN, BuiltIn, Hex, Look};
 
-    use super::{StatusColours, in_words};
+    use super::{StatusColours, in_words, percent};
 
     /// A reader who chose their own colours without being premium.
     fn user() -> User {
@@ -198,5 +209,13 @@ mod tests {
         assert_eq!(said(1.0, done, Kind::Book), "Read");
         let going = Standing::At(Status::Watching);
         assert_eq!(said(0.75, going, Kind::TvShow), "75%");
+    }
+
+    #[test]
+    fn a_percentage_is_whole_and_100_only_for_all_of_it() {
+        assert_eq!(percent(0.324), "32%");
+        assert_eq!(percent(1.0), "100%");
+        assert_eq!(percent(0.0), "0%");
+        assert_eq!(percent(299.0 / 300.0), "99%", "one is left");
     }
 }

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 19:08:47.645800
++ Revised: 	2026/12/28 20:30:41.181199
 -->
 
 # Changelog
@@ -204,6 +204,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A maximised Windows window that had been more than half over the edge of the screen lost its old place and size
 - A theme can't be saved while the digits of its base colour are wrong. It was saved with the colour from before them
 - Progress says 100% only when nothing is left: 299 of 300 episodes and 499 of 500 pages say 99%
+- Turning the phone while Android asks for the camera ended the barcode scan with "Camera access was refused"
 
 ## [0.31.1] - 2026-12-27
 

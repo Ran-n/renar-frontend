@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.342578
-+ Revised: 	2026/12/28 07:30:13.520576
++ Revised: 	2026/12/28 19:28:45.524523
 */
 
 //! How far the season and the whole series are, in the style the reader picked.
@@ -9,11 +9,11 @@
 use std::f64::consts::TAU;
 
 use dioxus::prelude::*;
-use renar_ui_shared::{Words, use_words};
+use renar_ui_shared::{Words, percent, use_words};
 
 use crate::colours::{ProgressColours, Tint};
 use crate::hero::Place;
-use crate::progress::{ProgressStyle, percent};
+use crate::progress::ProgressStyle;
 
 /// Both figures in one shape; one that isn't known is left out.
 #[component]

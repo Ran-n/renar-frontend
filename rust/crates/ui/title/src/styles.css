@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.911117
-+ Revised: 	2026/12/28 08:39:26.998377
++ Revised: 	2026/12/29 00:26:38.067947
 */
 
 /* the page of a title and of an episode; what it shares with the other screens is in the shared stylesheet */
@@ -29,7 +29,7 @@
 .banner .front small { display: block; font-size: 13px; opacity: .8; }
 .title-bare .front small { color: var(--on-surface-variant); opacity: 1; }
 .title-side { display: flex; align-items: flex-end; margin-top: 4px; }
-.title-side > * + * { margin-left: 16px; }
+.page .title-side > * + * { margin-left: 16px; }
 .title-side .poster { width: 120px; height: 180px; }
 .title-plain small { display: block; margin-top: 4px; font-size: 13px; color: var(--on-surface-variant); }
 

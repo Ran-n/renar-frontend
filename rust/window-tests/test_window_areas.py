@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:26.418091
-Revised: 2026/12/28 07:30:19.381834
+Revised: 2026/12/29 00:26:38.097463
 
 The real Windows program, pressed as a reader presses it, before every push and release (docs/development.md, "Tests").
 Each area is a test; the last ones say whether any write or screen of the app was left out. `RENAR_SHOW_TEST_WINDOW=1`
@@ -48,6 +48,11 @@ def test_every_write_of_the_app_was_sent(played: Played) -> None:
 def test_every_screen_of_the_app_was_open(played: Played) -> None:
     missing = window_writes.screens() - _of_a_whole_run(played).screens
     assert missing == set(UNSEEN), "a screen of the app has no window test, or one listed as unseen has one now"
+
+
+def test_no_space_between_neighbours_is_lost(played: Played) -> None:
+    lost = _of_a_whole_run(played).lost_spaces
+    assert not lost, "a rule takes away the space another one gives:\n" + "\n".join(sorted(lost))
 
 
 def test_a_write_the_server_refused_is_none_of_the_sent() -> None:

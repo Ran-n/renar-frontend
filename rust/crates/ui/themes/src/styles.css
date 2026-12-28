@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.119482
-+ Revised: 	2026/12/28 07:30:17.342157
++ Revised: 	2026/12/29 00:26:38.039347
 */
 
 /* the frame and the cards these screens are made of */
@@ -10,10 +10,13 @@
 .themes h3 { display: flex; align-items: center; margin: 0; font-size: 13px; font-weight: 500; }
 .themes h3 .icon { margin-right: 6px; color: var(--on-surface-variant); }
 .themes hr, .themes-preview hr { margin: 0; border: 0; border-top: 1px solid var(--outline-variant); }
+/* said again for what the rules above take every margin from */
+.themes > * + .dim, .themes > * + .themes-locked, .themes > * + h3, .themes > * + hr { margin-top: 14px; }
 .themes .loading { padding: 40px 0; }
 .themes-part { display: block; width: 100%; padding: 14px; border-radius: 12px; text-align: left;
   background: var(--surface-container-highest); }
 .themes-part > * + * { margin-top: 10px; }
+.themes-part > * + .dim, .themes-part > * + h3, .themes-part > * + hr { margin-top: 10px; }
 .themes-part h2 { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-primary); }
 .themes-row { display: flex; align-items: center; }
 .themes-row > * { flex: none; }
@@ -132,7 +135,7 @@
 .themes-name input { font-size: 18px; font-weight: 600; }
 .themes-preview { padding: 18px; border: 1px solid var(--outline-variant); border-radius: 14px; background: var(--page);
   color: var(--on-surface); }
-.themes-preview > * + * { margin-top: 10px; }
+.themes-preview > * + *, .themes-preview > * + .dim, .themes-preview > * + hr { margin-top: 10px; }
 .themes-preview > small { display: block; font-size: 11px; color: var(--on-surface-variant); }
 .themes-preview strong { font-size: 17px; font-weight: 700; }
 .themes-point { width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }

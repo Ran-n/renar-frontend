@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:26.931237
-+ Revised: 	2026/12/25 02:50:26.931237
++ Revised: 	2026/12/29 00:26:37.901949
 */
 
 .about > * + * { margin-top: 16px; }
@@ -11,6 +11,9 @@
 .about hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--outline-variant); }
 .about-card { padding: 18px; border-radius: 12px; background: var(--surface-container-highest); }
 .about-card > * + * { margin-top: 14px; }
+/* said again for what the rules above take every margin from */
+.about > * + p { margin-top: 16px; }
+.about-card > * + p, .about-card > * + h3, .about-card > * + h4, .about-card > * + hr { margin-top: 14px; }
 .about-card > header h2 { margin: 0 0 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-primary); }
 .about-card > header p { font-size: 13px; color: var(--on-surface-variant); }
 .about-aside { font-size: 13px; font-style: italic; color: var(--on-surface-variant); }

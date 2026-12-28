@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 20:30:41.181199
++ Revised: 	2026/12/29 00:26:48.198749
 -->
 
 # Changelog
@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-## [0.32.0] - 2026-12-27
+## [0.32.0] - 2026-12-29
 
 ### Added
 - The checks before every push and release start the Windows app itself against a test server and press everything in it: every save, change, delete and undo, and every screen. They fail when the app closes, when its page reports an error, when a save isn't on the server, or when a new write or screen has no test
@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The website's privacy policy and terms, in both languages, say the same as server 0.35.0's, dated 28 December 2026
 
 ### Fixed
+- Neighbours no longer touch where a gap was meant: a title's name and its poster on pages without a header picture, "No comments yet" and the box above it, a comment and its author, the paragraphs, headings and lines of About, the notes on the theme screens, and the line under a profile's name. The window tests now fail when one rule of the styles takes away the gap another gives
 - A series added in the first moments of its page shows its episodes at once, and a title added that early shows as in the library. The episodes came only when the page was opened again
 - The app no longer closes when a button is pressed that has only just become available: saving a new username or e-mail, taking a title out right after adding it in Explore, withdrawing a verification request, following someone, sharing a comment or a series' grades
 - A copy built to try the app against a server on the same computer keeps its own folder and session, instead of the installed app's

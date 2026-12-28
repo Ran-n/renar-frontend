@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:28.928293
-Revised: 2026/12/28 19:53:57.859344
+Revised: 2026/12/29 00:26:38.155928
 
 A reader at the app: presses what is on the open screen by the name it has for everybody, types, and looks. After each
 step the app must still run, its output must tell of nothing broken, its page of no error, and nothing may have been
@@ -44,6 +44,7 @@ class Reader:
     def __init__(self, app: App, proxy: Proxy, backend: Backend) -> None:
         self.app, self.proxy, self.backend = app, proxy, backend
         self.screens: set[str] = set()
+        self.lost_spaces: set[str] = set()
         self.steps: list[str] = []
         self._wrong: list[str] = []
         self._playwright: Playwright | None = None
@@ -79,6 +80,7 @@ class Reader:
         self.app.check()
         shown = self.page.evaluate(f"[...document.querySelectorAll('{_OPEN}')].map(one => one.dataset.screen)")
         self.screens.update(shown)
+        self.lost_spaces.update(self.page.evaluate("() => window.lostSpaces?.() ?? []"))
         if self._wrong:
             raise AssertionError("; ".join(self._wrong))
 

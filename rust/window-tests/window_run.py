@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:29.613880
-Revised: 2026/12/28 05:34:30.580414
+Revised: 2026/12/29 00:26:38.184645
 
 Builds the app and the server, starts one server, and plays the areas several at once. Each area is a `journey_*.py`
 with a `play`; they share the server, never an account.
@@ -39,6 +39,7 @@ class Played:
         self.areas: dict[str, Future[None]] = {}
         self.writes: set[str] = set()
         self.screens: set[str] = set()
+        self.lost_spaces: set[str] = set()
 
     @property
     def is_whole(self) -> bool:
@@ -66,6 +67,7 @@ def _play(tools: Tools, area: str, played: Played) -> None:
             # one line each: the threads share the sets, and adding to a set is one step of Python's
             played.writes.update(on.proxy.taken())
             played.screens.update(on.reader.screens)
+            played.lost_spaces.update(on.reader.lost_spaces)
     _log.info("%s took %.0f s", area, time.monotonic() - started)
 
 

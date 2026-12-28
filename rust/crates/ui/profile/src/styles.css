@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.559412
-+ Revised: 	2026/12/28 07:30:14.585890
++ Revised: 	2026/12/29 00:26:37.931795
 */
 
 /* the profile and what its other screens share */
@@ -25,7 +25,7 @@
 .profile-reviewer { color: #46a758; }
 .profile-header { position: relative; border-radius: 12px; overflow: hidden; }
 .profile-front { position: relative; display: flex; flex-direction: column; align-items: center; padding: 12px 12px 8px; }
-.profile-front > * + * { margin-top: 4px; }
+.profile-front > * + *, .profile-front > * + .dim { margin-top: 4px; }
 .profile-shade { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgb(0 0 0 / .6); }
 /* the shade is dark in every theme, so what is on it is light in every theme */
 .profile-pictured .profile-front { --on-surface: #fff; --on-surface-variant: rgb(255 255 255 / .8);

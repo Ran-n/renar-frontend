@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.284590
-+ Revised: 	2026/12/28 07:30:16.151773
++ Revised: 	2026/12/29 00:26:37.968893
 */
 
 /* numbers: the statistics, the diary, the ranking and the badges */
@@ -126,6 +126,7 @@ button.stats-rank::after { content: ""; position: absolute; top: -12px; bottom: 
 .stats-flame .icon { margin-right: 4px; color: var(--accent-orange); }
 
 .stats-bars { margin: 0; font-size: 12px; }
+.stats-page > * + .stats-bars { margin-top: 12px; }
 .stats-bars div { display: flex; align-items: center; min-height: 20px; }
 .stats-bars dt { width: 48px; flex: none; }
 /* the count of the longest bar has its room at the end */

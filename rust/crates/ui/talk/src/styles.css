@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.904069
-+ Revised: 	2026/12/28 12:03:42.650920
++ Revised: 	2026/12/29 00:26:38.004040
 */
 
 /* comments, reviews and ratings */
 .talk > * + * { margin-top: 10px; }
 .talk .text { color: var(--text-primary); padding: 10px 12px; font-weight: 500; }
 .talk-none, .talk-gone { margin: 0; color: var(--on-surface-variant); }
+.talk > * + .talk-none, .talk > * + .talk-gone { margin-top: 10px; }
 .talk-gone { font-style: italic; }
 .talk-danger { color: var(--text-error) !important; }
 .talk-failure p { margin: 0 0 8px; color: var(--text-error); }
@@ -44,6 +45,7 @@
 .talk-head > * + * { margin-left: 8px; }
 .talk-when { margin-left: auto !important; padding-left: 8px; flex: none; font-size: 11px; color: var(--on-surface-variant); }
 .talk-text { margin: 0; white-space: pre-wrap; overflow-wrap: break-word; }
+.talk-body > * + .talk-text, .talk-body > * + .talk-gone { margin-top: 4px; }
 .talk-rating { position: relative; flex: none; padding: 2px 8px; font-size: 13px; font-weight: 700; color: var(--tinted-primary); }
 .talk-rating::before, .talk-pill[aria-pressed="true"]::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0;
   left: 0; border-radius: 999px; background: var(--primary); opacity: .14; }

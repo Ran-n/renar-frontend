@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 01:51:34.004541
-+ Revised: 	2026/12/28 07:30:19.445767
++ Revised: 	2026/12/29 00:26:38.127435
 */
 
 // Put into the app's page before the first press: no link may open the person's browser, and no copy may take the place
@@ -53,4 +53,19 @@ window.reachOf = (selector) => {
         const named = one.getAttribute('aria-label') || one.innerText;
         return { named, width: to(-1, 0) + 1 + to(1, 0), height: to(0, -1) + 1 + to(0, 1) };
     });
+};
+// The spaces between neighbours (`.box > * + * { margin-left: 8px }`) that another rule takes away altogether, as the rule
+// and whom it misses. Nothing is lost where the neighbour lies over the others, or where MEANT says so.
+window.lostSpaces = () => {
+    const MEANT = '.themes-using > *, .themes-beside > *, .share-row .chips > *';
+    const sides = ['margin-left', 'margin-top'];
+    const given = (rule) => sides.filter((side) => parseFloat(rule.style.getPropertyValue(side)) > 0);
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules]).filter((rule) => rule.selectorText);
+    const spaces = rules.flatMap((rule) => rule.selectorText.split(/,\s*/).filter((one) => one.endsWith('> * + *'))
+        .flatMap((selector) => given(rule).map((side) => ({ selector, side }))));
+    return spaces.flatMap(({ selector, side }) => [...document.querySelectorAll(selector)].filter((one) => {
+        const style = getComputedStyle(one);
+        return style.position !== 'absolute' && parseFloat(style.getPropertyValue(side)) === 0 && !one.matches(MEANT)
+            && one.checkVisibility();
+    }).map((one) => `${selector} loses its ${side} at ${one.tagName.toLowerCase()} "${one.className}"`));
 };

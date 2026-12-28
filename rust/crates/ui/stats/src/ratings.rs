@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.215554
-+ Revised: 	2026/12/25 02:50:43.215554
++ Revised: 	2026/12/28 10:41:41.040172
 */
 
 //! The reader's own ratings: their average, and how many there are of each.
@@ -42,7 +42,7 @@ pub fn StatsRatingsScreen() -> Element {
 fn Ratings(stats: Stats) -> Element {
     let words = use_words();
     let average = stats.avg_rating.filter(|average| *average != 0);
-    let average = average.map_or_else(|| "—".to_owned(), |average| format!("{average}.0"));
+    let average = average.map_or_else(|| "—".to_owned(), |average| average.to_string());
     let total: i32 = stats.rating_distribution.values().sum();
     rsx! {
         div { class: "stats-figures",

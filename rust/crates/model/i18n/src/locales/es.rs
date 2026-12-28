@@ -1479,7 +1479,7 @@ pub static ES: &[(&str, &str)] = &[
     ("Retry export", "Reintentar la exportación"),
     ("Review", "Reseña"),
     ("Review reported", "Reseña denunciada"),
-    ("Reviewer", "Revisor"),
+    ("Reviewer", "Reseñador"),
     ("Reviews", "Reseñas"),
     ("Reviews restored", "Reseñas restauradas"),
     ("Rewatch", "Repetir"),

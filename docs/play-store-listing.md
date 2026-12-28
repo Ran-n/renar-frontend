@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/09/09
-+ Revised: 	2026/12/28 08:18:31.750014
++ Revised: 	2026/12/28 10:41:37.552000
 -->
 
 # Play Store listing draft
@@ -45,9 +45,9 @@ leaving the app, and keep an activity feed of the community around your
 taste.
 
 KNOW YOUR OWN STATS
-Renar turns your history into real numbers (hours watched,
-genres you actually gravitate to, and how your ratings compare to the
-crowd's), not just a list of titles.
+Renar turns your history into real numbers (hours watched, genres you
+actually gravitate to, and how you rate what you watch), not just a list of
+titles.
 
 STAY ON TOP OF WHAT'S COMING
 An upcoming screen tracks release dates for the shows and films you're

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 10:15:58.242311
++ Revised: 	2026/12/28 10:41:36.462998
 -->
 
 # Changelog
@@ -102,6 +102,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Words typed on in a reply while it is being sent stay
 - A new comment or a reply shows also in a discussion of more than a hundred comments
 - A page of comments opened with "Load more comments" while the discussion is being refreshed stays. It disappeared, and the button came back
+- A like, a dislike or a report stays on screen when it is given while the comments or reviews load again. It disappeared until the next load, though the server had it
+- Explore marks what is in the library right when two lists of it arrive in the wrong order
+- The average rating is "73" in the ratings too, as in the overview, instead of "73.0", which said a decimal that isn't known
+- 360 to 364 days of watching read as 11 months and the rest in days, not as "12mo"
+- A window that fills the screen in the first moments of the first start opens like that again
+- The mark of who may write reviews reads "Recensionista" in Galician and "Reseñador" in Spanish instead of "Revisor", which is a proofreader; three other Galician texts say "configuración" and "solicitar" as the rest
+- The user guide says that a recovery code works only for signing in, and nothing more about a browser version
 - A like that another refresh had brought already no longer shows as taken back, with a wrong count
 - Pressing "Share" twice on a comment or a review shares it once
 - A picture to share has every letter of Esperanto, as in "Finiĝinta", and titles, names and comments in Russian, Greek, Japanese, Korean, Chinese and more, written with the device's own fonts. Each of those letters was an empty box

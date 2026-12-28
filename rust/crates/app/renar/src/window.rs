@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:57:07.845970
-+ Revised: 	2026/12/28 05:51:16.169875
++ Revised: 	2026/12/28 10:41:39.718242
 */
 
 //! The window's size and place, remembered between runs under the Flet app's key. It opens where it was as long as a
@@ -12,6 +12,7 @@ use std::time::Duration;
 use dioxus::core::Task;
 use dioxus::desktop::tao::dpi::{LogicalSize, PhysicalPosition};
 use dioxus::desktop::tao::event::{Event, WindowEvent};
+use dioxus::desktop::tao::monitor::MonitorHandle;
 use dioxus::desktop::tao::window::Window;
 use dioxus::desktop::{WindowCloseBehaviour, use_wry_event_handler, window};
 use dioxus::prelude::*;
@@ -57,6 +58,16 @@ struct Area {
 }
 
 impl Area {
+    fn of(monitor: &MonitorHandle) -> Self {
+        let (corner, size) = (monitor.position(), monitor.size());
+        Self {
+            left: corner.x.into(),
+            top: corner.y.into(),
+            width: size.width.into(),
+            height: size.height.into(),
+        }
+    }
+
     /// Whether enough of it is on `screen` to be found and dragged.
     fn shows_on(self, screen: Self) -> bool {
         let shown = |start: f64, length: f64, from: f64, room: f64| {
@@ -76,6 +87,18 @@ impl Place {
         let fits = (NARROWEST..=LARGEST).contains(&place.width)
             && (LOWEST..=LARGEST).contains(&place.height);
         fits.then_some(place)
+    }
+
+    /// The first size in the middle of `screen`, whose pixels are `scale` times the page's.
+    fn first_on(screen: Area, scale: f64) -> Self {
+        let (width, height) = (FIRST.width, FIRST.height);
+        Self {
+            width,
+            height,
+            left: screen.left + (screen.width - width * scale).max(0.0) / 2.0,
+            top: screen.top + (screen.height - height * scale).max(0.0) / 2.0,
+            maximized: false,
+        }
     }
 
     fn filling_the_screen(self) -> Self {
@@ -108,16 +131,9 @@ pub fn restore(window: &Window, settings: &Settings) {
     let Some(place) = saved.as_deref().and_then(Place::read) else {
         return;
     };
-    let seen = window.available_monitors().any(|monitor| {
-        let (corner, size) = (monitor.position(), monitor.size());
-        let screen = Area {
-            left: corner.x.into(),
-            top: corner.y.into(),
-            width: size.width.into(),
-            height: size.height.into(),
-        };
-        place.is_seen_on(screen, monitor.scale_factor())
-    });
+    let seen = window
+        .available_monitors()
+        .any(|monitor| place.is_seen_on(Area::of(&monitor), monitor.scale_factor()));
     if seen {
         window.set_outer_position(PhysicalPosition::new(place.left, place.top));
     }
@@ -178,7 +194,13 @@ fn remember(window: &Window, settings: &Settings) {
     }
     if window.is_maximized() {
         let known = settings.get::<String>(KEY);
-        if let Some(place) = known.as_deref().and_then(Place::read) {
+        let known = known.as_deref().and_then(Place::read);
+        // the very first time it may fill the screen before any place was saved
+        let first = || {
+            let monitor = window.current_monitor()?;
+            Some(Place::first_on(Area::of(&monitor), monitor.scale_factor()))
+        };
+        if let Some(place) = known.or_else(first) {
             place.filling_the_screen().save(settings);
         }
         return;
@@ -225,6 +247,12 @@ mod tests {
     fn what_the_flet_app_saved_is_read() {
         let text = r#"{"width": 480.0, "height": 850, "left": -8, "top": 12.0}"#;
         assert_eq!(Place::read(text), Some(at(-8.0, 12.0)));
+    }
+
+    #[test]
+    fn the_first_place_is_the_middle_of_the_screen_at_any_scale() {
+        assert_eq!(Place::first_on(SCREEN, 1.0), at(720.0, 115.0));
+        assert_eq!(Place::first_on(SCREEN, 1.5), at(600.0, 0.0));
     }
 
     #[test]

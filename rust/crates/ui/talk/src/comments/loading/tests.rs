@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 09:27:31.648014
-+ Revised: 	2026/12/28 10:15:58.213902
++ Revised: 	2026/12/28 10:41:42.709726
 */
 
 //! Pages of a discussion whose answers cross.
@@ -10,7 +10,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use dioxus::prelude::*;
 use renar_model_api::Kind;
-use renar_platform_api::{Thread, TitleRef};
+use renar_platform_api::{Mark, Thread, TitleRef};
 use renar_platform_settings::Settings;
 use renar_ui_shared::testing::{live, serve, use_app_on};
 
@@ -24,6 +24,8 @@ const ALL: usize = 350;
 struct Kept {
     asked: Vec<String>,
     held: Option<String>,
+    /// The comment that the reader likes.
+    liked: Option<usize>,
 }
 
 #[derive(Clone, Default)]
@@ -45,20 +47,26 @@ impl Slow {
         let from: usize = part("offset").map_or(0, |from| from.parse().expect("a number"));
         let is_newest = part("sort") == Some("desc");
         let question = format!("{from} {is_newest}");
-        self.change(|kept| kept.asked.push(question.clone()));
+        let liked = self.change(|kept| {
+            kept.asked.push(question.clone());
+            kept.liked
+        });
         let kept = self.0.0.lock().expect("whole");
         let is_held = |kept: &mut Kept| kept.held.as_ref() == Some(&question);
         drop(self.0.1.wait_while(kept, is_held).expect("whole"));
         let ids = (from..ALL.min(from + 100)).map(|at| if is_newest { ALL - at } else { at + 1 });
-        let rows: Vec<_> = ids.map(comment).collect();
+        let rows: Vec<_> = ids
+            .map(|id| comment(id, usize::from(liked == Some(id))))
+            .collect();
         (200, format!("[{}]", rows.join(",")))
     }
 }
 
-fn comment(id: usize) -> String {
+fn comment(id: usize, likes: usize) -> String {
+    let is_liked = likes > 0;
     format!(
-        r#"{{"id": {id}, "text": "Quiet", "created_at": "2026-01-01T00:00:00Z", "likes": 0, "dislikes": 0,
-        "liked_by_me": false, "disliked_by_me": false, "mine": false, "reported_by_me": false, "seen_by_author": false}}"#
+        r#"{{"id": {id}, "text": "Quiet", "created_at": "2026-01-01T00:00:00Z", "likes": {likes}, "dislikes": 0,
+        "liked_by_me": {is_liked}, "disliked_by_me": false, "mine": false, "reported_by_me": false, "seen_by_author": false}}"#
     )
 }
 
@@ -143,4 +151,46 @@ async fn a_page_opened_while_the_discussion_is_refreshed_stays() {
     })
     .await;
     assert_eq!(ids(&dom, &talk), (51..=350).rev().collect::<Vec<_>>());
+}
+
+/// The first page was read before the like, and the last one came after it.
+#[tokio::test]
+async fn a_like_given_while_the_discussion_is_refreshed_stays() {
+    let slow = Slow::default();
+    let answers = slow.clone();
+    let server = serve(move |asked| answers.answer(asked));
+    let mut dom = VirtualDom::new_with_props(Discussion, DiscussionProps { server });
+    dom.rebuild_in_place();
+    let talk = dom.in_scope(ScopeId::APP, consume_context::<Talk>);
+    live(&mut dom, |dom| ids(dom, &talk).len() == 100).await;
+    dom.in_scope(ScopeId::APP, || talk.load_more());
+    live(&mut dom, |dom| ids(dom, &talk).len() == 200).await;
+    slow.change(|kept| {
+        kept.held = Some("100 true".into());
+        kept.asked.clear();
+    });
+    dom.in_scope(ScopeId::APP, || talk.refresh());
+    let is_asked =
+        |question: &str| slow.change(|kept| kept.asked.iter().any(|one| one == question));
+    live(&mut dom, |_| is_asked("100 true")).await;
+    slow.change(|kept| {
+        kept.liked = Some(ALL);
+        kept.held = None;
+        kept.asked.clear();
+    });
+    let first = i64::try_from(ALL).expect("a small number");
+    dom.in_scope(ScopeId::APP, || talk.mark(first, Some(Mark::Like)));
+    live(&mut dom, |dom| {
+        let is_liked = dom.in_scope(ScopeId::APP, || {
+            talk.rows
+                .peek()
+                .iter()
+                .flatten()
+                .next()
+                .map(|row| (row.liked_by_me, row.likes))
+        });
+        assert_eq!(is_liked, Some((true, 1)));
+        is_asked("100 true")
+    })
+    .await;
 }

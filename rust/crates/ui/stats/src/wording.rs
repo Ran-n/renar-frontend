@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.383058
-+ Revised: 	2026/12/28 06:59:48.699672
++ Revised: 	2026/12/28 10:41:41.501206
 */
 
 //! How a time and a place in the ranking are said.
@@ -17,11 +17,14 @@ const YEAR: i32 = 365 * DAY;
 #[must_use]
 pub fn watch_time(minutes: i32, lang: Lang) -> String {
     let minutes = minutes.max(0);
+    let rest = minutes % YEAR;
+    let months = (rest / MONTH).min(11); // the last days of a year are no twelfth month
+    let rest = rest - months * MONTH;
     let parts = [
         (minutes / YEAR, lang.tr("y")),
-        (minutes % YEAR / MONTH, lang.tr("mo")),
-        (minutes % YEAR % MONTH / DAY, lang.tr("d")),
-        (minutes % YEAR % MONTH % DAY / HOUR, lang.tr("h")),
+        (months, lang.tr("mo")),
+        (rest / DAY, lang.tr("d")),
+        (rest % DAY / HOUR, lang.tr("h")),
         (minutes % HOUR, lang.tr("m")),
     ];
     let parts = parts.into_iter().filter(|(count, _)| *count > 0).take(3);
@@ -68,6 +71,8 @@ mod tests {
         assert_eq!(time(61), "1h 1m");
         assert_eq!(time(24 * 60), "1d");
         assert_eq!(time(365 * 24 * 60 + 31 * 24 * 60 + 61), "1y 1mo 1d");
+        assert_eq!(time(364 * 24 * 60), "11mo 34d");
+        assert_eq!(time(365 * 24 * 60), "1y");
     }
 
     #[test]

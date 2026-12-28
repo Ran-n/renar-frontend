@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.908498
-+ Revised: 	2026/12/28 05:51:22.757580
++ Revised: 	2026/12/28 10:41:43.179708
 */
 
 //! One discussion on screen: what is loaded of it, and what the reader does to it.
@@ -56,6 +56,8 @@ pub struct Talk {
     pub(super) counted: CopyValue<usize>,
     /// Counts the loads: an older answer is dropped.
     pub(super) load: CopyValue<u32>,
+    /// Counts what the reader did to the rows: an answer on its way meanwhile may be from before it.
+    pub(super) edits: CopyValue<u32>,
     /// Every page is out of date, not only the first: comments went, or anything may have changed.
     pub(super) outdated: CopyValue<bool>,
     pub(super) paging: Signal<bool>,
@@ -76,6 +78,7 @@ pub fn use_talk(thread: &Thread) -> Talk {
         shown_order: use_hook(|| CopyValue::new(start)),
         counted: use_hook(|| CopyValue::new(0)),
         load: use_hook(|| CopyValue::new(0)),
+        edits: use_hook(|| CopyValue::new(0)),
         outdated: use_hook(|| CopyValue::new(false)),
         paging: use_signal(|| false),
     };
@@ -154,6 +157,7 @@ impl Talk {
     fn edit(mut self, id: i64, mut edit: impl FnMut(&mut Comment)) {
         if let Some(rows) = self.rows.write().as_mut() {
             change(rows, id, &mut edit);
+            *self.edits.write() += 1;
         }
     }
 
@@ -161,6 +165,7 @@ impl Talk {
     pub fn rate(mut self, rating: Option<i32>) {
         if let Some(rows) = self.rows.write().as_mut() {
             rate_mine(rows, rating);
+            *self.edits.write() += 1;
         }
     }
 

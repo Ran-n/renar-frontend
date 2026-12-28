@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.942426
-+ Revised: 	2026/12/28 06:59:46.817763
++ Revised: 	2026/12/28 10:41:40.354453
 */
 
 //! Which titles are in the reader's library, adding more, and taking them out.
@@ -36,9 +36,22 @@ pub struct Owned {
     again: CopyValue<bool>,
     /// Counts the times the list went out of date: one asked for before the last of them doesn't settle anything.
     round: CopyValue<u32>,
-    /// What was told while the list was on its way, so it may lack it.
+    /// Everything told so far: a list on its way may lack what was told since it was asked for.
     told: CopyValue<Vec<Told>>,
+    /// How often the list was asked for, and which of those answers is on screen: an older one changes nothing.
+    asked: CopyValue<u32>,
+    shown: CopyValue<u32>,
     scope: ScopeId,
+}
+
+/// The list being asked for once.
+#[derive(Debug, Clone, Copy)]
+struct Question {
+    /// Which of them it is, from 1.
+    number: u32,
+    round: u32,
+    /// How much was told before.
+    told: usize,
 }
 
 /// What the button on a title's card is for.
@@ -65,6 +78,8 @@ impl Owned {
             again: CopyValue::new(false),
             round: CopyValue::new(0),
             told: CopyValue::new(Vec::new()),
+            asked: CopyValue::new(0),
+            shown: CopyValue::new(0),
             scope: current_scope_id(),
         }
     }
@@ -83,33 +98,47 @@ impl Owned {
     }
 
     /// Asks for the list, once: after that every change is told.
-    pub async fn learn(mut self, api: &Api) {
+    pub async fn learn(self, api: &Api) {
         if *self.known.peek() {
             return;
         }
-        self.told.write().clear();
-        let round = *self.round.peek();
+        let question = self.question();
         let lang = consume_context::<Words>().lang();
         match api.library_keys(lang).await {
-            Ok(keys) => {
-                let mut titles = Titles::from(keys);
-                for told in self.told.peek().iter() {
-                    titles.take(told);
-                }
-                if *self.titles.peek() != titles {
-                    self.titles.set(titles);
-                }
-                if !*self.came.peek() {
-                    self.came.set(true);
-                }
-                if *self.round.peek() == round {
-                    self.known.set(true);
-                }
-            }
+            Ok(keys) => self.settle(question, Titles::from(keys)),
             Err(error) => {
                 tracing::warn!(%error, "couldn't ask which titles are in the library");
                 self.learn_again();
             }
+        }
+    }
+
+    fn question(mut self) -> Question {
+        *self.asked.write() += 1;
+        Question {
+            number: *self.asked.peek(),
+            round: *self.round.peek(),
+            told: self.told.peek().len(),
+        }
+    }
+
+    /// The list that answers `question` came.
+    fn settle(mut self, question: Question, mut titles: Titles) {
+        if *self.shown.peek() > question.number {
+            return; // a newer one was here first
+        }
+        self.shown.set(question.number);
+        for told in self.told.peek().iter().skip(question.told) {
+            titles.take(told);
+        }
+        if *self.titles.peek() != titles {
+            self.titles.set(titles);
+        }
+        if !*self.came.peek() {
+            self.came.set(true);
+        }
+        if *self.round.peek() == question.round {
+            self.known.set(true);
         }
     }
 
@@ -217,6 +246,68 @@ mod tests {
     use dioxus::prelude::*;
 
     use super::{Mark, Owned};
+    use crate::held::{Held, Titles, Told};
+
+    const HELD: Held = Held {
+        entry: Some(70),
+        progress: None,
+        has_marks: true,
+    };
+
+    fn list(titles: &[i64]) -> Titles {
+        let mut list = Titles::default();
+        for title in titles {
+            let entry = Some(title * 10);
+            list.take(&Told::Put(*title, Held { entry, ..HELD }));
+        }
+        list
+    }
+
+    /// The first was asked for before the library changed on another device, and came last.
+    #[test]
+    fn an_older_list_changes_nothing_once_a_newer_one_came() {
+        fn app() -> Element {
+            use_context_provider(Owned::new);
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let owned = consume_context::<Owned>();
+            let first = owned.question();
+            owned.take(Told::Put(7, HELD));
+            owned.forget_the_list();
+            let second = owned.question();
+            owned.settle(second, list(&[7, 8]));
+            owned.settle(first, list(&[9]));
+            assert!(matches!(owned.mark(8), Mark::Added(_)));
+            assert_eq!(owned.mark(9), Mark::Addable);
+        });
+    }
+
+    #[test]
+    fn a_list_keeps_what_was_told_since_it_was_asked_for() {
+        fn app() -> Element {
+            use_context_provider(Owned::new);
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let owned = consume_context::<Owned>();
+            let first = owned.question();
+            owned.take(Told::Put(7, HELD));
+            let second = owned.question();
+            owned.settle(first, list(&[8]));
+            assert_eq!(
+                owned.mark(7),
+                Mark::Added(HELD),
+                "the second question doesn't make it forget"
+            );
+            owned.settle(second, list(&[8]));
+            assert_eq!(owned.mark(7), Mark::Addable, "the second list knew better");
+        });
+    }
 
     #[test]
     fn nothing_can_be_added_before_the_library_is_known() {

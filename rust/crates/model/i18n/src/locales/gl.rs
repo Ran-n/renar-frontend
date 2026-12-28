@@ -244,7 +244,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Available", "Dispoñible"),
     (
         "Available to every account. A fresh export can be requested every 7 days (1 day for premium). Premium never changes whether you can export, only how often and how quickly.",
-        "Dispoñible para todas as contas. Pódese pedir unha exportación nova cada 7 días (1 día para premium). Premium nunca cambia se podes exportar, só a frecuencia e a rapidez.",
+        "Dispoñible para todas as contas. Pódese solicitar unha exportación nova cada 7 días (1 día para premium). Premium nunca cambia se podes exportar, só a frecuencia e a rapidez.",
     ),
     ("Avg rating", "Valoración media"),
     (
@@ -1313,7 +1313,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Profile & friends", "Perfil e amigos"),
     ("Profile reported", "Perfil denunciado"),
     ("Profile saved", "Perfil gardado"),
-    ("Profile settings", "Preferencias de perfil"),
+    ("Profile settings", "Configuración do perfil"),
     (
         "Profile style is currently disabled",
         "O estilo do perfil está desactivado agora mesmo",
@@ -1450,12 +1450,12 @@ pub static GL: &[(&str, &str)] = &[
     ("Restoring pictures", "Restaurando as imaxes"),
     (
         "Restoring profile settings",
-        "Restaurando as preferencias de perfil",
+        "Restaurando a configuración do perfil",
     ),
     ("Retry export", "Tentar exportar de novo"),
     ("Review", "Recensión"),
     ("Review reported", "Recensión denunciada"),
-    ("Reviewer", "Revisor"),
+    ("Reviewer", "Recensionista"),
     ("Reviews", "Recensións"),
     ("Reviews restored", "Recensións restauradas"),
     ("Rewatch", "Repetir"),
@@ -2236,7 +2236,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Yellow", "Amarelo"),
     (
         "You already have a ready export. You can request a new one later.",
-        "Xa tes unha exportación lista. Podes pedir outra máis tarde.",
+        "Xa tes unha exportación lista. Podes solicitar outra máis tarde.",
     ),
     (
         "You already have {title} in your library under that catalog match. Remove one of the two duplicate entries instead.",

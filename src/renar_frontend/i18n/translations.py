@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/28 08:18:32.689107
+Revised: 2026/12/28 10:41:44.365285
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -795,7 +795,7 @@ GL = {
     "Your email change to {email} isn't confirmed yet. Until then you keep using your current one.": (
         "O cambio do teu correo a {email} aínda non está confirmado. Mentres tanto segues usando o actual."
     ),
-    "Profile settings": "Preferencias de perfil",
+    "Profile settings": "Configuración do perfil",
     "Save changes": "Gardar os cambios",
     "Delete account…": "Eliminar a conta…",
     # import
@@ -838,13 +838,13 @@ GL = {
         "(1 day for premium). Premium never changes whether you can export, only how "
         "often and how quickly."
     ): (
-        "Dispoñible para todas as contas. Pódese pedir unha exportación nova cada 7 días "
+        "Dispoñible para todas as contas. Pódese solicitar unha exportación nova cada 7 días "
         "(1 día para premium). Premium nunca cambia se podes exportar, só a frecuencia e a rapidez."
     ),
     # import (unified: backend auto-detects the origin)
     "Restore a Renar export, or migrate from TV Time": "Restaura unha exportación de Renar ou migra desde TV Time",
     "Choose export file": "Escolle o ficheiro de exportación",
-    "Restoring profile settings": "Restaurando as preferencias de perfil",
+    "Restoring profile settings": "Restaurando a configuración do perfil",
     "Importing library": "Importando a biblioteca",
     "Restoring follows": "Restaurando os seguidos",
     "Library entries added": "Elementos engadidos á biblioteca",
@@ -887,7 +887,7 @@ GL = {
     # premium
     "Premium": "Premium",
     "Verified": "Verificado",
-    "Reviewer": "Revisor",
+    "Reviewer": "Recensionista",
     "First crew": "Primeira tripulación",
     "First crew: helped test Renar before its release": (
         "Primeira tripulación: axudou a probar Renar antes do lanzamento"
@@ -1587,7 +1587,7 @@ GL = {
         "T{season}E{episode} aínda non se emitiu (data de emisión: {date})"
     ),
     "You already have a ready export. You can request a new one later.": (
-        "Xa tes unha exportación lista. Podes pedir outra máis tarde."
+        "Xa tes unha exportación lista. Podes solicitar outra máis tarde."
     ),
     "This looks like a {found} export, not {claimed}.": "Isto parece unha exportación de {found}, non de {claimed}.",
     "This account will be permanently deleted in 1 day.": "Esta conta eliminarase definitivamente nun día.",
@@ -4111,7 +4111,7 @@ ES = {
     # premium
     "Premium": "Premium",
     "Verified": "Verificado",
-    "Reviewer": "Revisor",
+    "Reviewer": "Reseñador",
     "First crew": "Primera tripulación",
     "First crew: helped test Renar before its release": (
         "Primera tripulación: ayudó a probar Renar antes del lanzamiento"

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/28 08:18:31.812499
++ Revised: 	2026/12/28 10:41:38.900719
 -->
 
 # User guide
@@ -163,12 +163,11 @@ is out; **Profile** still has the update.
 |---|---|
 | "Cannot reach server" | Check your connection and tap **Try again**. If other sites work, the server may be restarting: wait a minute |
 | No code arrives by e-mail | Look in spam, check the address on that screen, then ask for a new code |
-| "Wrong authenticator code" | Set your phone's clock to automatic; codes depend on the time. A recovery code works too |
+| "Wrong authenticator code" | Set your phone's clock to automatic; codes depend on the time. When you sign in, a recovery code works too |
 | Google Play Protect stops the install or an update | Open **More details**, then **Install anyway** |
 | "App not installed" on Android | You have the other copy (Play's or the downloaded one): uninstall it first, then sign in again |
 | Windows says it "protected your PC" | **More info › Run anyway**: Renar is not code-signed for Windows |
 | "Renar draws its screens with Microsoft Edge WebView2, which this computer doesn't have" | Press **OK**, install it from Microsoft's page, then open Renar again |
-| In the browser, pictures stay blank | Turn on hardware acceleration in the browser's settings and restart it. On your own server, also add the web address to its `CORS_ORIGINS` |
 | The camera won't scan a book | Allow the camera for Renar in Android's settings, or tap **Type the ISBN** |
 | An import couldn't match some titles | Add those from **Explore**; importing the same file again is safe |
 

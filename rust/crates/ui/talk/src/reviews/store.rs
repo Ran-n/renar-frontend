@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.754639
-+ Revised: 	2026/12/28 05:51:23.308879
++ Revised: 	2026/12/28 10:41:43.682790
 */
 
 //! The reviews on screen, and what the reader does to them.
@@ -48,6 +48,8 @@ pub struct Shelf {
     pub home: Home,
     /// Counts the loads: an older answer is dropped.
     load: CopyValue<u32>,
+    /// Counts what the reader did to the rows: an answer on its way meanwhile may be from before it.
+    edits: CopyValue<u32>,
 }
 
 /// The reviews of `title`, already loading.
@@ -59,6 +61,7 @@ pub fn use_shelf(title: &TitleRef) -> Shelf {
         asking: use_signal(Vec::new),
         home: use_home(),
         load: use_hook(|| CopyValue::new(0)),
+        edits: use_hook(|| CopyValue::new(0)),
     };
     use_hook(|| shelf.reload());
     // another device wrote, or somebody was blocked on their profile
@@ -78,7 +81,7 @@ impl Shelf {
 
     /// Loads them again. What is on screen stays until they are there.
     pub fn reload(mut self) {
-        let load = self.load.cloned() + 1;
+        let (load, edits) = (self.load.cloned() + 1, self.edits.cloned());
         self.load.set(load);
         self.home.run(async move {
             let (api, title) = (consume_context::<Api>(), self.title());
@@ -87,6 +90,7 @@ impl Shelf {
                 return;
             }
             match answer {
+                Ok(_) if self.edits.cloned() != edits => self.reload(), // it may be from before the edit
                 Ok(rows) => {
                     self.failed.set(false);
                     refill(self.rows, rows);
@@ -149,6 +153,7 @@ impl Shelf {
         let mut rows = self.rows.write();
         if let Some(row) = rows.iter_mut().flatten().find(|row| row.id == id) {
             edit(row);
+            *self.edits.write() += 1;
         }
     }
 
@@ -164,3 +169,6 @@ impl Shelf {
         self.asking.write().retain(|open| open != asking);
     }
 }
+
+#[cfg(test)]
+mod tests;

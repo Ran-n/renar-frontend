@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.774305
-+ Revised: 	2026/12/28 10:15:58.185752
++ Revised: 	2026/12/28 10:41:41.948942
 */
 
 //! Loading a discussion, page by page.
@@ -43,7 +43,7 @@ async fn pages(
 impl Talk {
     /// Loads the first page again. What is on screen stays until it is there.
     pub fn reload(mut self) {
-        let load = self.load.cloned() + 1;
+        let (load, edits) = (self.load.cloned() + 1, self.edits.cloned());
         self.load.set(load);
         self.home.run(async move {
             let (api, thread, order) =
@@ -53,6 +53,7 @@ impl Talk {
                 return; // the newer load shows its own
             }
             match answer {
+                Ok(_) if self.edits.cloned() != edits => self.reload(), // it may be from before the edit
                 Ok(page) => self.show(page, order),
                 Err(error) => self.failed(error),
             }
@@ -63,7 +64,7 @@ impl Talk {
     /// place; what the reader is writing isn't part of it.
     pub fn refresh(mut self) {
         self.outdated.set(true); // for a reload that takes its place
-        let load = self.load.cloned() + 1;
+        let (load, edits) = (self.load.cloned() + 1, self.edits.cloned());
         self.load.set(load);
         self.home.run(async move {
             let (api, thread, order) =
@@ -76,7 +77,10 @@ impl Talk {
                 return;
             }
             match answer {
-                Ok(_) if self.counted.cloned() > counted => self.refresh(), // the reader opened another page meanwhile
+                // the reader opened another page meanwhile, or changed what an earlier one says
+                Ok(_) if self.counted.cloned() > counted || self.edits.cloned() != edits => {
+                    self.refresh();
+                }
                 Ok(pages) => self.show_all(pages, order),
                 Err(error) => self.failed(error),
             }
@@ -138,17 +142,24 @@ impl Talk {
             return;
         }
         self.paging.set(true);
-        let (load, from) = (self.load.cloned(), self.counted.cloned());
+        let (load, from, edits) = (
+            self.load.cloned(),
+            self.counted.cloned(),
+            self.edits.cloned(),
+        );
         self.home.run(async move {
             let (api, thread, order) =
                 (consume_context::<Api>(), self.thread(), self.order.cloned());
             let answer = api.comments_by(&thread, order, from).await;
             self.paging.set(false);
-            let is_next = self.load.cloned() == load && self.counted.cloned() == from;
+            let is_next = self.load.cloned() == load
+                && self.counted.cloned() == from
+                && self.edits.cloned() == edits;
             match answer {
                 Err(error) => complain(&error, None),
                 Ok(page) if is_next => self.append(page),
-                Ok(_) => self.load_more(), // a load brought other pages meanwhile: the one after those
+                // a load brought other pages meanwhile: the one after those; or the reader's rating is another
+                Ok(_) => self.load_more(),
             }
         });
     }

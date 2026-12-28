@@ -4,7 +4,8 @@
 
 What "Renar" means, how it's said, what the spiral mark stands for and the colours it's drawn in.
 This file is the reference. The app shows the same story on **Profile → About**
-(`src/renar_frontend/views/profile/about_view.py`, translated in `src/renar_frontend/i18n/translations.py`):
+(`rust/crates/ui/about/src/name.rs` and `mark.rs`, translated in `src/renar_frontend/i18n/translations.py`, from which
+`rust/scripts/texts.py` makes the Rust app's tables):
 when one changes, change the other, in every language.
 
 ## The name

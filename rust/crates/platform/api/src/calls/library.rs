@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.445057
-+ Revised: 	2026/12/28 06:59:45.933921
++ Revised: 	2026/12/28 12:19:20.867648
 */
 
 //! The reader's library: its entries, their own pictures, and what everyone gives a title.
@@ -198,7 +198,8 @@ impl Api {
     /// What Renar's readers give each of `titles`, by title id.
     pub async fn ratings_of(&self, titles: &[i64]) -> Result<BTreeMap<String, Ratings>, ApiError> {
         let call = self.call(Method::POST, "/media/ratings/batch");
-        call.json(&json!({ "title_ids": titles })).answer().await
+        let call = call.json(&json!({ "title_ids": titles })).reads();
+        call.answer().await
     }
 
     /// What Renar's readers give an episode; `of.of` is the title's id here.

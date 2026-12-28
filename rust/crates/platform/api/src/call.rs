@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.696725
-+ Revised: 	2026/12/28 05:36:11.645658
++ Revised: 	2026/12/28 12:19:20.827671
 */
 
 //! One request being put together, and its answer.
@@ -34,13 +34,22 @@ pub(crate) enum Bearer<'a> {
     Proof(&'a str),
 }
 
+/// What a request is sent for. Its method doesn't say: a question too long for an address is a POST.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Errand {
+    /// It changes nothing on the server, so it can be sent again, and shared.
+    Read,
+    /// It may change something: it is sent once, and counted while it is under way.
+    Write,
+}
+
 /// A request being put together.
 #[must_use]
 pub(crate) struct Call<'a> {
     api: &'a Api,
     request: RequestBuilder,
     bearer: Bearer<'a>,
-    reads: bool,
+    errand: Errand,
     moves_home: bool,
 }
 
@@ -50,7 +59,7 @@ impl<'a> Call<'a> {
             api,
             request,
             bearer: Bearer::Session,
-            reads: false,
+            errand: Errand::Write,
             moves_home: false,
         }
     }
@@ -103,7 +112,7 @@ impl<'a> Call<'a> {
     /// It changes nothing on the server.
     pub(crate) fn reads(self) -> Self {
         Self {
-            reads: true,
+            errand: Errand::Read,
             ..self
         }
     }
@@ -120,7 +129,7 @@ impl<'a> Call<'a> {
     pub(crate) async fn raw(self) -> Result<Answer, ApiError> {
         let answer = self
             .api
-            .exchange(self.request.build()?, self.bearer)
+            .exchange(self.request.build()?, (self.bearer, self.errand))
             .await?
             .checked()?;
         if self.moves_home {
@@ -131,7 +140,7 @@ impl<'a> Call<'a> {
 
     /// Sends it; the answer is a success. A read of the session is shared with whoever asks for the same meanwhile.
     pub(crate) async fn shared(self) -> Result<Arc<Answer>, ApiError> {
-        if self.reads && matches!(self.bearer, Bearer::Session) {
+        if self.errand == Errand::Read && matches!(self.bearer, Bearer::Session) {
             return self.api.read_together(self.request.build()?).await;
         }
         self.raw().await.map(Arc::new)

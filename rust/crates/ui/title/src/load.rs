@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/28 09:28:27.446062
++ Revised: 	2026/12/28 12:19:21.661900
 */
 
 //! Asking for everything on a page at once.
@@ -134,9 +134,10 @@ impl Page {
             self.forget();
             return self.find_entry(load).await;
         }
+        // the entry first: the season that opens is picked by it as soon as the history is there
+        self.show_answer(answer.map(Some), Some(entry));
         self.show_history(watched.map(History::from));
         self.show_watches(film);
-        self.show_answer(answer.map(Some), Some(entry));
         // the opener may not have known that the film is finished
         if self.finished_film().is_some() != self.watches.peek().is_some()
             && let Some(film) = self.newest((entry, load), || self.ask_watches()).await
@@ -229,6 +230,18 @@ impl Page {
         }
     }
 
+    /// The numbers of the seasons the catalog has, asked for when they aren't here: an episode's page begins without them.
+    /// `None` when they can't be known now.
+    pub async fn known_seasons(self) -> Option<Vec<i32>> {
+        if self.details.peek().came().is_none() {
+            let load = *self.load.peek();
+            self.load_details(load).await;
+        }
+        let details = self.details.peek();
+        let seasons = details.came()?.seasons.as_ref()?;
+        Some(seasons.iter().map(|season| season.season).collect())
+    }
+
     async fn load_credits(mut self, load: u32) {
         let Some(title) = self.title_id() else { return };
         let answer = consume_context::<Api>().credits(title).await;
@@ -302,8 +315,9 @@ impl Page {
             let seasons = details
                 .came()
                 .and_then(|details| details.seasons.as_deref());
-            let history = self.history.peek();
-            default_season(seasons.unwrap_or_default(), history.came())
+            let (history, entry) = (self.history.peek(), self.entry.peek());
+            let next = entry.as_ref().and_then(|entry| entry.next_season);
+            default_season(seasons.unwrap_or_default(), history.came(), next)
         };
         if let Some(season) = season.filter(|_| !waiting) {
             self.is_makeshift.set(!is_known);

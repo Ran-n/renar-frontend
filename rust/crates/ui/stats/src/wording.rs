@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.383058
-+ Revised: 	2026/12/28 10:41:41.501206
++ Revised: 	2026/12/28 12:19:21.472685
 */
 
 //! How a time and a place in the ranking are said.
@@ -49,7 +49,7 @@ pub fn standing(rank: i32, total: i32, lang: Lang) -> Option<String> {
         return None;
     }
     let rank = shown_rank(rank, total);
-    let share = |part: i32| format!("{:.1}", f64::from(part) / f64::from(total) * 100.0);
+    let share = |part: i32| lang.tenths(f64::from(part) / f64::from(total) * 100.0);
     let (text, share) = if i64::from(rank) * 2 <= i64::from(total) {
         ("top {pct}%", share(rank))
     } else {
@@ -90,5 +90,14 @@ mod tests {
         assert_eq!(said(51, 100).as_deref(), Some("bottom 50.0%"));
         assert_eq!(said(101, 100).as_deref(), Some("bottom 1.0%"));
         assert_eq!(said(1, 1), None);
+    }
+
+    #[test]
+    fn only_english_has_a_point_before_the_decimals() {
+        for lang in Lang::ALL {
+            let said = standing(5, 200, lang).expect("not alone");
+            let number = if lang == Lang::English { "2.5" } else { "2,5" };
+            assert!(said.contains(number), "{said}");
+        }
     }
 }

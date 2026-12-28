@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.909523
-+ Revised: 	2026/12/27 16:14:53.562609
++ Revised: 	2026/12/28 13:50:20.368537
 */
 
 //! The statistics and the place in the ranking, kept above the screens: each of them shows the last ones known at once
@@ -38,6 +38,8 @@ pub struct Numbers {
     pub(crate) failed: Signal<bool>,
     /// Counts loads: an older one that answers late is dropped.
     load: Signal<u64>,
+    /// The same for the place in the ranking.
+    ranks: Signal<u64>,
 }
 
 impl Numbers {
@@ -51,6 +53,7 @@ impl Numbers {
             streak: StreakNow::new(),
             failed: Signal::new(false),
             load: Signal::new(0),
+            ranks: Signal::new(0),
         }
     }
 
@@ -84,8 +87,14 @@ impl Numbers {
     /// Asks for the place in the ranking. A failure leaves out the row about it, or the last place known.
     pub(crate) fn rank(mut self) {
         self.follow_account();
+        let rank = *self.ranks.peek() + 1;
+        self.ranks.set(rank);
         spawn(async move {
-            let standing = match consume_context::<Api>().ranking(None).await {
+            let answer = consume_context::<Api>().ranking(None).await;
+            if *self.ranks.peek() != rank {
+                return;
+            }
+            let standing = match answer {
                 Ok(ranking) => Standing::At(ranking),
                 Err(ApiError::Refused { status: 403, .. }) => Standing::Locked,
                 Err(error) if ended(&error) => return,
@@ -126,3 +135,6 @@ pub(crate) fn use_numbers(screen: Screen) -> Numbers {
     use_fresh(screen, move || numbers.refresh());
     numbers
 }
+
+#[cfg(test)]
+mod tests;

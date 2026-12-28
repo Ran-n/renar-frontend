@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 09:43:49.001139
++ Revised: 	2026/12/28 12:19:20.650092
 -->
 
 # Design decisions
@@ -1787,6 +1787,10 @@ with a single queue a slow save can't come after the sign-out that followed it. 
 (`Settings::flush`). A token that can't be deleted is tried again after a moment and then replaced by an empty one,
 which counts as none (`Secret::erase`), so a failed sign-out no longer signs the next start in.
 
+Windows takes at most 2,560 bytes for one secret. A session's token has 189 with the largest numbers its claims can hold,
+and the account kept for a start without the server about 1,940 with a name of 50 characters of four bytes and two
+addresses of 254. Neither needs to be split.
+
 ### Session restore: 401 clears the token; network errors do not
 
 `main.py`'s saved-session restore catches `ApiError` and `Exception` separately.
@@ -2606,6 +2610,12 @@ navigation. `notification_changed` is exempt, as only the server's episode
 check sends it. A session id sent with each write, which the backend leaves
 out of the fan-out, would be exact, but needs a backend release; this works
 against any backend version.
+
+**The Rust app** counts by what a request is for, not by its method (`Errand` in `rust/crates/platform/api/src/call.rs`):
+Explore asks for the ratings of many titles with a `POST`, as they don't fit in an address, and for 3 s after each of them
+what other devices changed was dropped. A call that only reads says so (`Call::reads`). It is then no write, it is sent
+again when it doesn't get through, and two that ask the same at the same moment share one answer, so what tells them
+apart is the body too.
 
 `views/ui.py`'s `sync_own_settings(page, user)` wraps the call (no-ops if
 `user` is `None`, i.e. a failed PATCH, or if `page.note_own_settings_
@@ -3517,7 +3527,8 @@ in with its code and makes new recovery codes in Security.
 fields that send later (`use_unsent`). Closing the window, installing an update and signing out ask it to send
 everything, and wait for it: up to 30 s before an update, which says so, and 4 s before the other two. Two
 rounds and no more, as a save that keeps failing would never end. A session the server ended is not waited for, since it
-takes nothing any more.
+takes nothing any more. What sending changes on this device is written after it (`send_and_save` in
+`app/renar/src/window.rs`): a sign-in that ends there leaves a session to delete.
 
 ### One order for the writes of an entry (Rust app)
 
@@ -3561,6 +3572,8 @@ people ask only for the first page when they are opened again and nothing change
 A next page asked for during a load waits until the load ends, and one on its way when a load begins is asked for again
 after it. **Why not let both run:** the load may bring fewer rows than there were, and the page would follow a gap.
 Changing the rows here (a notification read or deleted) ends a load that began before the change, and begins it again.
+When a title leaves the Library while the next page is on its way, that page alone is asked for again, from one place
+earlier: the server's places have moved, and the page would skip a title.
 
 ### A half-typed comment outlives a rebuilt screen
 
@@ -5059,6 +5072,23 @@ season. It is enabled once every aired episode of the season is watched
 (the backend refuses a grade before that), opens the same rating gauge as
 a title, and shows the grade once given. Marking the last episode watched
 enables it without a reload. The season share card carries the grade.
+
+### Which seasons there are is the catalog's to say (Rust app)
+
+A series may leave a number out, start at its third season or number them by the year, so no season is asked for because
+its number comes before or after another. Marking an episode looks for skipped ones only in the earlier seasons the
+catalog lists (`earlier_seasons` in `ui/title/src/marks.rs`), and a swipe past the end of a season goes to the next one
+listed. An episode's page, which opens without the list, asks for it then and not before: most visits never need it.
+Without the list nothing is offered, as a count that leaves seasons out would be wrong. A swipe then tries the number
+beside, one request.
+
+**Why no more than 60 seasons:** the server has no call for the episodes of several seasons, so each is a request, and
+600 a minute is what it allows a computer. Seasons that are here already, or that the server says are watched whole, are
+not asked for and don't count.
+
+**An episode's number doesn't say how far its season is.** Some series number a season on from the one before (13 to 24).
+The season a page opens at is the one of the server's `next_season`. Without it, a season is over when as many of its
+episodes are watched as it has.
 
 ### The season's button counts the episodes that can be marked (Rust app)
 

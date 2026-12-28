@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:45:56.819941
-+ Revised: 	2026/12/25 13:45:56.819941
++ Revised: 	2026/12/28 12:19:20.979466
 */
 
 //! Reads on their way, shared: two parts of the app that ask for the same thing at the same moment get one answer.
@@ -11,9 +11,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, Shared, WeakShared};
-use reqwest::{Request, Url};
+use reqwest::{Body, Request, Url};
 
-use crate::call::{Answer, Bearer};
+use crate::call::{Answer, Bearer, Errand};
 use crate::session::Moment;
 use crate::{Api, ApiError};
 
@@ -25,6 +25,8 @@ type Flight = Shared<BoxFuture<'static, Landed>>;
 #[derive(PartialEq, Eq)]
 struct Ask {
     address: Url,
+    /// The question, when it isn't all in the address.
+    body: Option<Vec<u8>>,
     /// A read of another session, or from before a change, is another one: its answer may be somebody else's, or old.
     moment: Moment,
 }
@@ -54,12 +56,15 @@ impl Api {
     pub(crate) async fn read_together(&self, request: Request) -> Landed {
         let ask = Ask {
             address: request.url().clone(),
+            body: (request.body().and_then(Body::as_bytes)).map(<[u8]>::to_vec),
             moment: self.memory().moment(),
         };
         let api = self.clone();
         let start = move || {
             async move {
-                let answer = api.exchange(request, Bearer::Session).await?;
+                let answer = api
+                    .exchange(request, (Bearer::Session, Errand::Read))
+                    .await?;
                 answer.checked().map(Arc::new)
             }
             .boxed()

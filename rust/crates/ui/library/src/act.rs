@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.606249
-+ Revised: 	2026/12/28 07:56:19.130556
++ Revised: 	2026/12/28 12:19:21.156394
 */
 
 //! What the reader does to a title from the shelf, and what other screens did to one.
@@ -50,8 +50,11 @@ impl Library {
             return Put::Same;
         };
         let done = put(&mut rows, row, &self.filter.peek());
-        if done == Put::Changed {
+        if matches!(done, Put::Changed | Put::Left) {
             self.rows.set(Some(rows));
+        }
+        if done == Put::Left {
+            self.ask_from_the_end();
         }
         done
     }
@@ -60,10 +63,12 @@ impl Library {
         for (_, rows) in self.seen.write().iter_mut() {
             rows.retain(|row| row.id != id);
         }
-        if self.position(id).is_some()
-            && let Some(rows) = self.rows.write().as_mut()
-        {
-            rows.retain(|row| row.id != id);
+        if self.position(id).is_some() {
+            let mut rows = self.rows.write();
+            rows.iter_mut()
+                .for_each(|rows| rows.retain(|row| row.id != id));
+            drop(rows);
+            self.ask_from_the_end();
         }
         if self.loading.cloned() {
             self.load_when_open();

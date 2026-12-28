@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:08.100327
-+ Revised: 	2026/12/28 05:36:13.651036
++ Revised: 	2026/12/28 12:19:21.072213
 */
 
 //! Windows Credential Manager, against a name only this test uses and removes at the end.
@@ -22,6 +22,22 @@ fn a_secret_is_saved_replaced_read_and_forgotten() {
     let removed = secret.forget(); // whatever the outcome
     assert_eq!(outcome, Ok(()));
     assert_eq!(removed, Ok(()), "forgetting nothing is not an error");
+}
+
+/// Windows takes no more than 2,560 bytes. The largest secrets are far below: a session's token has 189, and the account
+/// kept for a start without the server about 1,940, with a name and two addresses as long as the server allows.
+#[test]
+fn a_secret_has_room_for_2560_bytes_and_a_longer_one_is_refused() {
+    let name = format!("test-size-{}", std::process::id());
+    let secret = Secret(&name);
+    let largest = "x".repeat(2560);
+    let saved = secret.save(&largest).and_then(|()| secret.load());
+    let refused = secret.save(&"x".repeat(2561));
+    let kept = secret.load();
+    let removed = secret.forget(); // whatever the outcome
+    assert_eq!((saved, removed), (Ok(Some(largest.clone())), Ok(())));
+    assert!(refused.is_err());
+    assert_eq!(kept, Ok(Some(largest)), "the one before stays");
 }
 
 fn round_trip(secret: Secret) -> Result<(), VaultError> {

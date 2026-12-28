@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/28 10:41:36.462998
++ Revised: 	2026/12/28 12:19:20.608517
 -->
 
 # Changelog
@@ -169,6 +169,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The design decisions say how the Rust app updates itself on Windows, and why the administrator step checks the installer again
 - The home page, not published yet, brings its own fonts instead of asking Google for them, and keeps its sections apart on a phone
 - The privacy policy says how long login times, request counts and one-time codes are kept, and what turning on an authenticator does and keeps
+- Marking an episode opened from Upcoming or the diary offers the skipped ones from the seasons the series has. In a series that numbers its seasons by the year it asked for two thousand of them, was stopped by the server, and named them all in an error
+- A swipe between episodes stays where it is until the season has loaded, and goes on to the next season the series has. It jumped over the rest of a season that hadn't come, and said that there were no more episodes where a number was left out
+- A series whose episodes are numbered on from one season to the next opens at the season the reader is at. It opened at the one after it from the first episode watched
+- A title that leaves the Library while the next page is on its way no longer hides another one until the Library is loaded again
+- What another device changes shows also just after Explore has asked for its ratings. For three seconds it was passed over
+- The text of "Try again" and the other softly filled buttons reads in every theme. Under an error it had the grey of the error, too faint in the default theme
+- Closing the window on the recovery codes of a new authenticator signs out for certain. The next start could open the account without the codes ever shown
+- A window filling a second screen, moved there with the keyboard, opens on that screen again. It went back to the first one
+- The bell's number, the place in the ranking and the grades in a series' grid no longer go back to an older answer that comes late
+- Percentages in the ranking have a comma in Galician, Spanish, Portuguese and Esperanto ("5,0%"). They had a point
 
 ## [0.31.1] - 2026-12-27
 

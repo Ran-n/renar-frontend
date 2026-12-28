@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/07/08 12:46:12.345424
-Revised: 2026/12/28 06:59:50.840777
+Revised: 2026/12/28 08:18:32.689107
 
 Translation tables for the UI languages (see i18n/__init__.py).
 
@@ -637,7 +637,7 @@ GL = {
     "{n} series finales within a day of airing": "Os finais de {n} series no día da súa emisión ou no seguinte",
     "You haven't blocked anyone": "Non bloqueaches a ninguén",
     "Like": "Gústame",
-    "Unlike": "Xa non me gusta",
+    "Unlike": "Quitar gústame",
     # profile
     "Saved": "Gardados",
     "Watched": "Visto",
@@ -3860,7 +3860,7 @@ ES = {
     "{n} series finales within a day of airing": "Los finales de {n} series el día de su emisión o el siguiente",
     "You haven't blocked anyone": "No has bloqueado a nadie",
     "Like": "Me gusta",
-    "Unlike": "Ya no me gusta",
+    "Unlike": "Quitar me gusta",
     # profile
     "Saved": "Guardados",
     "Watched": "Visto",
@@ -5463,7 +5463,7 @@ EO = {
     "{n} series finales within a day of airing": "Finoj de {n} serioj en la tago de sia elsendo aŭ la sekva",
     "You haven't blocked anyone": "Vi blokis neniun",
     "Like": "Ŝati",
-    "Unlike": "Malŝati",
+    "Unlike": "Forigi ŝaton",
     # profile
     "Saved": "Konservitaj",
     "Watched": "Spektita",

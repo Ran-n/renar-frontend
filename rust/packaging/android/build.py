@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:14.697858
-Revised: 2026/12/25 14:56:13.724786
+Revised: 2026/12/28 08:18:32.376403
 
 Builds the Android test APK: dx's release build, the window coloured like the app, signed with a debug key.
 
@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 from activity import clear_activity, install_activity
+from libraries import gradlew, packed, refuse_unlisted
 from ndk_link import newest_ndk
 from sdk_level import APP_BUILD
 from splash import BEHAVIOUR, ICON, add_splash
@@ -117,13 +118,20 @@ def environment(target_dir: Path) -> dict[str, str]:
     }
 
 
+def stop_daemon(project: Path, env: dict[str, str]) -> None:
+    """Stops the Gradle daemon of `project`, if there is one."""
+    command = gradlew(project)
+    if Path(command[-1]).exists():
+        subprocess.run([*command, "--stop", "--quiet"], cwd=project, check=False, env=env)
+
+
 def assemble(project: Path, env: dict[str, str]) -> Path:
-    """The unsigned release APK of the Gradle `project`."""
-    gradle = str(project / ("gradlew.bat" if os.name == "nt" else "gradlew"))
+    """The unsigned release APK of the Gradle `project`, once every library in it is in the list of licenses."""
     try:
-        subprocess.run([gradle, "assembleRelease", "--quiet"], cwd=project, check=True, env=env)
+        refuse_unlisted(packed(project, env))
+        subprocess.run([*gradlew(project), "assembleRelease", "--quiet"], cwd=project, check=True, env=env)
     finally:
-        subprocess.run([gradle, "--stop", "--quiet"], cwd=project, check=False, env=env)
+        stop_daemon(project, env)
     return next((project / "app" / "build" / "outputs" / "apk" / "release").glob("*.apk"))
 
 

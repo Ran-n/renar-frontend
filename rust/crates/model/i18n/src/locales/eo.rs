@@ -1774,6 +1774,10 @@ pub static EO: &[(&str, &str)] = &[
         "La signifo de la spiralo, kaj la koloroj en kiuj ĝi estas desegnita.",
     ),
     (
+        "The time to confirm your email is over: if you sign out, you can't log in again until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.",
+        "La tempo por konfirmi vian retpoŝton finiĝis: se vi elsalutos, vi ne povos denove ensaluti, ĝis vi konfirmos ĝin. Nekonfirmitaj kontoj estas forigitaj post {cleanup_days} tagoj.",
+    ),
+    (
         "The update is already being installed.",
         "La ĝisdatigo jam estas instalata.",
     ),
@@ -1991,7 +1995,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Unfollow", "Ĉesi sekvi"),
     ("Unknown", "Nekonata"),
     ("Unknown confirmation purpose", "Nekonata celo de konfirmo"),
-    ("Unlike", "Malŝati"),
+    ("Unlike", "Forigi ŝaton"),
     (
         "Unlock custom colors with Premium",
         "Malŝlosu proprajn kolorojn per Premium",
@@ -2193,6 +2197,10 @@ pub static EO: &[(&str, &str)] = &[
     ("You can't report yourself", "Vi ne povas raporti vin mem"),
     ("You cannot follow yourself", "Vi ne povas sekvi vin mem"),
     ("You earned a badge", "Vi gajnis insignon"),
+    (
+        "You have less than a day left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.",
+        "Restas al vi malpli ol unu tago por konfirmi vian retpoŝton, alie vi ne povos ensaluti. Nekonfirmitaj kontoj estas forigitaj post {cleanup_days} tagoj.",
+    ),
     (
         "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.",
         "Restas al vi {days} tagoj por konfirmi vian retpoŝton, alie vi ne povos ensaluti. Nekonfirmitaj kontoj estas forigitaj post {cleanup_days} tagoj.",

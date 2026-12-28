@@ -35,125 +35,99 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A picture to share is drawn two to four times as fast, and looks the same
 - A library of thousands of titles scrolls as smoothly at its end as at its start: the posters are laid out in blocks, and a page that comes no longer lays out all the ones above it
 - Upcoming, lists, the feed, someone else's library and the library's names in Explore ask for titles in the app's language, for the servers that can answer in it. Changing the language no longer shows Upcoming's kept lists in the old one
-- No text has a long dash in the middle of a sentence any more, in any language
+- No text has a long dash in the middle of a sentence any more, in any language, nor do the legal pages, the home page and the text for Google Play
 - Galician uses one word for each thing: "filme", "cartel", "valoración", "separador", "app" and "estrea", with "Téntao de novo" after every error. Slips in Spanish, Portuguese and Esperanto are corrected too
 
 ### Fixed
-- A series added in the first moments of its page showed no episodes until it was opened again, and any title added that early could look as if it wasn't in the library
-- The app closed when a button was pressed that had only just become available: saving a new username or e-mail, taking a title out right after adding it in Explore, withdrawing a verification request, following someone, sharing a comment or a series' grades
+- A series added in the first moments of its page shows its episodes at once, and a title added that early shows as in the library. The episodes came only when the page was opened again
+- The app no longer closes when a button is pressed that has only just become available: saving a new username or e-mail, taking a title out right after adding it in Explore, withdrawing a verification request, following someone, sharing a comment or a series' grades
 - A copy built to try the app against a server on the same computer keeps its own folder and session, instead of the installed app's
-- In Galician, the rewatch button says "mantén premido"
-- On Windows, opening Renar twice brings the open window forward. Two windows wrote over each other's settings, and the second one stopped an update without a word
+- On Windows, opening Renar twice brings the open window forward, also when it is open as administrator. Two windows wrote over each other's settings, and the second one stopped an update without a word
+- Whoever is signed out can always update on Windows: the notice shows a skipped version too, and the app looks for new ones even with the automatic checks turned off. Without the profile there was no other way to update. Both choices count again after signing in
+- Closing the update's notice while signed out hides it until the next start, not for good
 - An update that was downloaded whole, but not installed, no longer fails at every later try with "Check your connection"
-- Settings that can't be read for a moment, as when an antivirus holds them, are no longer replaced by empty ones
+- A check for updates that only half succeeded keeps the update that is ready. It dropped the offer and deleted the download, and could delete it while the administrator step was reading it
+- Cancelling an update stops it at once also while the server says nothing, and a server that takes the request and never answers is given up after a minute
 - "Update" on the portable copy leads to the releases' page, as the user guide says, instead of showing an error
-- A Windows release keeps a log, `renar.log` in the app's folder, with its level set by `LOG_LEVEL`
+- The installer for all users lets only administrators write in Renar's folder when it is outside Program Files. In such a folder anybody on the computer could have changed the program, or the update that runs with administrator rights
+- On a Windows without Microsoft Edge WebView2 the installer and the app say that it is missing and offer Microsoft's page. The app closed without a word
 - A window that was maximised opens maximised again
+- The Windows program has as much room for its work as on other systems, 8 MB instead of 1, and a save takes less of it: a little more would have closed the app
+- A Windows release keeps a log, `renar.log` in the app's folder, with its level set by `LOG_LEVEL`. It never grows past 4 MB, and goes on when another program holds it as it gets full
+- A crash is written to the log, with where it happened and nothing of the reader's; on Android what it was about no longer reaches the phone's log
+- Settings that can't be read for a moment, as when an antivirus holds them, are no longer replaced by empty ones, and damaged ones are kept once as `settings.damaged.json` before new ones take their place
+- Settings of the older app that can't be read for a moment are taken over at a later start. They were deleted unread on Android
+- The session of the app before 0.31 is tried again on the next two starts when it couldn't be taken over at the first, unless somebody signs in meanwhile. On Android what is left of it is deleted after signing in
 - On Android the saved session survives a phone that dies while it is written
-- A release can't be built for any server but Renar's own, and each finished file is searched for that address before it is signed and before it is published
-- An Android release signed with another certificate than the released app's stops by itself. The check had to be asked for
-- Publishing a release can be run again after an upload that was cut off, and checks every signature once more before anything is sent
-- The development guide publishes the server first, and says which step reaches whom
-- The home page, not published yet, brings its own fonts instead of asking Google for them, and keeps its sections apart on a phone
-- The privacy policy says how long login times, request counts and one-time codes are kept, and what turning on an authenticator does and keeps
+- On Android the app's settings, home-made themes included, no longer go to Google's backup
+- On Android, choosing a file from an app that doesn't tell its name no longer closes Renar, and a "Save as" that fails no longer deletes an older file that was chosen to be replaced
+- "Update and restart", closing the window and signing out wait for what is still being saved: a watch just marked, a setting, pages just tapped on Home, and notes or a page number still in their field. The app ended, or signed out, in the middle of it
+- Notes and page numbers typed on a book's page are saved also when Android's back leaves it with the cursor still in the field
+- "+" in Explore adds the title also when the app is closed right after pressing it
+- "+" in Explore shows only once the app knows what is in the library, and it asks again when it couldn't. Titles that were there already looked as if they weren't
+- A setting saved while Home or a settings screen is loading keeps its new value, instead of going back to the old one
+- What is set in Home's settings, "Open on Home" changed on another device and having seen the welcome tour count at the next start. It showed the old look and opened on the library
+- What is saved of the account goes one at a time, in the order it was asked for. Two settings or two languages changed quickly could end, or look, as the first one left them
+- A new profile picture, background, name, address, colour, setting or password, a request to delete the account and turning off the authenticator go through also when their screen or form is closed before the server answers, and a failure is told there too
+- "Cancel" on the form of a new password, of deleting the account and of turning off the authenticator answers at once, instead of waiting for the server
 - Changing the password no longer signs out the device it was changed on, which happened when something else was loading at that moment, and live updates go on afterwards
 - Signing out holds at the next start also when the system refuses at first to delete the saved session
-- The session of the app before 0.31 is tried again on the next two starts when it couldn't be taken over at the first, unless somebody signs in meanwhile. On Android what is left of it is deleted after signing in
 - Saving something of the account no longer holds up the screen for a moment on Windows
-- On Android, choosing a file from an app that doesn't tell its name no longer closes Renar
-- On Android, a "Save as" that fails no longer deletes an older file that was chosen to be replaced
-- A crash on Android no longer leaves what it was about in the phone's log
-- The Windows log goes on when another program holds it as it gets full, instead of losing every line, and never grows past 4 MB
-- Pictures shown on a device with no room to keep them no longer fill the memory
-- A kind of title or a status that only a newer server knows is shown as "Other", instead of leaving the whole library, diary or list empty
-- A release can't be built for a server on the same computer
-- The flame icon's right side was drawn out of its place
-- The user guide says how a Windows copy updates, which it can do since 0.31.0
-- The design decisions say how the Rust app updates itself on Windows, and why the administrator step checks the installer again
-- A long name on the bar of a title's page takes two smaller lines, as it was meant to, instead of being cut
-- Choosing where something was watched kept working after the first choice. When the choices were closed before the server had answered, nothing chosen later on that page was saved
-- A setting saved while Home or a settings screen was loading no longer went back to its old value
-- Recovery codes, the first ones too, were shown even when Security was left before they came, and stayed there until "I saved them" was pressed. The old codes had stopped working by then, and the new ones were lost
-- Changing the password, asking for the account's deletion and turning off the authenticator told how they ended also after their form was closed, and "Cancel" waited while they were being sent
-- Notes and page numbers typed on a book's page were saved when Android's back left it with the cursor still in the field
-- Dialogs took the keyboard's focus when they opened, kept Tab inside, and gave the focus back to where it was when they closed
-- The welcome tour no longer went back to its first step when the server answered for the first time
-- What is done by holding a button down (another rewatch, the list of rewatches, the rating history) can be done with the keyboard, with Shift+Enter or the context-menu key. The rating's button says that it has a history
-- An import whose sources had to be asked for with "Try again" showed its progress to the end, instead of stopping at the first step
-- The grid of episode grades got all its seasons also when something changed on another device while it was loading. Only the first one came
-- A link to a title that couldn't be loaded was tried again on coming back to the app or signing in, instead of being forgotten, and no longer showed an error when the session had ended
-- What a screen was still loading stopped when the screen was left, in titles, Explore, Upcoming and comments. It went on without its screen, which could close the app
-- Holding down a button that can't be pressed did what holding does: an unwatched episode or series opened an empty list of rewatches
+- Recovery codes, the first ones too, are shown also when Security was left before they came, and stay there until "I saved them" is pressed. The old codes had stopped working by then, and the new ones were lost
+- Going back, or closing the window, while an authenticator that the account must have is being turned on leads to signing in again. It left the account open without its recovery codes ever shown
+- An e-mail address corrected while confirming it counts, and "A new code has been sent" is said, also when the dialog is closed before the server answers. The screen went on naming the old address
+- Going back while an account is being made, or a code checked, no longer drops the answer: a new account is announced, and what went wrong is said
+- On the last day to confirm an e-mail address the app says that less than a day is left, not "1 days", and after it that signing in again needs the confirmation, not "0 days left"
+- The welcome tour stays on its step when the server answers for the first time, instead of going back to the first
+- Every choice of where something was watched is saved. When the choices were closed before the server had answered, nothing chosen later on that page was
+- Rating two watches one after the other in the rating history saves both. The second was lost while the first was being saved
+- Two marks or grades given quickly to a title end as the last one, on every screen and on the server. A title removed right after one is removed after it, instead of coming back with an error
+- A series that turns out to be still airing can't be added as "Finished" by what was picked before its details came
+- Holding down a button that can't be pressed does nothing. An unwatched episode or series opened an empty list of rewatches
 - "Save" can't be pressed for a watch's date that is empty or impossible, nor for a review without text. It did nothing, without a word
-- A dialog on a screen that another one covered no longer answered Escape and Android's back, nor kept the keyboard's focus, from under it. The card of a new badge waited until the open dialog was closed
-- Rating two watches one after the other in the rating history saved both. The second was lost while the first was being saved
-- Deleting a comment, a list or a title of a list was no longer passed over, without a word, while something else was being sent
-- Saving a list closed only the dialog it was sent from, not another one opened meanwhile
-- A page that couldn't be loaded again kept the title's status, dates and buttons, and only said what went wrong
-- A new profile picture, background, name, address, colour or setting was saved also when its screen was left before the server had answered, and a failure was told there too
-- What is saved of the account goes one at a time, in the order it was asked for: two settings or two languages changed quickly could end, or look, as the first one left them. Another save's answer no longer brought back the language from before
-- Words typed on in a reply while it was being sent stayed
-- A new comment or a reply showed also in a discussion of more than a hundred comments
-- What was set in Home's settings, and having seen the welcome tour, counted at the next start, which showed the old look and opened on the library
-- "No picture" was still remembered after sharing a title that has no page
-- The seasons of an open page took the new language's names, and new episodes, without opening the page again
-- A series that turned out to be still airing could no longer be added as "Finished" by what was picked before its details came
-- A row of the diary named the platform something was watched on, instead of "Streaming", also when it had shown another watch before
-- Deleting or opening a notification worked again after one had gone from the list while the server was answering
+- A page that can't be loaded again keeps the title's status, dates and buttons beside what went wrong
+- The seasons of an open page take the new language's names, and new episodes, without opening the page again
+- A long name on the bar of a title's page takes two smaller lines, instead of being cut
+- What a screen is still loading stops when the screen is left, in titles, Explore, Upcoming and comments. It went on without its screen, which could close the app
+- Dragging the mouse on an episode's page selects text. It opened the next episode or the one before; a finger still does, except in a text field
+- Dialogs take the keyboard's focus when they open, keep Tab inside, and give the focus back to where it was when they close
+- A dialog on a screen that another one covers no longer answers Escape and Android's back, nor keeps the keyboard's focus, from under it. The card of a new badge waits until the open dialog is closed
+- What is done by holding a button down (another rewatch, the list of rewatches, the rating history) can be done with the keyboard, with Shift+Enter or the context-menu key. The rating's button says that it has a history
+- Deleting a comment, a list or a title of a list works also while something else is being sent, and "Delete all" notifications can't be pressed while another is being deleted. They did nothing, without a word
+- Deleting or opening a notification works also after one has gone from the list while the server was answering
+- A pressed notification shows at once that it is being opened, and the last one pressed is the one that opens
+- Saving a list closes only the dialog it was sent from, not another one opened meanwhile
+- Moving a title of a list while another is being removed keeps the new order, instead of undoing it with an error
+- Words typed on in a reply while it is being sent stay
+- A new comment or a reply shows also in a discussion of more than a hundred comments
+- A like that another refresh had brought already no longer shows as taken back, with a wrong count
+- Pressing "Share" twice on a comment or a review shares it once
+- Unblocking somebody and leaving at once brings their comments back on every screen, and says it if it failed
+- A review half written is there when its dialog is opened again, and so is a theme that wasn't saved. Closing them threw everything away
+- An import whose sources had to be asked for with "Try again" shows its progress to the end, instead of stopping at the first step
+- An import goes on when its screen is left, and how it ended is told wherever the reader is. Leaving stopped the upload, and a result that came meanwhile was never shown
+- While the file of an import is on its way, what other devices change goes on showing
+- "Export your data" opened without a connection offers "Try again", which finds a copy that is ready. It offered to ask for another, which the server refuses
+- A copy of one's data, an import and any slow answer arrive on a slow connection: only one that goes silent is given up. The whole answer had 15 seconds, and the copy of one's data was fetched three times before it failed
+- When the server closes the line of its news right after opening it, the app asks less and less often, and not at the same moment as everybody else's
+- A server's address typed as `HTTPS://` keeps the app to https like any other
+- A kind of title or a status that only a newer server knows is shown as "Other", instead of leaving the whole library, diary or list empty
+- A row of the diary names the platform something was watched on, instead of "Streaming", also when it showed another watch before
+- Typing a year in the diary's dates waits for its four digits, instead of jumping to 1900
+- A library or a diary scrolled far down no longer loads everything again after a change: only as far as the reader is, and the library only when it is open
+- A picture that couldn't be loaded is asked for again when the connection or the reader comes back, instead of staying an icon
+- Pictures shown on a device with no room to keep them no longer fill the memory, and a large one no longer stops the app for a moment when it is picked or saved
 - "Remove background" can't be pressed while a new picture is being applied
 - A theme taken in without a name is called "Untitled theme" in the list, and wherever it is named
-- Typing a year in the diary's dates waited for its four digits, instead of jumping to 1900
-- The streak's calendar counted on the right day what was watched after the clocks changed that month
-- Pressing "Share" twice on a comment or a review shared it once
-- In Galician, "reconto", "carteis", "cartel" and "sobrescribe" are written as they should, two questions lost their Spanish opening mark, and the reminder's close button says "Pechar"
-- A copy of one's data, an import and any slow answer arrive on a slow connection: only one that goes silent is given up. The whole answer had 15 seconds, and the copy of one's data was fetched three times before it failed
-- A check for updates that only half succeeded keeps the update that is ready. It dropped the offer and deleted the download, and could delete it while the administrator step was reading it
-- The Windows program has as much room for its work as on other systems, 8 MB instead of 1, and a save takes less of it: a little more would have closed the app
-- "Update and restart", and closing the window, wait for what is still being saved, a watch just marked or a setting, and the banner says so. They ended the app in the middle of it
-- A crash is written to the log, with where it happened and nothing of the reader's
-- On a Windows without Microsoft Edge WebView2 the installer and the app say that it is missing and offer Microsoft's page. The app closed without a word
-- A picture that couldn't be loaded is asked for again when the connection or the reader comes back, instead of staying an icon
-- When the server closes the line of its news right after opening it, the app asks less and less often, and not at the same moment as everybody else's
-- Opening Renar while it is open as administrator brings the open one forward, instead of opening a second one beside it
-- The installer for all users lets only administrators write in Renar's folder when it is outside Program Files. In such a folder anybody on the computer could have changed the program, or the update that runs with administrator rights
-- Closing the update's notice while signed out hides it until the next start, not for good: without the profile there was no other way to update
-- Settings of the older app that can't be read for a moment are taken over at a later start. They were deleted unread on Android
-- Damaged settings are kept once as `settings.damaged.json` before new ones take their place
-- A server's address typed as `HTTPS://` keeps the app to https like any other
-- On Android the app's settings, home-made themes included, no longer go to Google's backup
-- Going back, or closing the window, while an authenticator that the account must have was being turned on left the account open without its recovery codes ever shown. It now asks to sign in again
-- A corrected e-mail address counted, and "A new code has been sent" was said, also when its dialog was closed before the server had answered. The screen went on naming the old address
-- Pages just tapped on Home, and notes or a page number still in their field, are saved when the window closes, an update is installed or the reader signs out. They were lost
-- "+" in Explore adds the title also when the app is closed right after pressing it
-- Dragging the mouse on an episode's page selects text. It opened the next episode or the one before; a finger still does, except in a text field
-- "Open on Home", and the rest of the account changed on another device, count at the next start also when Home was what learned of them
-- A review half written is there when its dialog is opened again, and so is a theme that wasn't saved. Closing them threw everything away
-- An import goes on when its screen is left, and how it ended is told wherever the reader is. Leaving stopped the upload, and a result that came meanwhile was never shown
-- "Export your data" opened without a connection offers "Try again", which finds a copy that is ready. It offered to ask for another, which the server refuses
-- "Delete all" notifications can't be pressed while another is being deleted. It closed its question and deleted nothing
-- Unblocking somebody and leaving at once brings their comments back on every screen, and says it if it failed
-- The share sheet waits only for the pictures it shows, with a sign that it is working. Sharing a link alone waited for the largest one
-- Two marks or grades given quickly to a title end as the last one, on every screen and on the server. A title removed right after one is removed after it, instead of coming back with an error
-- Cancelling an update stops it at once also while the server says nothing, and a server that takes the request and never answers is given up after a minute
-- While the file of an import is on its way, what other devices change goes on showing
-- Moving a title of a list while another was being removed kept the new order, instead of undoing it with an error
-- A like that another refresh had brought already no longer showed as taken back, with a wrong count
-- Going back while an account was being made, or a code checked, no longer drops the answer: a new account is announced, and what went wrong is said
-- A season the catalog knows nothing of no longer keeps the whole grid of episode grades from showing
-- Explore shows "+" only once it knows what is in the library, and asks again when it couldn't. Titles that were there already looked as if they weren't
 - A damaged list of custom themes says that it couldn't be loaded, instead of "No custom themes yet"
-- A pressed notification shows at once that it is being opened, and the last one pressed is the one that opens
-- A library or a diary scrolled far down no longer loads everything again after a change: only as far as the reader is, and the library only when it is open
-- A large picture no longer stops the app for a moment when it is picked or saved
-- Profile, Third-party licenses, names CameraX and ZXing on Android, the two libraries that read barcodes
-- Countdowns, ratings, percentages and pressed reactions, which stand on a thin layer of their own colour, had too little contrast in several themes and in custom ones with a light or a dark colour of their own; they read in all of them now, and so do the error messages, the bell's number and the "right" line under a field
-- The percentages on Home's large card could hardly be read in light themes; they have a dark ground there, as the rings do
-- On a narrow phone the dialog that places a photo no longer scrolls sideways
-- Grades in Explore and in the diary had see-through colours that were hard to read on yellow and orange in dark themes; they have the solid colours of the grid of episode grades
+- The flame icon's right side is drawn in its place
+- Countdowns, ratings, percentages and pressed reactions, which stand on a thin layer of their own colour, read in every theme and in custom ones with a light or a dark colour of their own, and so do the error messages, the bell's number and the "right" line under a field. They had too little contrast in several
+- The percentages on Home's large card have a dark ground in light themes, as the rings do, where they could hardly be read
+- Grades in Explore and in the diary have solid colours. The see-through ones were hard to read on yellow and orange in dark themes
+- On a narrow phone the dialog that places a photo no longer scrolls sideways, and a photo can be placed with the arrow keys, not only by dragging it
 - Comments, reviews, notes, titles, names and what is typed in Arabic or Hebrew follow their own direction, with the punctuation on the right side
 - A screen reader hears what a button acts on where a list repeats it ("Delete: Quiet ones", "Mark watched: 3. The Quiet Bell"), which of the two fields is the date and which the time, and the name of each colour to pick ("Orange #ff9800")
 - A screen reader hears whether "Favorite" and "Show favorites only" are on, which titles are favourites, how far the season and the series are on Home, and how far an update's download is
-- A photo can be placed with the arrow keys, not only by dragging it
 - Small buttons (a poster's menu, "Add" in Explore, the faces and reactions of comments, the place of a watch, the metals of the badges, the arrows of a list, the circles of colours) are 44 pixels for a finger; only the circles, the arrows and the place of a watch stand a little further apart on a phone
 - The ISBN field opens Android's whole keyboard, so an ISBN that ends in X can be typed
 - A title opened on a slow connection keeps what is changed while it loads: the heart, the status, the grades and the marks of episodes and seasons went back to what they were, for as long as the page was open
@@ -163,6 +137,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Home and the Library no longer go on offering an episode that was marked when the answer after it was lost
 - "Share" on a title, an episode, a season and a series' grades shows that it is working, opens the sheet once however often it is pressed, and not over another screen
 - The download of "Export your data" goes on when its screen is left, and how it ended is told wherever the reader is, unless they signed out. Leaving stopped it without a word
+- In Galician, "reconto", "carteis", "cartel", "sobrescribe" and "mantén premido" are written as they should, two questions lost their Spanish opening mark, and the reminder's close button says "Pechar"
+- Taking back a like is "Forigi ŝaton" in Esperanto, which had the word for disliking. Galician and Spanish say "Quitar gústame" and "Quitar me gusta", no longer so near to "Non me gusta" and "No me gusta"
+- Profile, Third-party licenses, names on Android every library that Gradle packs in the app, 64 with those that CameraX, AppCompat and Material bring, and the libyuv in CameraX with its own license. It named none of them. Packaging the app stops when the list and Gradle differ
+- A release can't be built for any server but Renar's own, one on the same computer included, and each finished file is searched for that address before it is signed and before it is published
+- An Android release signed with another certificate than the released app's stops by itself. The check had to be asked for
+- Publishing a release can be run again after an upload that was cut off, and checks every signature once more before anything is sent
+- The development guide publishes the server first, and says which step reaches whom
+- The user guide says how a Windows copy updates, which it can do since 0.31.0, and names Profile's rows as the app does
+- The design decisions say how the Rust app updates itself on Windows, and why the administrator step checks the installer again
+- The home page, not published yet, brings its own fonts instead of asking Google for them, and keeps its sections apart on a phone
+- The privacy policy says how long login times, request counts and one-time codes are kept, and what turning on an authenticator does and keeps
 
 ## [0.31.1] - 2026-12-27
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.805519
-+ Revised: 	2026/12/28 05:51:24.153265
++ Revised: 	2026/12/28 08:18:32.137310
 */
 
 //! What starts a check and what an Update press does. Each wait runs beside the screens, and goes on when the
@@ -24,7 +24,8 @@ const FIRST_CHECK: Duration = Duration::from_secs(2);
 const AFTER_AN_ANSWER: Duration = Duration::from_hours(1);
 /// Also when a release has no file for this system yet: it may still be going up.
 const AFTER_A_FAILURE: Duration = Duration::from_mins(15);
-/// How often the clock is looked at while waiting: a phone that slept checks this soon after it wakes.
+/// How often the clock is looked at while waiting: a phone that slept checks this soon after it wakes. Also how often a
+/// computer whose checks are turned off looks whether they still are.
 const LOOK: Duration = Duration::from_secs(15);
 /// How long the app that closes to be updated waits for what is being saved. The setup waits for the app a minute
 /// (`QUIT_WAIT` in crates/platform/update/src/install/windows/setup.rs).
@@ -123,8 +124,8 @@ impl Updates {
         }
     }
 
-    /// A computer's checks, for as long as the app runs. While they are turned off nothing is asked, and the
-    /// setting is read again a quarter of an hour later.
+    /// A computer's checks, for as long as the app runs. While they are turned off nothing is asked, but
+    /// whether they still are is looked at often, because they count for nothing once the reader signs out.
     async fn keep_checking(mut self, updater: &Updater) {
         let settings = consume_context::<Settings>();
         self.skipped.set(settings.get(SKIPPED));
@@ -136,11 +137,11 @@ impl Updates {
         }
     }
 
-    /// One turn of a computer's checks: asks the feed unless the checks are turned off, and says how long to
-    /// wait before the next turn.
+    /// One turn of a computer's checks: asks the feed unless the checks are turned off
+    /// ([`Self::asks_by_itself`]), and says how long to wait before the next turn.
     async fn check_for_the_wait(self, updater: &Updater) -> Duration {
-        if !*self.automatic.peek() {
-            return AFTER_A_FAILURE;
+        if !self.asks_by_itself() {
+            return LOOK;
         }
         updater.check_now().await;
         wait_after(updater.snapshot().notice)

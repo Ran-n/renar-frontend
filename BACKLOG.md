@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/28 05:34:26.290236
++ Revised: 	2026/12/28 08:18:31.219214
 -->
 
 # Backlog
@@ -14,7 +14,7 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **17** | **43** |
+| **17** | **35** |
 
 Next backlog number: 70
 
@@ -28,7 +28,7 @@ Next backlog number: 70
 - [B6. Loading screen briefly blanks before the first real screen appears](#b6-loading-screen-briefly-blanks-before-the-first-real-screen-appears)
 - [B7. Home black screen on first load, root cause unconfirmed](#b7-home-black-screen-on-first-load-root-cause-unconfirmed)
 - [B8. Username text readability redesign](#b8-username-text-readability-redesign)
-- [B9. Ranking view only has one metric to show; no badges yet](#b9-ranking-view-only-has-one-metric-to-show-no-badges-yet)
+- [B9. Rankings by something other than total watch time](#b9-rankings-by-something-other-than-total-watch-time)
 - [B10. Reviewer badge: consider a custom mark instead of the plain star](#b10-reviewer-badge-consider-a-custom-mark-instead-of-the-plain-star)
 - [B11. No admin panel for the frontend surface itself](#b11-no-admin-panel-for-the-frontend-surface-itself)
 - [B12. Registration needs a phone number field and confirmation code step](#b12-registration-needs-a-phone-number-field-and-confirmation-code-step)
@@ -38,16 +38,15 @@ Next backlog number: 70
 - [B17. Ads for non-premium users — parked, not recommended for now](#b17-ads-for-non-premium-users--parked-not-recommended-for-now)
 - [B18. iOS build has no verified path](#b18-ios-build-has-no-verified-path)
 - [B19. Web build isn't hosted anywhere yet](#b19-web-build-isnt-hosted-anywhere-yet)
-- [B20. Marketing landing page (`landing/`) not deployed](#b20-marketing-landing-page-landing-not-deployed)
+- [B20. Publish the home page of renar.app](#b20-publish-the-home-page-of-renarapp)
 - [B21. Cover the diary, season grades and review reactions in the live-backend tests](#b21-cover-the-diary-season-grades-and-review-reactions-in-the-live-backend-tests)
 - [B22. Library filter: only what my streaming services have where I am](#b22-library-filter-only-what-my-streaming-services-have-where-i-am)
 - [B25. Make `uv run build` write versioned file names and `.b3` files](#b25-make-uv-run-build-write-versioned-file-names-and-b3-files)
-- [B26. Title releases `Renar X.Y.Z` and attach the web build](#b26-title-releases-renar-xyz-and-attach-the-web-build)
 - [B28. Add a coverage gate](#b28-add-a-coverage-gate)
 - [B31. Give every screen a web baseline, at narrow width and in the longest locale](#b31-give-every-screen-a-web-baseline-at-narrow-width-and-in-the-longest-locale)
 - [B32. Run the rendered UI suite on Android too](#b32-run-the-rendered-ui-suite-on-android-too)
 - [B35. Set logging up to the standard](#b35-set-logging-up-to-the-standard)
-- [B47. Rename `master` to `main` on every forge](#b47-rename-master-to-main-on-every-forge)
+- [B47. Rename `master` to `main` on both forges](#b47-rename-master-to-main-on-both-forges)
 - [B53. No pause on the first visit to a screen in the app's first seconds](#b53-no-pause-on-the-first-visit-to-a-screen-in-the-apps-first-seconds)
 - [B54. Crop and shrink images on the device before uploading](#b54-crop-and-shrink-images-on-the-device-before-uploading)
 - [B55. Compute personal statistics on the device](#b55-compute-personal-statistics-on-the-device)
@@ -55,13 +54,6 @@ Next backlog number: 70
 - [B57. Unpack and filter import files on the device](#b57-unpack-and-filter-import-files-on-the-device)
 - [B58. Load posters straight from TMDB](#b58-load-posters-straight-from-tmdb)
 - [B59. Loading rings keep the other look's frames after a light/dark switch](#b59-loading-rings-keep-the-other-looks-frames-after-a-lightdark-switch)
-- [B60. Split `views/stats/` into small modules](#b60-split-viewsstats-into-small-modules)
-- [B61. Split `views/social/` into small modules](#b61-split-viewssocial-into-small-modules)
-- [B62. Split the premium, update and image-position views into small modules](#b62-split-the-premium-update-and-image-position-views-into-small-modules)
-- [B63. Split the test modules over 500 lines by behaviour](#b63-split-the-test-modules-over-500-lines-by-behaviour)
-- [B64. Move to Flet 1.1.4](#b64-move-to-flet-114)
-- [B65. Wait for the screen, not the clock, in the pixel UI tests](#b65-wait-for-the-screen-not-the-clock-in-the-pixel-ui-tests)
-- [B67. Bring the updater, signing, tooling and shared view helpers within the clean-code limits](#b67-bring-the-updater-signing-tooling-and-shared-view-helpers-within-the-clean-code-limits)
 - [B68. Send the browser's UTC offset from the web app](#b68-send-the-browsers-utc-offset-from-the-web-app)
 
 ## Using the backlog
@@ -277,25 +269,15 @@ halo patch. Used everywhere a username is shown (comments, reviews,
 profile, social lists) since `username_controls()` is the shared
 entry point.
 
-## B9. Ranking view only has one metric to show; no badges yet
+## B9. Rankings by something other than total watch time
 
 **Added:** 2026-11-14 · Area: Features
-**Why / Goal:** free-form text carried over from `TODO.md`, kept whole under Notes; split it into
-Why and Goal when the item is promoted.
+**Why:** the Ranking has one list, by total watch time. The badges this item also asked for are there since 0.31.0.
+**Goal:** more lists to rank by: series against films, one series, a franchise, a genre.
 
 ### Notes
-
-UI half of
-the backend entry in renar-backend's `TODO.md`.
-`views/ranking_view.py` already renders whatever leaderboards
-`/stats/ranking/metrics` returns (a tab strip appears once there's more
-than one), so no frontend rework is needed to show additional
-time-based rankings (shows vs. movies, per-show, per-franchise, per-
-genre) once the backend adds them. A TV Time-style unlockable
-**badge/achievement shelf** is a separate, currently nonexistent UI
-surface — distinct from the existing single premium/verified badge
-rendered via `branding.py`'s `badge_icon()`/`premium_icon()` — blocked
-on the backend's `Achievement`/unlock data model landing first.
+- The app needs no work for a new list: `rust/crates/ui/stats/src/ranking.rs` shows whatever the server names, with a
+  row of tabs once there is more than one. The lists are the server's to add (renar-backend's `TODO.md`).
 
 ## B10. Reviewer badge: consider a custom mark instead of the plain star
 
@@ -483,24 +465,15 @@ unless `no_cdn` is set, which tells Google each visitor's address: serve the
 copy in `flet_web` instead before this goes public, or name Google in the
 privacy policy.
 
-## B20. Marketing landing page (`landing/`) not deployed
+## B20. Publish the home page of renar.app
 
 **Added:** 2026-11-14 · Area: Publishing (app stores, web, going public)
-**Why / Goal:** free-form text carried over from `TODO.md`, kept whole under Notes; split it into
-Why and Goal when the item is promoted.
+**Why:** `renar.app` is live with the four legal pages, but its root sends visitors to the privacy policy: the home page,
+`landing/index.html`, isn't published.
+**Goal:** `renar.app` opens a page that says what Renar is and where to get it.
 
 ### Notes
-
-Static
-HTML/CSS mockup-turned-real-page exists at `landing/index.html`, matches
-the Claude Design mockup approved 2026-09-03, verified responsive at
-desktop/phone widths. Not yet hosted anywhere — needs a static host (e.g.
-Cloudflare Pages, given DNS is already on Cloudflare) wired to `renar.app`
-root. Content placeholders still open: `[PREMIUM PRICE]`, beta-tester/
-titles-tracked/episodes-logged stats, `[CONTACT EMAIL]`, and real Privacy
-Policy/Terms of Service pages (the latter also blocks the Play Console
-listing — see below). Nav/footer/CTA links are inert `#` placeholders
-until `app.renar.app` and the legal pages exist.
+- What it waits for, the owner's part included, is in `docs/development.md`, "What the home page waits for".
 
 ## B21. Cover the diary, season grades and review reactions in the live-backend tests
 
@@ -635,9 +608,8 @@ renar-backend's backlog item B17 and is done after it.
 ## B25. Make `uv run build` write versioned file names and `.b3` files
 
 **Added:** 2026-11-21 · Area: Build
-**Why:** `~/.claude/memory/feedback_versioned_build_filenames.md` says the version belongs in the project's build
-script, and `feedback_releases.md` wants a `.b3` next to every artifact. `uv run build apk --split` still writes
-`build/apk/renar-frontend-<abi>.apk` (project memory `project_apk_build.md`); the versioned names and `.b3` files
+**Why:** the build script should put the version in each file's name, and a `.b3` next to every file. `uv run build apk --split` still writes
+`build/apk/renar-frontend-<abi>.apk`; the versioned names and `.b3` files
 on the v0.24.1 release (`renar-frontend-0.24.1-arm64-v8a.apk` and its `.b3`) were made by hand at release time.
 **Goal:** every `uv run build` target leaves `dist/renar-frontend-<version>-<target>.<ext>` plus its `.b3`, and
 `--tg` and `--publish` send those files.
@@ -646,27 +618,14 @@ on the v0.24.1 release (`renar-frontend-0.24.1-arm64-v8a.apk` and its `.b3`) wer
 - `launcher.py`: `_project_version()` (line ~961) reads the version; the APK globs at lines ~816, ~991 and ~1158
   pick files by ABI in the stem and must follow the new names.
 - `.b3` line format: `<64 hex>  <file name>`; the `blake3` package is fine here (build tooling, not the app).
-- The global build-matrix names (`<app>-<version>-<target>-portable|setup`) apply only once the desktop targets
+- Names like `<app>-<version>-<target>-portable` and `-setup` apply only once the desktop targets
   are decided; until then keep today's release names so links don't move.
-
-## B26. Title releases `Renar X.Y.Z` and attach the web build
-
-**Added:** 2026-11-21 · Area: Releases
-**Why:** `~/.claude/memory/feedback_releases.md`: every forge gets the same title `<App> X.Y.Z` and, for a Flet
-app, the web build as a zip too. GitHub and GitLab title the releases `renar-frontend 0.24.1`, and they carry the
-APKs (per ABI and universal), the AAB and a Windows zip, but no web build.
-**Goal:** the next release is titled `Renar X.Y.Z` on all three forges and carries
-`renar-frontend-<version>-web.zip` with its `.b3`.
-
-### Notes
-- Web build: `uv run build web` (check it stamps like the APK build). Hosting it is B19, not this.
-- Old releases keep their titles unless asked; if edited, their dates stay (`feedback_releases.md`).
 
 ## B28. Add a coverage gate
 
 **Added:** 2026-11-21 · Area: Tests
-**Why:** `~/.claude/memory/feedback_tests.md` ("Coverage gate"): `fail_under` set to the current whole-number
-total, and `uv run pytest --cov` documented in `docs/development.md`. `pyproject.toml`'s `[tool.coverage.report]` has no
+**Why:** a change can lower the test coverage without anybody noticing. The limit belongs in `fail_under`, at the current
+whole number, and `uv run pytest --cov` in `docs/development.md`. `pyproject.toml`'s `[tool.coverage.report]` has no
 `fail_under` (its comment says "no threshold enforced yet"), and that guide's Tests section never mentions
 `--cov`. On 2026-11-21 the unit run (`uv run pytest --cov`) gave 97 % with branch coverage (10958 statements, 259
 missed, 82 partial branches; 2942 passed, 32 xfailed, 62 deselected).
@@ -681,9 +640,8 @@ deleted.
 ## B31. Give every screen a web baseline, at narrow width and in the longest locale
 
 **Added:** 2026-11-21 · Area: Tests (rendered UI)
-**Why:** `~/.claude/memory/feedback_tests_rendered_ui.md` wants every screen to have a rendered assertion and a
-baseline, dark and light, at normal and minimum width, plus the longest locale at the minimum width;
-`feedback_ui_tests_hidden.md` wants an opt-in `<APP>_SHOW_TEST_WINDOW=1`. `tests/integration/visual_baselines/`
+**Why:** a screen that breaks at a narrow width, in one look or in a language with long words is only seen by a rendered
+test of that case, so every screen should have a picture to compare with in each. `tests/integration/visual_baselines/`
 has 7 images (boot, library, light library, premium style, profile, stats, title), all at one width and in
 English; Home, Explore, Upcoming, episode, social, notifications, diary, lists, import and export, themes and the
 auth screens have none. The browser runs headless (`tests/integration/conftest.py:339`), but nothing shows it on
@@ -693,30 +651,27 @@ minimum width, plus one in the locale with the longest labels (measure it); `REN
 browser headed and is documented next to the test commands.
 
 ### Notes
-- Harness: Playwright on `uv run web`; never pipe the server's stdout (memory
-  `renar-frontend-playwright-flutter-boot-hang.md`).
-- Profile UI tests click by pixel after a fixed scroll (memory `renar-test-suites-one-at-a-time.md`).
+- Harness: Playwright on `uv run web`; never pipe the server's stdout, or the page hangs while it starts.
+- Profile UI tests click by pixel after a fixed scroll.
 - Look at every new baseline for private data before committing it.
 
 ## B32. Run the rendered UI suite on Android too
 
 **Added:** 2026-11-21 · Area: Tests (rendered UI)
-**Why:** `~/.claude/memory/feedback_tests_rendered_ui.md` ("Same test depth on every UI target"): every target the
-app ships gets the same rendered suite. Android is the target Renar ships to users, yet every rendered test drives
+**Why:** every system the app ships for should get the same rendered tests. Android is the target Renar ships to users, yet every rendered test drives
 the web build; nothing runs the APK.
 **Goal:** a `device` marker runs the same flows and baselines against the APK on the emulator (`-no-window` by
 default), through a target-neutral driver shared with the web suite, and must pass before a bump.
 
 ### Notes
-- The emulator is set up (renar-common memory `project_android_emulator_testing.md`: WHPX, adb install, launch,
-  logcat, screenshot).
-- `adb shell input tap` doesn't touch the host's mouse (`feedback_ui_tests_no_input_hijack.md`).
+- An emulator does it: adb installs and starts the APK, and takes the log and the screenshots.
+- `adb shell input tap` doesn't touch the host's mouse.
 - Android baselines get their own folder.
 
 ## B35. Set logging up to the standard
 
 **Added:** 2026-11-21 · Area: Logging
-**Why:** `~/.claude/memory/feedback_logging.md` wants one named logger tree (`<app>.*`) with `propagate = False`,
+**Why:** the app's log should be one named logger tree (`renar.*`) with `propagate = False`,
 the format `%(asctime)s [%(levelname)-8s] %(name)s: %(message)s` with `datefmt="%Y-%m-%d %H:%M:%S"`, and the level
 from `LOG_LEVEL`. `main.py:25` configures the root logger at a fixed `logging.INFO` with
 `%(asctime)s %(levelname)s %(name)s: %(message)s`, and modules log under bare module names (`api_client`,
@@ -730,19 +685,18 @@ default), with libraries at WARNING.
 - `logging.getLogger(__name__)` is used everywhere: a `get_logger(__name__)` helper that prefixes `renar.` keeps
   the change mechanical. Grep the tests that assert logger names with `caplog`.
 
-## B47. Rename `master` to `main` on every forge
+## B47. Rename `master` to `main` on both forges
 
 **Added:** 2026-11-21 · Area: Repository
-**Why:** `~/.claude/memory/feedback_git_remotes.md`: the default branch is `main`. This repo's branch is `master`
-locally and on GitHub and GitLab (`gh repo view` reports `defaultBranchRef: master`), while
-`CONTRIBUTING.md` already tells contributors to branch from `main`.
-**Goal:** `main` everywhere, `master` gone, and every doc and script that names the branch updated.
+**Why:** new branches are called `main`, and this repository's is still `master`, on GitHub and GitLab and in what
+`CONTRIBUTING.md` and `docs/development.md` tell people to branch from and push to.
+**Goal:** `main` everywhere, `master` gone, and every doc, workflow and script that names the branch updated.
 
 ### Notes
-- Together with renar-backend (memory `feedback_renar_both_repos_always.md`).
-- GitHub: rename in settings (keeps redirects); GitLab: create `main`, make it default, move the protection, delete
-  `master`.
-- Grep docs, memories and scripts (`/dbp`, release commands) for `master` first.
+- Together with renar-backend, so that both repositories read the same.
+- GitHub: rename it in the settings, which keeps redirects. GitLab: create `main`, make it the default, move the
+  protection, delete `master`.
+- `grep -rn master` over the docs, `.github/workflows/` and `scripts/` first.
 
 ## B53. No pause on the first visit to a screen in the app's first seconds
 
@@ -846,108 +800,6 @@ screen is built again.
 ### Notes
 - `animated_logo` and `pulsing_logo` keep their frames in the loop's closure. `interactive_mark`'s `set_look` and
   `look_changed` (`branding/__init__.py`) are the pattern to copy.
-
-## B60. Split `views/stats/` into small modules
-
-**Added:** 2026-11-30 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md` (functions over 40 code lines, complexity over 10, nesting over 3, more
-than 4 parameters, bool flags). Every file in `views/stats/` holds functions over those limits: `diary_view.py`
-(`diary_view` 227 code lines, cc 35; `refresh` 57 lines, cc 17; `entry_row` 43 lines; `show_message`, bool flag `error`),
-`ranking_view.py` (`ranking_view` 127 lines, cc 13; `render_ranking` 46 lines), `stats_view.py` (`stats_view` 177 lines,
-cc 14; `fill` 125 lines; `_ranking_row`, 5 params), `stats_activity_view.py` (`stats_activity_view` 90 lines; `fill` 73 lines,
-cc 11), `stats_ratings_view.py` (`stats_ratings_view` 70 lines; `fill` 53 lines), `stats_shows_view.py` (`stats_shows_view`
-61 lines; `fill` 44 lines) and `stats_shared.py` (`nav_link_row`, 5 params).
-**Goal:** no function in `views/stats/` over those limits, behaviour unchanged, tests green.
-
-### Notes
-- Every function over the limits carries `# noqa: <codes> until BACKLOG B60 splits it` or `# Size reason: over the limits until BACKLOG B60 splits it.` (`grep -rn "BACKLOG B60" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
-
-## B61. Split `views/social/` into small modules
-
-**Added:** 2026-11-30 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md` (the same function limits as B60). `social_view.py` (`social_view`
-220 code lines, cc 41; `load_following` 43 lines, cc 13), `notifications_view.py` (`notifications_view` 147 lines, cc 16;
-`tile` 68 lines), `block_action.py` (`confirm_block`, 5 params) and `report_action.py` (`toggle_report`, 7 params).
-**Goal:** no function in `views/social/` over those limits, behaviour unchanged, tests green.
-
-### Notes
-- Every function over the limits carries `# noqa: <codes> until BACKLOG B61 splits it` or `# Size reason: over the limits until BACKLOG B61 splits it.` (`grep -rn "BACKLOG B61" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
-
-## B62. Split the premium, update and image-position views into small modules
-
-**Added:** 2026-11-30 · Area: Code structure
-**Why:** `~/.claude/memory/feedback_clean_code.md` (the same function limits as B60). `premium_view.py` (`premium_view`
-309 code lines, cc 24; `fill` 213 lines, cc 14; `color_picker`, 5 params and bool flag `enabled`; `swatch`, bool flags
-`selected` and `enabled`; `set_bg_status`, bool flag `error`), `image_position_dialog.py` (`_compute_crop`, 7 params;
-`open_position_dialog` and `_open_dialog`, 7 params each with bool flags `circular` and `avatar_overlay`; `_open_dialog`
-96 lines), `update_actions.py` (`on_download_done`, nesting 4) and `update_banner.py` (`show_update_banner` 43 lines).
-**Goal:** no function in those files over the limits, behaviour unchanged, tests green.
-
-### Notes
-- Every function over the limits carries `# noqa: <codes> until BACKLOG B62 splits it` or `# Size reason: over the limits until BACKLOG B62 splits it.` (`grep -rn "BACKLOG B62" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands.
-
-## B63. Split the test modules over 500 lines by behaviour
-
-**Added:** 2026-11-30 · Area: Tests
-**Why:** `~/.claude/memory/feedback_clean_code.md`: files over 500 lines are split or carry a written reason. 22 test
-modules are over it, most of them the single module for one screen: `test_title_view.py` (about 3400 lines),
-`test_episode_view.py`, `test_main_bootstrap.py`, `test_ui_coverage.py`, `test_themes.py`, `test_branding.py`,
-`test_comments_widget.py`, `test_lazy_list.py`, `test_custom_themes_view.py`, `test_upcoming_view.py`,
-`test_explore_view.py`, `test_library_view.py`, `test_home_view.py`, `test_profile_view.py`, `test_edit_profile_view.py`,
-`test_import_view.py`, `test_auth_views.py`, `test_confirm_email_view.py`, `test_api_client_endpoints.py`,
-`test_launcher_build_tooling.py`, `test_share_cards.py` and `integration/test_contract.py`.
-**Goal:** every test module under 500 lines, grouped by behaviour (one module per concern of the screen or module),
-the same tests passing.
-
-### Notes
-- Split a screen's tests together with the screen when its own split item (B60–B62) lands; the rest stand
-  alone. Shared fixtures go in a `conftest.py` beside them, not copied.
-- Every function over the limits carries `# noqa: <codes> until BACKLOG B63 splits it` or `# Size reason: over the limits until BACKLOG B63 splits it.` (`grep -rn "BACKLOG B63" src tests` lists them), and a file over 500 lines its `# File-size reason:` until the split lands. Test functions with
-  pytest-injected fixture arguments are dependency injection, not a parameter list. This exception is documented in
-  `docs/design-decisions.md` (Testing, "Clean-code limits in tests"): a `test_*` function's fixtures and
-  `@pytest.mark.parametrize` arguments do not count toward the four-parameter limit; every other test function and
-  helper does. `test_share_image.py` is already renamed to `test_share_cards.py`.
-
-## B64. Move to Flet 1.1.4
-
-**Added:** 2026-12-02 · Area: Dependencies
-**Why:** `pyproject.toml` pins `flet==1.1.2` (and `flet-webview`, `flet-secure-storage`, `flet[all]`, `flet-web` follow
-it); Flet 1.1.4 is out. The release sweep of 2026-12-02 kept the pin: 1.1.4 changes the Android runtime, and Renar's
-boot screen (Flet 1.1's named boot screen, `flutter_packages/flet_apk_installer/.../boot_screen.dart`, shipped in
-0.27.3) has to be checked again on it.
-**Goal:** the app runs on Flet 1.1.4 on every target, the boot screen included, tests green.
-
-### Notes
-- After TODO 60. Read Flet's 1.1.3 and 1.1.4 release notes first; rebuild the APK and check it on the emulator
-  `generic_phone_api34` (light/dark switch, update over the previous release), then run `-m ui` for the web build.
-
-## B65. Wait for the screen, not the clock, in the pixel UI tests
-
-**Added:** 2026-12-02 · Area: Tests
-**Why:** the `-m ui` tests click by pixel after fixed waits (`page.wait_for_timeout(…)`). On a busy machine a different
-few miss each full run (2026-12-02: three runs, 3 to 6 failures each, a different set every time, every one passing
-alone): a TMDB search not back yet, a file chooser opened late, a sign-out still running.
-**Goal:** a full `-m ui` run passes on a busy machine; no test waits a fixed time for something it can check.
-
-### Notes
-- Poll the server state the step changes (as `test_e2e_journey.py`'s library poll and `_poll` in
-  `test_e2e_premium_images.py` do), or the screen (pixels, `document.title`), with a deadline.
-- Start with `test_e2e_episodes.py`, `test_e2e_journey.py`, `test_e2e_import.py` and `test_e2e_account.py`.
-
-## B67. Bring the updater, signing, tooling and shared view helpers within the clean-code limits
-
-**Added:** 2026-12-07 · Area: Code quality
-**Why:** the modules no split item covers had functions over the limits when they were turned on (2026-12-07): `app_update.py`,
-`app_update_download.py`, `update_signature.py`, `ed25519.py`, `release_sign.py`, `build_paths.py`,
-`serve_web.py`, `license_flutter.py`, `ui_responsiveness.py`, `views/file_intake.py`, `views/offset_pages.py`,
-`views/status_chips.py` and `branding-tools/`. Each one is parked with `# noqa: <codes> until BACKLOG B67 splits it` or
-`# Size reason: over the limits until BACKLOG B67 splits it.`.
-**Goal:** no park naming B67 is left.
-
-### Notes
-- `grep -rn "BACKLOG B67" src tests branding-tools flutter_packages` lists what's left. The updater and signature code is security-relevant:
-  its tests (`test_app_update*.py`, `test_update_signature.py`, `test_ed25519.py`) must stay green, and a fourth
-  positional parameter made keyword-only needs every caller checked, including `page.run_thread`/`Thread(args=…)`.
 
 ## B68. Send the browser's UTC offset from the web app
 

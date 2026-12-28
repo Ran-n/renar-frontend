@@ -1,0 +1,43 @@
+/*
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/28 08:10:13.682461
++ Revised: 	2026/12/28 08:18:32.749775
+*/
+
+// Writes the libraries Gradle packs in the release app, each with the licenses its POM names, or its nearest parent's
+// that names any, to app/build/renar-libraries.json. libraries.py runs it.
+import groovy.json.JsonOutput
+import groovy.xml.XmlSlurper
+import org.gradle.maven.MavenModule
+import org.gradle.maven.MavenPomArtifact
+
+gradle.projectsEvaluated {
+    rootProject.project(":app") { app ->
+        def poms = { ids ->
+            app.dependencies.createArtifactResolutionQuery().forComponents(ids)
+                .withArtifacts(MavenModule, MavenPomArtifact).execute()
+                .resolvedComponents.collectMany { it.getArtifacts(MavenPomArtifact) }
+                .collectEntries { [(it.id.componentIdentifier): it.file] }
+        }
+        def parentPom = { parent ->
+            def notation = "${parent.groupId.text()}:${parent.artifactId.text()}:${parent.version.text()}@pom"
+            app.configurations.detachedConfiguration(app.dependencies.create(notation)).singleFile
+        }
+        def licenses
+        licenses = { File pom ->
+            def read = new XmlSlurper(false, false).parse(pom)
+            def named = read.licenses.license.collect { it.name.text().trim() }
+            named || read.parent.isEmpty() ? named : licenses(parentPom(read.parent))
+        }
+        app.tasks.register("renarLibraries") {
+            doLast {
+                // only what has a file is packed: a platform, or the empty front of a multiplatform library, has none
+                def files = app.configurations.getByName("releaseRuntimeClasspath").incoming.artifacts.artifacts
+                def ids = files.collect { it.id.componentIdentifier } as Set
+                def found = poms(ids).collectEntries { id, pom -> [(id.toString()): licenses(pom)] }
+                ids.each { found.putIfAbsent(it.toString(), []) }
+                app.file("build/renar-libraries.json").tap { it.parentFile.mkdirs() }.text = JsonOutput.toJson(found)
+            }
+        }
+    }
+}

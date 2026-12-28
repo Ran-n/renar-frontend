@@ -1,10 +1,12 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:29.066142
-+ Revised: 	2026/12/27 23:00:19.451199
++ Revised: 	2026/12/28 08:18:32.302265
 */
 
 //! When the banner shows, and what it tells.
+
+use renar_ui_shared::{Screen, Trail};
 
 use super::*;
 
@@ -16,6 +18,7 @@ fn shown(copy: Runs) -> Shown<'static> {
         announced: false,
         closed: None,
         skipped: None,
+        signed_out: false,
     }
 }
 
@@ -61,6 +64,65 @@ fn a_computers_banner_shows_an_offer_that_is_neither_skipped_nor_closed() {
 }
 
 #[test]
+fn a_skipped_version_shows_to_whoever_is_signed_out_until_it_is_closed() {
+    let signed_out = Shown {
+        skipped: Some("0.31.0"),
+        signed_out: true,
+        ..shown(Runs::Computer)
+    };
+    assert!(banner_shows(signed_out));
+    assert!(!banner_shows(Shown {
+        closed: Some("0.31.0"),
+        ..signed_out
+    }));
+}
+
+/// What `look` sees of a computer's copy that skips the offered version and has its checks turned off, on `open`.
+fn with_everything_off<T>(open: Screen, look: fn(Updates, Nav) -> T) -> T {
+    fn app(open: Screen) -> Element {
+        use_context_provider(Updates::new);
+        let trail = use_signal(|| Trail::new(open));
+        use_context_provider(|| Nav::new(trail));
+        rsx! {}
+    }
+    let mut dom = VirtualDom::new_with_props(app, open);
+    dom.rebuild_in_place();
+    dom.in_scope(ScopeId::APP, || {
+        let mut updates = consume_context::<Updates>();
+        updates.copy.set(Runs::Computer);
+        updates.automatic.set(false);
+        updates.skipped.set(Some("0.33.0".into()));
+        updates.snapshot.set(Snapshot {
+            state: State::Available,
+            offer: Some(offer()),
+            ..Snapshot::default()
+        });
+        look(updates, consume_context::<Nav>())
+    })
+}
+
+#[test]
+fn signed_out_nothing_stands_between_the_reader_and_an_update() {
+    let seen = |updates: Updates, _: Nav| (updates.banner(), updates.asks_by_itself());
+    assert_eq!(with_everything_off(Screen::SignIn, seen), (true, true));
+    assert_eq!(with_everything_off(Screen::Library, seen), (false, false));
+}
+
+#[test]
+fn the_reader_s_choices_count_again_once_they_sign_in() {
+    let seen = |updates: Updates, nav: Nav| {
+        nav.go(Screen::SignUp); // over signing in, and still signed out
+        let before = (updates.banner(), updates.asks_by_itself());
+        nav.go(Screen::Library);
+        let signed_in = (updates.banner(), updates.asks_by_itself());
+        nav.go(Screen::SignIn);
+        (before, signed_in, updates.banner())
+    };
+    let turned = with_everything_off(Screen::SignIn, seen);
+    assert_eq!(turned, ((true, true), (false, false), true));
+}
+
+#[test]
 fn a_stopped_setup_is_told_until_an_update_is_under_way() {
     for state in [State::Idle, State::Available] {
         assert!(stopped_shows(Some("0.31.0"), state));
@@ -83,6 +145,8 @@ fn a_copy_that_does_not_update_itself_never_shows_one() {
 fn after_closing(token: Option<&'static str>) -> (Option<String>, Option<String>) {
     fn app() -> Element {
         use_context_provider(Updates::new);
+        let trail = use_signal(|| Trail::new(Screen::SignIn));
+        use_context_provider(|| Nav::new(trail));
         rsx! {}
     }
     let settings = Settings::default();

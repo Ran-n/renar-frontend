@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:29.018483
-+ Revised: 	2026/12/27 23:00:19.193035
++ Revised: 	2026/12/28 08:18:32.225871
 */
 
 //! The update as the screens share it: the updater's state copied into signals, and what the reader chose.
@@ -10,6 +10,7 @@ use dioxus::prelude::*;
 use renar_platform_api::Api;
 use renar_platform_settings::Settings;
 use renar_platform_update::{Snapshot, State, Updater};
+use renar_ui_shared::Nav;
 
 /// Where the version whose banner the reader closed is kept, under the released app's key.
 pub const ANNOUNCED: &str = "update_announced_version";
@@ -64,10 +65,12 @@ pub struct Shown<'a> {
     pub closed: Option<&'a str>,
     /// A computer: the version the reader skips.
     pub skipped: Option<&'a str>,
+    /// Nobody is signed in: the profile, where a skipped version is offered again, can't be opened.
+    pub signed_out: bool,
 }
 
 /// Whether the banner shows. A phone's shows from the start's check until its ✕, a computer's whenever a version
-/// that is neither skipped nor closed is offered.
+/// that is neither skipped nor closed is offered. Signed out, a skipped one shows too: there is no other way to update.
 #[must_use]
 pub fn banner_shows(shown: Shown) -> bool {
     let Some(version) = shown.version else {
@@ -78,7 +81,7 @@ pub fn banner_shows(shown: Shown) -> bool {
         Runs::Phone => shown.announced,
         Runs::Computer => {
             shown.state != State::Idle
-                && shown.skipped != Some(version)
+                && (shown.signed_out || shown.skipped != Some(version))
                 && shown.closed != Some(version)
         }
     }
@@ -151,7 +154,14 @@ impl Updates {
             announced: (self.announced)(),
             closed: closed.as_deref(),
             skipped: skipped.as_deref(),
+            signed_out: consume_context::<Nav>().is_signed_out(),
         })
+    }
+
+    /// Whether a computer's copy asks for a new version by itself now: unless the reader turned that off, which counts
+    /// only while they are signed in, because the switch and "Check now" are in the profile.
+    pub(crate) fn asks_by_itself(self) -> bool {
+        *self.automatic.peek() || consume_context::<Nav>().is_signed_out()
     }
 
     /// The version whose setup stopped, while the banner tells it.

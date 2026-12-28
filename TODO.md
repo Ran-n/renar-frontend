@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/28 06:59:45.374016
++ Revised: 	2026/12/28 08:18:31.401014
 -->
 
 # TODO
@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **17** | **43** |
+| **17** | **35** |
 
 Next item number: 102
 
@@ -119,7 +119,7 @@ Next item number: 102
 
 All 11 setup tasks on the app dashboard are done (2026-11-14): privacy
 policy (<https://renar.app/privacy/>), reviewer login (premium
-for life; credentials in the sealed project memory), ads, content rating,
+for life; credentials kept by the owner, never in a repository), ads, content rating,
 target audience, data safety, government/financial/health, category and
 contact, and the store listing (text from `docs/play-store-listing.md`,
 images from `branding-tools/logo_out/`, icon and feature graphic labelled as
@@ -139,12 +139,8 @@ publicación". Still needed, in this order:
    tester mark, imports, deleted accounts' replies), all four dated that day. The home page `landing/index.html` is not published:
    `docs/development.md`, "Publish the website", names everything it waits
    for. Until then `renar.app/` redirects to `/privacy/`.
-4. Ready since 2026-12-22: the 0.29.1 AAB from the release (b3 matches, signed
-   with the upload key); download it from the v0.29.1 release rather than
-   rebuilding. The owner picked a personal developer account and the plan
-   that Claude drives Play Console through Claude in Chrome (owner signs in,
-   Claude checks steps 1–2, uploads, and stops before "Send for review").
-   Done 2026-12-22: uploaded to the closed test track "Prueba cerrada -
+4. The account is a personal developer account. Done 2026-12-22: the 0.29.1
+   AAB, signed with the upload key, was uploaded to the closed test track "Prueba cerrada -
    Alpha" as draft release `2901 (0.29.1)` with en-US notes, available in
    all countries. Its signing certificate (SHA-256 `38E49582…5B15`) is now
    the Play upload key. The browser upload tool takes at most 10 MB and
@@ -162,13 +158,29 @@ publicación". Still needed, in this order:
    with its own key, so a Play install and a sideloaded GitHub/updater
    install can't update each other: a tester uninstalls the sideloaded copy
    first.
-   The track still holds 0.29.1. Upload the 0.30.0 AAB from the v0.30.0
-   release once this review is over, not during it: a new upload restarts it.
-   0.30.0 is the first version that shows testers their sailboat.
-5. Keep 12 or more opted-in testers for 14 days in a row, then apply for
+   The track still holds 0.29.1, the older app. Once this review is over, not
+   during it (a new upload restarts it), upload `renar-<version>.aab` of the
+   newest release. `rust/packaging/android/release.py` writes it to
+   `rust/dist/` beside the APKs; it isn't on the forges.
+5. **Owner:** let renar.app links open the copy installed from Play. Google
+   signs that copy with a certificate of its own, and
+   `landing/.well-known/assetlinks.json` names only the upload key's.
+   - In Play Console open Renar, then in the menu **Protected with Play** →
+     **Play Store distribution** → **Go to Play app signing**, or
+     **Protected with Play** → **Play Store protection** → **Manage Play app
+     signing**. Under **App signing key**, not "Upload key certificate", copy
+     the **SHA-256** fingerprint, and each of them if there is more than one
+     key (<https://support.google.com/googleplay/android-developer/answer/9842756>).
+   - Paste it, in quotes, as another line of `sha256_cert_fingerprints` in
+     `landing/.well-known/assetlinks.json`, with a comma after the first. The
+     first stays: the downloaded APKs are signed with it.
+   - Publish the website again (`docs/development.md`, "Publish the website").
+   - Install or update Renar from Play on a phone:
+     `adb shell pm get-app-links app.renar` says `verified` for renar.app.
+6. Keep 12 or more opted-in testers for 14 days in a row, then apply for
    production access.
-6. Keep the upload key safe, as losing it blocks every future update of the
-   Play listing. Where: see the owner's private notes.
+7. Keep the upload key safe, as losing it blocks every future update of the
+   Play listing. The owner knows where it is.
 
 ## 32. Verify in-app updates end to end on a real phone
 
@@ -247,9 +259,8 @@ Cloudflare doesn't pass an emulator as a person. So sign-up on 0.25.2 has not be
 
 **Why:** the app offers only releases signed with the project's key, on Android and Windows, and checks the downloaded file
 against that signature (`rust/crates/platform/update/src/signature/`). On 2026-12-27 the signed 0.31.1 was offered to
-0.31.0 on the emulator and installed. What is left is the owner's: keeping the keys safe. Where: see the owner's private
-notes.
-**Goal:** the owner has put the release keys away as the private notes say.
+0.31.0 on the emulator and installed. What is left is the owner's: keeping the keys safe.
+**Goal:** the release key and its backup are put away, encrypted and apart from each other.
 
 ### Done when
 - [ ] The owner says it is done.
@@ -276,10 +287,8 @@ notes.
 `rust/crates/ui/book/src/editions.rs`)
 
 **Why:** scanning, typing the ISBN and picking the edition are in the app on Android, and typing it on Windows. The
-camera has only read a barcode on the emulator's wall, never a printed book. The app's list of third-party licences
-names CameraX and ZXing on Android, but not the smaller libraries that Gradle brings along for them (`camera-core` and
-other AndroidX parts, Kotlin's and Guava's).
-**Goal:** a printed book opens with its own edition, and the list names every library in the app.
+camera has only read a barcode on the emulator's wall, never a printed book.
+**Goal:** a printed book opens with its own edition.
 
 ### Behaviour
 - As shipped (`docs/user-guide.md`, "Books").
@@ -288,20 +297,16 @@ other AndroidX parts, Kotlin's and Guava's).
 - Scanning several books in a row.
 
 ### Implementation
-1. `rust/scripts/licenses.py`: for Android, also what the libraries of `LIBRARIES` bring, as Gradle resolves them
-   (`gradlew app:dependencies`), each with its licence's text. `GRADLE` there says who holds each group.
-2. On a real phone: scan a book, use the light, close the camera, and refuse the camera once.
+1. On a real phone: scan a book, use the light, close the camera, and refuse the camera once.
 
 ### Tests
-- `rust/packaging/tests/test_packaging_licenses.py`: what Gradle resolves is in the Android list, and in no other
-  system's. It checks only the ones of `LIBRARIES` so far.
+- None new.
 
 ### Docs
 - `docs/user-guide.md` only if the phone behaves differently.
 
 ### Done when
 - [ ] A printed book opened with the right edition and page count, the light worked, and the camera went off after it.
-- [ ] Profile, Third-party licenses, names on Android every library in the app, also those CameraX brings.
 
 ## 68. Authenticator code at login, and anyone can turn one on
 

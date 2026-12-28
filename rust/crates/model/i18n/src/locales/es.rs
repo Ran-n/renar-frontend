@@ -1855,6 +1855,10 @@ pub static ES: &[(&str, &str)] = &[
         "El significado de la espiral, y los colores en que está dibujada.",
     ),
     (
+        "The time to confirm your email is over: if you sign out, you can't log in again until you confirm it. Unconfirmed accounts are deleted after {cleanup_days} days.",
+        "El plazo para confirmar tu correo ha terminado: si cierras sesión, no podrás volver a iniciarla hasta que lo confirmes. Las cuentas sin confirmar se eliminan pasados {cleanup_days} días.",
+    ),
+    (
         "The update is already being installed.",
         "La actualización ya se está instalando.",
     ),
@@ -2081,7 +2085,7 @@ pub static ES: &[(&str, &str)] = &[
         "Unknown confirmation purpose",
         "Motivo de confirmación desconocido",
     ),
-    ("Unlike", "Ya no me gusta"),
+    ("Unlike", "Quitar me gusta"),
     (
         "Unlock custom colors with Premium",
         "Desbloquea colores personalizados con Premium",
@@ -2307,6 +2311,10 @@ pub static ES: &[(&str, &str)] = &[
         "No puedes seguirte a ti mismo",
     ),
     ("You earned a badge", "Has conseguido una insignia"),
+    (
+        "You have less than a day left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.",
+        "Te queda menos de un día para confirmar tu correo, o no podrás iniciar sesión. Las cuentas sin confirmar se eliminan pasados {cleanup_days} días.",
+    ),
     (
         "You have {days} days left to confirm your email, or you won't be able to log in. Unconfirmed accounts are deleted after {cleanup_days} days.",
         "Te quedan {days} días para confirmar tu correo, o no podrás iniciar sesión. Las cuentas sin confirmar se eliminan pasados {cleanup_days} días.",

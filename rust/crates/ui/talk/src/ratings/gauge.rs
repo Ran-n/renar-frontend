@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.364248
-+ Revised: 	2026/12/25 10:20:10.405247
++ Revised: 	2026/12/28 05:51:22.991811
 */
 
 //! Giving a rating: a half circle to drag along, and its number, which can be typed.
@@ -31,17 +31,32 @@ pub struct Grade {
     round: Signal<u32>,
 }
 
+/// The number the field starts with for something rated `current`.
+pub fn number_of(current: Option<i32>) -> String {
+    let start = current.filter(|&rating| rating != 0).map_or(START, shown);
+    start.to_string()
+}
+
 /// A rating that starts at `current`.
 pub fn use_grade(current: Option<i32>) -> Grade {
-    let start = current.filter(|&rating| rating != 0).map_or(START, shown);
+    use_grade_from(&number_of(current))
+}
+
+/// A rating that starts with `number` in its field.
+pub fn use_grade_from(number: &str) -> Grade {
     Grade {
-        value: use_signal(|| start),
-        text: use_signal(|| start.to_string()),
+        value: use_signal(|| typed(number).unwrap_or(START)),
+        text: use_signal(|| number.to_owned()),
         round: use_signal(|| 0),
     }
 }
 
 impl Grade {
+    /// The number as it is in its field; the caller is redrawn when it changes.
+    pub fn number(self) -> String {
+        self.text.read().clone()
+    }
+
     /// The rating the field shows, put into 1 to 100. Without a number there it says so and answers `None`.
     pub fn to_save(self) -> Option<i32> {
         let rating = typed(&self.text.peek());

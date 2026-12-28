@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.089869
-+ Revised: 	2026/12/27 23:47:05.969918
++ Revised: 	2026/12/28 05:51:22.835912
 */
 
 //! Work that belongs to a whole section and not to the button that started it.
@@ -12,7 +12,7 @@ use dioxus::core::{ScopeId, Task, current_scope_id, spawn_forever};
 use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
 use renar_platform_api::{Api, ApiError};
-use renar_ui_shared::{Change, Changes, spawn_in};
+use renar_ui_shared::{spawn_in, write_entry};
 use renar_ui_watch::complain;
 use tokio::sync::oneshot;
 
@@ -96,21 +96,15 @@ impl Home {
     }
 }
 
-/// Changes the library entry `entry` and tells every screen how it is now, whether or not the one that asked is still
-/// there.
+/// Changes the library entry `entry`, after what was asked of it before, and tells every screen how it is now, whether or
+/// not the one that asked is still there.
 ///
 /// # Errors
 /// What the server or the way to it failed with.
 pub async fn save_entry(entry: i64, change: EntryChange) -> Result<Entry, ApiError> {
-    let (api, changes) = (consume_context::<Api>(), consume_context::<Changes>());
-    let saved = see_through(async move {
-        let saved = api.change_entry(entry, &change).await;
-        if let Ok(entry) = &saved {
-            changes.note(Change::Entry(Box::new(entry.clone())));
-        }
-        saved
-    });
-    saved.await.unwrap_or(Err(ApiError::SessionOver))
+    let api = consume_context::<Api>();
+    let saving = async move { api.change_entry(entry, &change).await };
+    write_entry(entry, saving, |saved| Some(saved)).await
 }
 
 #[cfg(test)]

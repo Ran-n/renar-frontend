@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.754639
-+ Revised: 	2026/12/27 23:47:06.965669
++ Revised: 	2026/12/28 05:51:23.308879
 */
 
 //! The reviews on screen, and what the reader does to them.
@@ -135,9 +135,9 @@ impl Shelf {
         );
     }
 
-    /// The server has the reader's `mark` on the review `id`.
-    pub fn mark(self, id: i64, mark: Mark) {
-        self.edit(id, |row| Tally::from(&*row).after(mark).put_on_review(row));
+    /// The server has `mine` as the reader's reaction to the review `id`.
+    pub fn mark(self, id: i64, mine: Option<Mark>) {
+        self.edit(id, |row| Tally::from(&*row).with(mine).put_on_review(row));
     }
 
     /// The server knows whether the reader reported the review `id`.

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:26.021989
-Revised: 2026/12/28 04:18:27.706255
+Revised: 2026/12/28 05:51:24.544143
 
 Films and books: status, favourite, grade, watches with their dates and places, pictures of one's own, and a book's
 pages, notes and editions.
@@ -107,6 +107,20 @@ def _book(reader: Reader, shelf: _Shelf) -> None:
     reader.holds(lambda: shelf.entry(BOOK)["notes"] == "Fog on every page.", "the notes")
 
 
+def _closed_in_time(reader: Reader, shelf: _Shelf) -> None:
+    """The window's X with a note still in its field, and right after a tap that waits for the next one."""
+    reader.find(BOOK)
+    reader.type("Notes", "Rain on the last ones.")
+    reader.reopen()
+    reader.holds(lambda: shelf.entry(BOOK)["notes"] == "Rain on the last ones.", "the note")
+    page = shelf.entry(BOOK)["pages_read"]
+    reader.tab("Library")
+    reader.press("Home")
+    reader.press("+10")
+    reader.reopen()
+    reader.holds(lambda: shelf.entry(BOOK)["pages_read"] == page + 10, "the page tapped")
+
+
 def _editions(reader: Reader, shelf: _Shelf) -> None:
     """Picked from the list, by its ISBN, and from the page that another ISBN opens."""
 
@@ -148,4 +162,5 @@ def play(stage: Stage) -> None:
     _own_pictures(reader, shelf)
     _still(reader)
     _book(reader, shelf)
+    _closed_in_time(reader, shelf)
     _read_again(reader, shelf)

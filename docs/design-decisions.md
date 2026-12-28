@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 05:36:10.826165
++ Revised: 	2026/12/28 06:06:53.239601
 -->
 
 # Design decisions
@@ -3414,6 +3414,43 @@ The account's language isn't taken over from any answer while one picked here is
 Making them ends the old ones, and the server never shows them again. `ui/auth/src/fresh.rs` keeps them
 in memory until "I saved them", for the account they are of, and Security opens again if it was left before they came.
 
+### An authenticator nobody saw the codes of ends the sign-in (Rust app)
+
+An account that must have one gets its session with the answer that brings its first recovery codes. If the reader has
+gone back, or closes the window, before "I saved them", the app signs out (`end_half_session` in `ui/auth/src/account.rs`).
+**Why not keep the codes for the next start:** `Fresh` only holds them in memory. Showing them at the next start would
+mean writing them down, and they open the account without its authenticator. The authenticator stays on: the reader signs
+in with its code and makes new recovery codes in Security.
+
+### What isn't sent yet is on one register (Rust app)
+
+`ui/shared/src/unsent.rs` knows the work that waits for its turn or reads before it writes (`hold`), and the taps and
+fields that send later (`use_unsent`). Closing the window, installing an update and signing out ask it to send
+everything, and wait for it: up to 30 s before an update, which says so, and 4 s before the other two. Two
+rounds and no more, as a save that keeps failing would never end. A session the server ended is not waited for, since it
+takes nothing any more.
+
+### One order for the writes of an entry (Rust app)
+
+Marks, grades, pages and status of one entry go one after the other, whichever screen they come from (`write_entry` in
+`ui/shared/src/entries.rs`), so the last one asked for is the one that stays. An answer without the whole entry has it
+read again, once for several in a row. Entries don't wait for each other.
+
+### An import belongs to the app, not to its screen (Rust app)
+
+The file goes on being sent, and the server being asked, when the screen is left. How it ended is said wherever the
+reader is, and its numbers wait on the Import screen until it was opened once. The device remembers that an import was
+sent (`renar.import_untold.<account>`), so one that ended while the app was closed is told too, for as long as the server
+remembers it (10 minutes).
+
+### A list is loaded again as far as the reader has come (Rust app)
+
+After a change that says nothing of what changed (`Change::Everything`), the Library, the diary, the notifications and
+the other lists by the page load what is above the end of the screen and a page more, not all that was ever opened. What
+is below comes again by scrolling. The Library does it only while it is open, else on return, and a premium reader's in
+pages of 240 whatever their page size. A newer load cancels the one before. The diary, the notifications and the blocked
+people ask only for the first page when they are opened again and nothing changed here.
+
 ### A half-typed comment outlives a rebuilt screen
 
 A change made on another device, or another reader's comment, builds the whole title screen again, and that used to
@@ -3421,6 +3458,10 @@ empty the comment box and close the open replies. `views/title/comment_drafts.py
 box, the replies and the open threads) on the page object, and the new screen takes it up. Only the last discussion is
 kept, in memory, and it is forgotten at sign-out: a draft is for surviving a rebuild, not a store of unsent comments.
 After a comment is posted, only the text that was sent is cleared, so words typed meanwhile stay.
+
+In the Rust app a review and a custom theme are kept in the same way when their dialog or screen is closed without saving
+(`ui/shared/src/half_done.rs`), by account and title or theme, until they are saved, put back as they were, or the reader
+signs out.
 
 ### Comment replies render recursively inside the parent tile
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.481279
-+ Revised: 	2026/12/27 23:00:16.773047
++ Revised: 	2026/12/28 05:51:16.364338
 */
 
 //! Spanish. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -2298,6 +2298,10 @@ pub static ES: &[(&str, &str)] = &[
     (
         "Your account has been created and you can already log in — but you have {days} days to confirm your email. After that you won't be able to log in until you confirm, and an unconfirmed account is deleted after {cleanup_days} days.",
         "Tu cuenta ya se ha creado y ya puedes iniciar sesión, pero tienes {days} días para confirmar tu correo. Después de eso no podrás iniciar sesión hasta que lo confirmes, y una cuenta sin confirmar se elimina pasados {cleanup_days} días.",
+    ),
+    (
+        "Your account has been created. You can log in now.",
+        "Tu cuenta está creada. Ya puedes iniciar sesión.",
     ),
     ("Your account is verified", "Tu cuenta está verificada"),
     (

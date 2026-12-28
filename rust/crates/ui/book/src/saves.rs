@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.493157
-+ Revised: 	2026/12/25 10:20:09.232436
++ Revised: 	2026/12/28 05:51:18.152055
 */
 
 //! Saving one setting of the reader's entry, so that the last choice is the one that stays, also after leaving the page.
@@ -10,7 +10,7 @@ use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
 use renar_platform_api::{Api, ApiError};
 use renar_ui_home::newest::{Heard, Newest, Sent};
-use renar_ui_shared::Turns;
+use renar_ui_shared::{Turns, unsent};
 use renar_ui_talk::{Home, save_entry, use_home};
 use renar_ui_watch::complain;
 
@@ -94,8 +94,10 @@ impl<T: Clone + PartialEq + 'static> Saves<T> {
             return;
         };
         self.saving.set(true);
+        let held = unsent().hold(); // a choice made meanwhile goes out only after the answer
         let mut under_way = Some(self.send(entry, write(sent.value.clone()), sent));
         self.home.run(async move {
+            let _held = held;
             while let Some((sent, answer)) = under_way {
                 let answer = answer.await;
                 let heard = self.newest.write().answered(&sent, &answer);

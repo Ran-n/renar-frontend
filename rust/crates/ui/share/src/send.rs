@@ -1,17 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:30.054085
-+ Revised: 	2026/12/27 15:55:39.865837
++ Revised: 	2026/12/28 05:51:21.244052
 */
 
 //! From a card's words to the share sheet: its pictures are fetched side by side, the card is drawn off the screen's
 //! thread, and the PNG is handed to the system. Whatever fails, the reader is told.
 
 use dioxus::prelude::*;
-use futures_util::future::join;
 use renar_platform_api::{Api, PictureSize, sized};
 use renar_platform_files::{File, Shared, share};
-use renar_share::{Art, Error};
+use renar_share::Error;
 use renar_ui_profile::aside;
 use renar_ui_shared::{Toasts, Words};
 
@@ -40,11 +39,9 @@ pub(crate) async fn picture(path: Option<String>) -> Option<Vec<u8>> {
         .ok()
 }
 
-/// Both pictures of a card, fetched at the same time.
-pub(crate) async fn art(paths: Paths) -> Art {
-    let backdrop = paths.backdrop.map(|path| sized(&path, WHOLE).into_owned());
-    let (poster, backdrop) = join(picture(paths.poster), picture(backdrop)).await;
-    Art { backdrop, poster }
+/// The file of the backdrop at `path`.
+pub(crate) async fn fetch_backdrop(path: Option<String>) -> Option<Vec<u8>> {
+    picture(path.map(|path| sized(&path, WHOLE).into_owned())).await
 }
 
 /// Tells the reader `text`, a text to translate.

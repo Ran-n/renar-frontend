@@ -1,19 +1,20 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.974621
-+ Revised: 	2026/12/25 02:50:29.974621
++ Revised: 	2026/12/28 05:51:19.371324
 */
 
 //! How season and episode numbers are written: each way shown on a sample row.
 
 use dioxus::prelude::*;
 use renar_platform_api::{Api, ApiError};
+use renar_ui_auth::Asked;
 use renar_ui_shared::{Account, Icon, Nav, Screen, Symbol, use_words};
 
 use super::choices::{Choices, use_choices};
 use super::frame::{Crown, Frame, Stage};
 use crate::episode_label::EpisodeStyle;
-use crate::session::{Asked, is_over};
+use crate::session::{is_over, take_over};
 
 /// The sample's names, never translated.
 const SHOW: &str = "Breaking Bad";
@@ -30,7 +31,7 @@ pub fn EpisodeLabelStyleScreen() -> Element {
         problem.set(None);
         let asked = Asked::now();
         match consume_context::<Api>().me().await {
-            Ok(user) => asked.take(user),
+            Ok(user) => take_over(asked, &user),
             Err(error) if is_over(&error) => {}
             Err(error) => problem.set(Some(error)),
         }

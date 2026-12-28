@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.819695
-+ Revised: 	2026/12/25 02:50:27.819695
++ Revised: 	2026/12/28 05:51:18.343862
 */
 
 //! A copy of everything the account holds.
@@ -60,14 +60,16 @@ fn Buttons(job: Job) -> Element {
     let (symbol, label) = match action {
         Action::Request => (Symbol::Download, words.tr("Request export")),
         Action::Retry => (Symbol::Download, words.tr("Retry export")),
+        Action::Look => (Symbol::Sync, words.tr("Try again")),
         Action::Download => (Symbol::Save, words.tr("Download")),
     };
     let busy = (job.busy)();
     rsx! {
         button { class: "primary data-main", r#type: "button", aria_label: label, title: label,
-            disabled: busy || (job.downloading)(),
+            disabled: !job.can_act(),
             onclick: move |_| match action {
                 Action::Request | Action::Retry => job.request(),
+                Action::Look => job.look(),
                 Action::Download => job.download(),
             },
             Icon { symbol }

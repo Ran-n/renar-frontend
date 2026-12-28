@@ -1,19 +1,19 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.786035
-+ Revised: 	2026/12/25 10:20:09.732585
++ Revised: 	2026/12/28 05:51:20.387907
 */
 
 //! What the library screen has loaded. It lives above the screen.
 
-use dioxus::core::{Runtime, ScopeId, current_scope_id};
+use dioxus::core::{ScopeId, Task, current_scope_id};
 use dioxus::prelude::*;
 use renar_model_api::User;
 use renar_model_i18n::Lang;
 use renar_platform_api::{Api, ApiError, LibraryFilter, Page};
 use renar_platform_settings::Settings;
 use renar_ui_lists::{Tail, is_over};
-use renar_ui_shared::{Account, Nav, Screen, Toasts, Words};
+use renar_ui_shared::{Account, Nav, Screen, Toasts, Words, rows_seen, rows_wanted, spawn_in};
 
 use crate::ask::Ask;
 use crate::kept;
@@ -64,6 +64,12 @@ pub struct Library {
     pub(crate) load: CopyValue<u64>,
     /// The newest load hasn't answered.
     pub(crate) loading: CopyValue<bool>,
+    /// The newest load or next page, which the one after it ends.
+    task: CopyValue<Option<Task>>,
+    /// Something changed while another screen was open: it is loaded when the reader returns.
+    stale: CopyValue<bool>,
+    /// How many rows the reader has come to.
+    sight: CopyValue<usize>,
     /// The reader reached the end while a load was on its way: the next page follows it.
     at_the_end: CopyValue<bool>,
     /// Whose filters these are.
@@ -93,6 +99,9 @@ impl Library {
             seen: CopyValue::new(Vec::new()),
             load: CopyValue::new(0),
             loading: CopyValue::new(false),
+            task: CopyValue::new(None),
+            stale: CopyValue::new(false),
+            sight: CopyValue::new(0),
             at_the_end: CopyValue::new(false),
             owner: CopyValue::new(None),
             lang: CopyValue::new(Lang::default()),
@@ -102,9 +111,22 @@ impl Library {
 
     /// Runs `work` for as long as the library lives, with the app's context at hand.
     pub(crate) fn go(self, work: impl Future<Output = ()> + 'static) {
-        Runtime::current().in_scope(self.scope, || {
-            spawn(work);
-        });
+        spawn_in(self.scope, work);
+    }
+
+    /// Runs `work` in the place of the last load, whose answer nobody needs any more.
+    fn go_instead(mut self, work: impl Future<Output = ()> + 'static) {
+        if let Some(overtaken) = self.task.take() {
+            overtaken.cancel();
+        }
+        let task = spawn_in(self.scope, work);
+        self.task.set(Some(task));
+    }
+
+    /// The reader scrolled the shelf.
+    pub(crate) fn saw(mut self, scrolled: &Event<ScrollData>) {
+        let rows = self.rows.peek().as_ref().map_or(0, Vec::len);
+        self.sight.set(rows_seen(rows, scrolled));
     }
 
     /// The screen was built, once a session: nothing of an earlier account's is left on it.
@@ -143,7 +165,7 @@ impl Library {
             }
         }
         if speaks_other {
-            self.load();
+            self.load_when_open();
         }
     }
 
@@ -169,16 +191,35 @@ impl Library {
         });
         self.rows.set(seen);
         self.at_the_end.set(false);
+        self.sight.set(0);
         self.tail.set(Tail::Loading);
         *self.shelf.write() += 1;
         self.load();
     }
 
-    /// Loads again every page that is open, and the unread count. What is on screen stays until all of it is there, so
-    /// nobody loses their place.
+    /// Loads again what the reader has come to, and the unread count. What is on screen stays until all of it is there,
+    /// so nobody loses their place.
     pub fn refresh(self) {
         self.load();
         self.count_unread();
+    }
+
+    /// The reader is back on the shelf.
+    pub(crate) fn returned(self) {
+        if self.stale.cloned() {
+            self.load();
+        }
+        self.count_unread();
+    }
+
+    /// Loads again if the reader sees it, else once they return: thousands of titles are many requests, and a change
+    /// somewhere else may be one of a hundred.
+    pub(crate) fn load_when_open(mut self) {
+        if consume_context::<Nav>().is_open(&Screen::Library) {
+            self.load();
+        } else {
+            self.stale.set(true);
+        }
     }
 
     /// Asks how many notifications are unread.
@@ -195,17 +236,20 @@ impl Library {
         let load = self.load.cloned() + 1;
         self.load.set(load);
         self.loading.set(true);
+        self.stale.set(false);
         if self.problem.peek().is_some() {
             self.problem.set(None);
         }
-        self.go(async move {
+        self.go_instead(async move {
             let ask = self.ask();
-            let open = self.rows.peek().as_ref().map_or(0, Vec::len);
-            let page = ask.pages(open).await;
+            let loaded = self.rows.peek().as_ref().map_or(0, Vec::len);
+            let wanted = rows_wanted(loaded, self.sight.cloned(), ask.size);
+            let page = ask.pages(wanted).await;
             if self.load.cloned() != load {
                 return;
             }
             self.loading.set(false);
+            self.task.set(None); // the next page may follow from here
             match page {
                 Ok(page) => self.show(page, ask),
                 Err(error) => self.failed(error),
@@ -220,6 +264,7 @@ impl Library {
             filter: self.filter.peek().clone(),
             lang: self.lang.cloned(),
             size: kept::page_size(&consume_context::<Settings>(), account.as_ref()),
+            most: kept::most(account.as_ref()),
         }
     }
 
@@ -253,11 +298,7 @@ impl Library {
         if *self.tail.peek() == Tail::Loading {
             self.tail.set(Tail::Failed);
         }
-        let layers = consume_context::<Nav>().layers();
-        if layers
-            .iter()
-            .any(|layer| layer.open && layer.screen == Screen::Library)
-        {
+        if consume_context::<Nav>().is_open(&Screen::Library) {
             let words = consume_context::<Words>();
             consume_context::<Toasts>().complain(words.error(&error));
         }
@@ -274,7 +315,7 @@ impl Library {
         }
         self.tail.set(Tail::Loading);
         let load = self.load.cloned();
-        self.go(async move {
+        self.go_instead(async move {
             let ask = self.ask();
             let from = self.rows.peek().as_ref().map_or(0, Vec::len);
             let page = ask.page(from, ask.size).await;
@@ -299,5 +340,52 @@ impl Library {
 impl Default for Library {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_platform_settings::Settings;
+    use renar_ui_shared::testing::{settle, use_app};
+    use renar_ui_shared::{Change, Nav, Screen};
+
+    use super::Library;
+
+    /// How often the shelf was asked for.
+    fn loads(dom: &VirtualDom) -> u64 {
+        dom.in_scope(ScopeId::APP, || consume_context::<Library>().load.cloned())
+    }
+
+    #[test]
+    fn a_change_elsewhere_loads_the_shelf_once_when_the_reader_returns() {
+        fn app() -> Element {
+            use_app();
+            use_context_provider(Settings::default);
+            use_context_provider(Library::new);
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            consume_context::<Nav>().go(Screen::Stats);
+            let library = consume_context::<Library>();
+            library.heard(Change::Everything);
+            library.heard(Change::Everything);
+        });
+        settle(&mut dom);
+        assert_eq!(loads(&dom), 0, "nobody sees it");
+        for _ in 0..2 {
+            dom.in_scope(ScopeId::APP, || {
+                consume_context::<Nav>().go(Screen::Library);
+                consume_context::<Library>().returned();
+            });
+            settle(&mut dom);
+        }
+        assert_eq!(loads(&dom), 1, "and only if something changed");
+        dom.in_scope(ScopeId::APP, || {
+            consume_context::<Library>().heard(Change::Everything);
+        });
+        assert_eq!(loads(&dom), 2, "an open one at once");
     }
 }

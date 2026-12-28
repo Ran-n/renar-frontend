@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.656749
-+ Revised: 	2026/12/28 04:18:26.750507
++ Revised: 	2026/12/28 05:51:24.058211
 */
 
 //! What a title's page and an episode's page know, and how they keep up with the other screens. What the opener knew is
@@ -18,7 +18,7 @@ use renar_model_api::{
 };
 use renar_model_i18n::Lang;
 use renar_platform_api::{Api, ApiError, TitleRef};
-use renar_ui_shared::{Change, Opening, Toasts, Words, spawn_in, use_changes};
+use renar_ui_shared::{Change, Opening, Toasts, Words, spawn_in, unsent, use_changes};
 use renar_ui_watch::{Here, change, complain, use_here};
 
 use crate::asks::Ask;
@@ -274,7 +274,10 @@ impl Page {
             return;
         }
         self.busy.write().insert(job);
+        // it may read first and write only then: closing the app waits for all of it
+        let held = unsent().hold();
         self.run(async move {
+            let _held = held;
             work.await;
             self.busy.write().remove(&job);
         });

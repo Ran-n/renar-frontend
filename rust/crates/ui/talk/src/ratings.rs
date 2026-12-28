@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.243856
-+ Revised: 	2026/12/25 15:42:57.381778
++ Revised: 	2026/12/28 05:51:22.909611
 */
 
 //! Ratings from 1 to 100: the reader's own on a button, given in a dialog, and the scores others give.
@@ -25,7 +25,7 @@ use renar_ui_watch::HoldButton;
 
 pub use badge::RatingArc;
 pub use dialog::RatingDialog;
-pub(crate) use gauge::{Gauge, use_grade};
+pub(crate) use gauge::{Gauge, number_of, use_grade_from};
 pub use given::{Given, Mine};
 pub use history::RatingHistory;
 pub(crate) use newest::newest_rating;

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.746579
-+ Revised: 	2026/12/27 22:26:22.049991
++ Revised: 	2026/12/28 05:51:20.237840
 */
 
 //! The posters.
@@ -39,6 +39,7 @@ pub fn Shelf() -> Element {
         div {
             class: "library-shelf",
             onscroll: move |event| {
+                library.saw(&event);
                 if is_near_the_end(&event) {
                     library.load_more();
                 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:50:49.216382
-+ Revised: 	2026/12/25 13:50:49.216382
++ Revised: 	2026/12/28 05:51:17.874914
 */
 
 //! What the sign-up screen holds, and sending it.
@@ -10,7 +10,9 @@ use dioxus::prelude::*;
 use renar_model_api::{Registration, RegistrationStatus};
 use renar_platform_api::{Api, ApiError, Credentials};
 use renar_platform_settings::Settings;
-use renar_ui_shared::{Confirming, Nav, Password, Screen, Why, Words, use_words};
+use renar_ui_shared::{
+    Confirming, Nav, Password, Screen, Toasts, Why, Words, outlive_or, use_words,
+};
 
 use crate::account::go_in;
 use crate::confirm::{Target, stamp};
@@ -191,11 +193,19 @@ impl SignUp {
         });
     }
 
+    /// Makes the account; answers who has to confirm an address, if that is needed.
+    async fn register(self, form: Registration) -> Result<Option<Confirming>, ApiError> {
+        let api = consume_context::<Api>();
+        let confirms = self.rules.peek().email_confirmation_enabled;
+        let who = confirms.then(|| just_signed_up(form.clone()));
+        let making = async move { api.register(&form).await.map(|_| who) };
+        let made = outlive_or(making, unheard).await;
+        made.unwrap_or(Err(ApiError::SessionOver))
+    }
+
     async fn send(self, form: Registration) -> Result<(), ApiError> {
         let api = consume_context::<Api>();
-        api.register(&form).await?;
-        if self.rules.peek().email_confirmation_enabled {
-            let who = just_signed_up(form);
+        if let Some(who) = self.register(form.clone()).await? {
             Target::new(&who).sent(&consume_context::<Settings>()); // making the account sent its code
             consume_context::<Nav>().replace(Screen::ConfirmEmail(Box::new(who)));
             return Ok(());
@@ -209,6 +219,20 @@ impl SignUp {
     }
 }
 
+/// The reader went back to signing in before the server answered: the account is there all the same.
+fn unheard(made: Result<Option<Confirming>, ApiError>) {
+    let (words, toasts) = (consume_context::<Words>(), consume_context::<Toasts>());
+    match made {
+        Ok(who) => {
+            if let Some(who) = who {
+                Target::new(&who).sent(&consume_context::<Settings>());
+            }
+            toasts.say(words.tr("Your account has been created. You can log in now."));
+        }
+        Err(error) => toasts.complain(words.error(&error)),
+    }
+}
+
 fn just_signed_up(form: Registration) -> Confirming {
     Confirming {
         why: Why::SignedUp,
@@ -217,5 +241,37 @@ fn just_signed_up(form: Registration) -> Confirming {
         email: stamp::normal(&form.email),
         pending: None,
         days_left: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_platform_api::ApiError;
+    use renar_platform_settings::Settings;
+    use renar_ui_shared::testing::use_app;
+    use renar_ui_shared::{Confirming, Toasts};
+
+    use super::unheard;
+
+    fn said(made: Result<Option<Confirming>, ApiError>) -> Option<String> {
+        fn app() -> Element {
+            use_app();
+            use_context_provider(Settings::default);
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            unheard(made);
+            consume_context::<Toasts>().now()
+        })
+    }
+
+    #[test]
+    fn an_account_made_after_going_back_is_told() {
+        let made = said(Ok(None)).expect("a word");
+        assert!(made.starts_with("Your account has been created"));
+        assert!(said(Err(ApiError::Malformed)).is_some_and(|word| word != made));
     }
 }

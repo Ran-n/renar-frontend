@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.993032
-+ Revised: 	2026/12/27 23:57:19.779812
++ Revised: 	2026/12/28 05:51:17.431394
 */
 
 //! Correcting an address that was never confirmed.
@@ -11,6 +11,7 @@ use renar_platform_api::{Api, ApiError, Credentials};
 use renar_ui_shared::{Dialog, Field, Holds, Problem, Toasts, Words, use_words};
 
 use super::actions::Flow;
+use super::left::Left;
 use crate::account::{amend, ended};
 use crate::typed::{self, address};
 
@@ -44,10 +45,10 @@ impl Edit {
             return;
         }
         self.busy.set(true);
-        spawn(async move {
-            let answer = self
-                .send(&email, Some(code.as_str()).filter(|code| !code.is_empty()))
-                .await;
+        let sending = self.send(email, Some(code).filter(|code| !code.is_empty()));
+        // the dialog may close before the answer, which is the screen's
+        self.flow.run(async move {
+            let answer = self.flow.lasting(sending, Left::corrected).await;
             self.busy.set(false);
             match answer {
                 Ok(email) => self.saved(&email),
@@ -56,19 +57,25 @@ impl Edit {
         });
     }
 
-    async fn send(self, email: &str, code: Option<&str>) -> Result<String, ApiError> {
-        let api = consume_context::<Api>();
-        let answer = match self.flow.login() {
-            None => api.correct_email(email).await?,
-            Some((username, password)) => {
-                let who = Credentials {
-                    username: &username,
-                    password: &password,
-                };
-                api.correct_email_of(who, email, code).await?
-            }
-        };
-        Ok(answer.email)
+    fn send(
+        self,
+        email: String,
+        code: Option<String>,
+    ) -> impl Future<Output = Result<String, ApiError>> + use<> {
+        let (api, login) = (consume_context::<Api>(), self.flow.login());
+        async move {
+            let answer = match login {
+                None => api.correct_email(&email).await?,
+                Some((username, password)) => {
+                    let who = Credentials {
+                        username: &username,
+                        password: &password,
+                    };
+                    api.correct_email_of(who, &email, code.as_deref()).await?
+                }
+            };
+            Ok(answer.email)
+        }
     }
 
     fn saved(mut self, email: &str) {
@@ -90,9 +97,18 @@ impl Edit {
         if needs_code && !*self.asks_code.peek() {
             self.asks_code.set(true);
             let line = "This account has an authenticator: enter its code too.";
-            self.problem.set(self.words.tr(line).to_owned());
+            self.complain(self.words.tr(line).to_owned());
         } else {
-            self.problem.set(self.words.error(error));
+            self.complain(self.words.error(error));
+        }
+    }
+
+    /// Says what is wrong where the reader is: in the dialog, or on the screen once it is closed.
+    fn complain(mut self, problem: String) {
+        if *self.flow.editing.peek() {
+            self.problem.set(problem);
+        } else {
+            consume_context::<Toasts>().complain(problem);
         }
     }
 }
@@ -106,8 +122,8 @@ pub(super) fn EditEmail(flow: Flow) -> Element {
         email: use_signal(|| flow.target.peek().email.clone()),
         code: use_signal(String::new),
         asks_code: flow.asks_code,
-        busy: use_signal(|| false),
-        problem: use_signal(String::new),
+        busy: flow.correcting,
+        problem: flow.not_corrected,
         words,
     };
     let mut editing = flow.editing;

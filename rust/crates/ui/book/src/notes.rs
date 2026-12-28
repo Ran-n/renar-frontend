@@ -1,15 +1,15 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.245327
-+ Revised: 	2026/12/25 10:20:09.078406
++ Revised: 	2026/12/28 05:51:17.963558
 */
 
-//! The reader's own notes on the book, kept when the cursor leaves them or the page is left.
+//! The reader's own notes on the book, kept when the cursor leaves them, the page is left or the app closes.
 
 use dioxus::prelude::*;
 use renar_model_api::{Entry, EntryChange};
 use renar_platform_api::ApiError;
-use renar_ui_shared::use_words;
+use renar_ui_shared::{use_unsent, use_words};
 use renar_ui_watch::complain;
 
 use crate::saves::{After, use_leaving, use_saves};
@@ -52,7 +52,7 @@ pub fn Notes(book: Book) -> Element {
             typed.follow(&stored(entry));
         }
     });
-    let save = move |_: FocusEvent| {
+    let save = move || {
         let after = After {
             saved: || {},
             failed: move |error: &ApiError| {
@@ -62,6 +62,7 @@ pub fn Notes(book: Book) -> Element {
         };
         saves.choose(typed.hand_over(), change, after);
     };
+    use_unsent(move |()| save());
     use_leaving(&saves, move || typed.left(), change);
     let start = typed.start();
     rsx! {
@@ -71,7 +72,7 @@ pub fn Notes(book: Book) -> Element {
                 textarea {
                     key: "{start.round}", rows: "{lines(&typed.text())}", maxlength: "{LONGEST}",
                     initial_value: start.text.clone(), oninput: move |event| typed.edited(event.value()),
-                    onblur: save,
+                    onblur: move |_| save(),
                 }
             }
         }

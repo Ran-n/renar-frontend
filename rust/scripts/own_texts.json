@@ -586,5 +586,12 @@
     "pt-BR": "O Renar desenha as telas com o Microsoft Edge WebView2, que este computador não tem. Clique em OK para abrir a página de download da Microsoft, instale-o e abra o Renar de novo.",
     "es": "Renar dibuja sus pantallas con Microsoft Edge WebView2, que este ordenador no tiene. Pulsa Aceptar para abrir la página de descarga de Microsoft, instálalo y vuelve a abrir Renar.",
     "eo": "Renar montras siajn ekranojn per Microsoft Edge WebView2, kiun ĉi tiu komputilo ne havas. Premu OK por malfermi la elŝutpaĝon de Microsoft, instalu ĝin kaj malfermu Renar denove."
+  },
+  "Your account has been created. You can log in now.": {
+    "gl": "A túa conta está creada. Xa podes iniciar sesión.",
+    "pt": "A tua conta foi criada. Já podes iniciar sessão.",
+    "pt-BR": "Sua conta foi criada. Você já pode entrar.",
+    "es": "Tu cuenta está creada. Ya puedes iniciar sesión.",
+    "eo": "Via konto estas kreita. Vi jam povas ensaluti."
   }
 }

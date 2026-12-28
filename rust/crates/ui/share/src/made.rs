@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.471398
-+ Revised: 	2026/12/27 15:55:39.828455
++ Revised: 	2026/12/28 05:51:21.154997
 */
 
 //! What the sheet is about to send, made again with every choice: the title's name is looked up, the card drawn off
@@ -22,7 +22,7 @@ use renar_ui_shared::{Toasts, Words};
 use crate::asked::{Asked, Card, words_of};
 use crate::choices::{Choices, Picture};
 use crate::grades::SeriesGrades;
-use crate::send::{art, complain};
+use crate::send::{Paths, complain, fetch_backdrop, picture};
 
 /// Which of its names the title goes by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,42 +67,133 @@ impl Picks {
     }
 }
 
+/// What came of making it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Outcome {
+    Made(Rc<Ready>),
+    /// The reader has been told.
+    Failed,
+}
+
 /// What the last choices made, and the choices of now.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Made {
-    last: Resource<Option<(For, Rc<Ready>)>>,
+    /// `None` while something it needs is on its way.
+    last: Resource<Option<(For, Outcome)>>,
     picks: Picks,
 }
 
 impl Made {
     /// What to send, or `None` while the picture of a choice just made is still being drawn.
     pub fn ready(self) -> Option<Rc<Ready>> {
+        match self.outcome()? {
+            Outcome::Made(ready) => Some(ready),
+            Outcome::Failed => None,
+        }
+    }
+
+    /// Whether it is still being made, or what it needs is on its way.
+    pub fn is_waiting(self) -> bool {
+        self.outcome().is_none()
+    }
+
+    fn outcome(self) -> Option<Outcome> {
         let now = self.picks.now();
         let last = self.last.read();
-        let (made_for, ready) = last.as_ref()?.as_ref()?;
-        (*made_for == now).then(|| ready.clone())
+        let (made_for, outcome) = last.as_ref()?.as_ref()?;
+        (*made_for == now).then(|| outcome.clone())
     }
 }
 
 /// Makes what `asked` sends for the choices as they are, and again when they change.
 pub fn use_made(asked: &Rc<Asked>, picks: Picks) -> Made {
-    let paths = asked.about.paths.clone();
-    let art = use_resource(move || {
-        let paths = paths.clone();
-        async move { Rc::new(art(paths).await) }
-    });
+    let fetched = use_pictures(&asked.about.paths, picks);
     let grades = use_grades(asked, picks);
     let asked = asked.clone();
     let last = use_resource(move || {
         let (asked, wanted) = (asked.clone(), picks.now());
-        let (art, grades) = (art.read().clone(), grades.read().clone());
+        let (art, grades) = (fetched.art(wanted.0.picture), grades.read().clone());
         async move {
             let card = picked_card(&asked, wanted, grades.as_deref())?;
-            let ready = make((&asked, card), wanted, art?, picks.name).await?;
-            Some((wanted, Rc::new(ready)))
+            let ready = make((&asked, card), wanted, art?, picks.name).await;
+            let outcome = ready.map_or(Outcome::Failed, |ready| Outcome::Made(Rc::new(ready)));
+            Some((wanted, outcome))
         }
     });
     Made { last, picks }
+}
+
+/// The file of a picture that was asked for, unless it couldn't be had.
+#[derive(Clone, Default)]
+struct Came(Option<Vec<u8>>);
+
+/// A picture; `None` until it has come.
+type Fetched = Signal<Option<Came>>;
+
+/// The pictures a card is drawn with, each fetched the first time a choice needs it: a backdrop is large, and most
+/// cards go without.
+#[derive(Clone, Copy)]
+struct Pictures {
+    poster: Fetched,
+    backdrop: Fetched,
+}
+
+const fn needs_poster(picture: Picture) -> bool {
+    !matches!(picture, Picture::Without)
+}
+
+const fn needs_backdrop(picture: Picture) -> bool {
+    matches!(picture, Picture::Header | Picture::Grades)
+}
+
+fn use_pictures(paths: &Paths, picks: Picks) -> Pictures {
+    let (poster, backdrop) = (paths.poster.clone(), paths.backdrop.clone());
+    let shown = move || (picks.choices)().picture;
+    Pictures {
+        poster: use_fetched(
+            move || needs_poster(shown()),
+            move || picture(poster.clone()),
+        ),
+        backdrop: use_fetched(
+            move || needs_backdrop(shown()),
+            move || fetch_backdrop(backdrop.clone()),
+        ),
+    }
+}
+
+/// What `fetch` answers, asked the first time it is `needed`.
+fn use_fetched<F: Future<Output = Option<Vec<u8>>> + 'static>(
+    needed: impl Fn() -> bool + 'static,
+    fetch: impl Fn() -> F + 'static,
+) -> Fetched {
+    let mut came = use_signal(|| None);
+    let needed = use_memo(needed);
+    use_resource(move || {
+        let fetching = (needed() && came.peek().is_none()).then(&fetch);
+        async move {
+            if let Some(fetching) = fetching {
+                came.set(Some(Came(fetching.await)));
+            }
+        }
+    });
+    came
+}
+
+impl Pictures {
+    /// The ones a card with `picture` is drawn with; `None` while one is on its way. The caller runs again when it came.
+    fn art(self, picture: Picture) -> Option<Art> {
+        let of = |needed: bool, came: Fetched| {
+            if needed {
+                came()
+            } else {
+                Some(Came::default())
+            }
+        };
+        Some(Art {
+            poster: of(needs_poster(picture), self.poster)?.0,
+            backdrop: of(needs_backdrop(picture), self.backdrop)?.0,
+        })
+    }
 }
 
 /// The series' grades, loaded the first time their grid is picked. When they can't be had the reader is told, and the
@@ -148,7 +239,7 @@ fn picked_card(
 async fn make(
     (asked, card): (&Asked, Card),
     (choices, which, _): For,
-    art: Rc<Art>,
+    art: Art,
     mut name: Signal<Name>,
 ) -> Option<Ready> {
     let kind = card.kind();
@@ -159,21 +250,14 @@ async fn make(
     let linked = asked.about.title_id.filter(|_| choices.link);
     let card = card.ready(called, linked.map(address));
     let text = linked.map(|id| words_of(&card, id));
-    let art = match choices.picture {
-        Picture::Without => {
-            return Some(Ready {
-                kind,
-                picture: None,
-                preview: None,
-                text,
-            });
-        }
-        Picture::Poster => Art {
-            backdrop: None,
-            poster: art.poster.clone(),
-        },
-        Picture::Header | Picture::Grades => Art::clone(&art),
-    };
+    if choices.picture == Picture::Without {
+        return Some(Ready {
+            kind,
+            picture: None,
+            preview: None,
+            text,
+        });
+    }
     let (picture, preview) = drawn(card, art).await?;
     Some(Ready {
         kind,
@@ -221,4 +305,40 @@ async fn drawn(card: Card, art: Art) -> Option<(Vec<u8>, String)> {
     tracing::warn!(error = failure, "a share card couldn't be drawn");
     complain("Could not create share image");
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+
+    use super::{Came, Pictures};
+    use crate::choices::Picture;
+
+    #[test]
+    fn a_choice_waits_only_for_the_pictures_it_shows() {
+        fn app() -> Element {
+            rsx! {}
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        dom.in_scope(ScopeId::APP, || {
+            let mut pictures = Pictures {
+                poster: Signal::new(None),
+                backdrop: Signal::new(None),
+            };
+            let waits = |pictures: Pictures| {
+                Picture::ALL.map(|picture| (picture, pictures.art(picture).is_none()))
+            };
+            for (picture, waits) in waits(pictures) {
+                assert_eq!(waits, picture != Picture::Without, "{picture:?}");
+            }
+            pictures.poster.set(Some(Came(Some(vec![1]))));
+            for (picture, waits) in waits(pictures) {
+                let is_large = matches!(picture, Picture::Header | Picture::Grades);
+                assert_eq!(waits, is_large, "{picture:?}");
+            }
+            pictures.backdrop.set(Some(Came(None))); // it couldn't be had: a stand-in is drawn
+            assert!(waits(pictures).iter().all(|(_, waits)| !waits));
+        });
+    }
 }

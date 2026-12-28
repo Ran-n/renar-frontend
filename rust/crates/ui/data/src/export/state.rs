@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:27.897382
-+ Revised: 	2026/12/25 02:50:27.897382
++ Revised: 	2026/12/28 05:51:18.532756
 */
 
 //! How far the copy is, and what the screen makes of it.
@@ -42,6 +42,8 @@ pub enum Action {
     Request,
     /// Asks for it again, after it failed.
     Retry,
+    /// Asks how far it is: the server couldn't be reached.
+    Look,
     /// Downloads it.
     Download,
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/28 05:36:12.062823
++ Revised: 	2026/12/28 06:06:53.125525
 */
 
 //! The one client every request goes through: its session, its retries, and what the last writes were.
@@ -30,8 +30,6 @@ const RETRIES: [Duration; 2] = [Duration::from_millis(500), Duration::from_milli
 const QUIET: Duration = Duration::from_secs(15);
 /// The longest an ordinary answer may take, however steadily it comes; a file has a time of its own.
 const WHOLE: Duration = Duration::from_mins(2);
-/// How often an app that waits to close looks whether everything is saved.
-const LOOK: Duration = Duration::from_millis(50);
 /// Minutes east of UTC on the reader's clock, which decides the day a watch counts for.
 const CLOCK: &str = "x-utc-offset";
 
@@ -135,22 +133,6 @@ impl Api {
     #[must_use]
     pub fn writes_under_way(&self) -> u32 {
         self.memory().writes()
-    }
-
-    /// Waits for the writes under way to end, at most `limit`: then the app may close without losing them.
-    pub async fn finish_writes(&self, limit: Duration) {
-        let ending = async {
-            while self.writes_under_way() > 0 {
-                tokio::time::sleep(LOOK).await;
-            }
-        };
-        if tokio::time::timeout(limit, ending).await.is_err() {
-            let writes = self.writes_under_way();
-            tracing::warn!(
-                writes,
-                "closing without waiting longer for what is being saved"
-            );
-        }
     }
 
     /// A number that grows with each write that moves what Home and the stats show: they are read again when it did.

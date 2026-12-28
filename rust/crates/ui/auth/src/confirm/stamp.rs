@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.195678
-+ Revised: 	2026/12/25 02:17:08.195678
++ Revised: 	2026/12/28 05:51:17.601004
 */
 
 //! When the last code went out, and to whom: what lets the screen take up a code sent from another screen or by an
@@ -13,7 +13,7 @@ use renar_platform_settings::Settings;
 use renar_platform_vault::Secret;
 
 /// Seconds since 1970, a whole number (Flet's had a fraction under another name).
-const SENT_AT: &str = "renar.confirm_code_sent";
+pub(super) const SENT_AT: &str = "renar.confirm_code_sent";
 const OWNERS: Secret = Secret("confirm-code");
 /// Between the owners of one code: no address or username has a line break.
 const BETWEEN: char = '\n';
@@ -70,6 +70,9 @@ pub fn last(settings: &Settings) -> Option<Stamp> {
 
 /// Remembers that a code was sent just now, for this run and the next.
 pub(super) fn save(settings: &Settings, stamp: &Stamp) {
+    if cfg!(test) {
+        return settings.set(SENT_AT, &stamp.at); // the store is this computer's own
+    }
     if let Err(error) = OWNERS.save(&stamp.owners) {
         tracing::warn!(%error, "could not save whom the code went to: the next start asks for a new one");
         return;

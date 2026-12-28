@@ -1,15 +1,16 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.701841
-+ Revised: 	2026/12/25 02:50:29.701841
++ Revised: 	2026/12/28 05:51:19.183902
 */
 
 //! The page typed in a book card's field.
 
 use dioxus::prelude::*;
 use renar_model_api::Entry;
+use renar_ui_shared::unsent;
 
-use super::{Reading, tell};
+use super::Reading;
 use crate::session::is_over;
 use crate::wording::books::typed_page;
 
@@ -20,7 +21,9 @@ impl Reading {
             return;
         }
         self.sending.set(true);
+        let held = unsent().hold();
         self.run(async move {
+            let _held = held;
             self.send_typed().await;
             self.sending.set(false);
         });
@@ -50,7 +53,6 @@ impl Reading {
             if typed == Some(sent) || typed == Some(entry.pages_read) {
                 self.repaint();
             }
-            tell(entry);
         }
     }
 

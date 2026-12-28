@@ -1,22 +1,41 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.263950
-+ Revised: 	2026/12/25 02:50:45.263950
++ Revised: 	2026/12/28 05:51:23.497229
 */
 
-//! The theme being built.
+//! The theme being built. What isn't saved is there again when its screen is opened the next time.
 
 use std::collections::BTreeMap;
 
 use dioxus::prelude::*;
 use renar_model_theme::{Custom, Hex, Mode};
 use renar_platform_settings::Settings;
-use renar_ui_shared::{Nav, Theme, Toasts, Words, use_words};
+use renar_ui_shared::{Account, Nav, Theme, Toasts, Words, half_done, use_half_done, use_words};
 
 use crate::store::{apply, keep};
 
 /// The colour a new theme starts from.
 const SEED: &str = "#7fbbb3";
+
+/// Whose unsaved theme it is, and which; `None` for a new one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Which {
+    reader: Option<i64>,
+    theme: Option<i64>,
+}
+
+impl Which {
+    fn of(theme: Option<i64>) -> Self {
+        let reader = consume_context::<Account>().now().map(|user| user.id);
+        Self { reader, theme }
+    }
+}
+
+/// The theme numbered `theme` is gone, and what was half done of it: its number may be given to another.
+pub fn forget(theme: i64) {
+    half_done::<Which, Custom>().forget(&Which::of(Some(theme)));
+}
 
 /// Every part of it.
 #[derive(Clone, Copy, PartialEq)]
@@ -41,17 +60,21 @@ pub struct Draft {
 
 /// Starts from `edited`, or from nothing.
 pub fn use_draft(edited: Option<Custom>) -> Draft {
-    let start = use_hook(|| {
-        edited.unwrap_or_else(|| Custom {
-            id: None,
-            name: String::new(),
-            mode: Mode::Dark,
-            seed_color: SEED.to_owned(),
-            theme_colors: BTreeMap::new(),
-            accents: BTreeMap::new(),
-        })
+    let which = use_hook(|| Which::of(edited.as_ref().and_then(|theme| theme.id)));
+    let original = edited.unwrap_or_else(|| Custom {
+        id: None,
+        name: String::new(),
+        mode: Mode::Dark,
+        seed_color: SEED.to_owned(),
+        theme_colors: BTreeMap::new(),
+        accents: BTreeMap::new(),
     });
-    Draft {
+    let original = Custom {
+        name: original.name.trim().to_owned(), // as it is saved
+        ..original
+    };
+    let start = use_hook(|| half_done().get(&which).unwrap_or_else(|| original.clone()));
+    let draft = Draft {
         id: use_signal(|| start.id),
         name: use_signal(|| start.name.clone()),
         mode: use_signal(|| start.mode),
@@ -61,7 +84,9 @@ pub fn use_draft(edited: Option<Custom>) -> Draft {
         unnamed: use_signal(|| false),
         saved: use_signal(|| false),
         words: use_words(),
-    }
+    };
+    use_half_done(which, original, move || draft.theme());
+    draft
 }
 
 /// Sets or, with none, takes away the colour called `name`.
@@ -110,6 +135,7 @@ impl Draft {
             }
         };
         self.saved.set(true);
+        half_done::<Which, Custom>().forget(&Which::of(*self.id.peek()));
         toasts.say(self.words.tr("Theme saved"));
         if is_in_use(&consume_context::<Signal<Theme>>().peek(), &theme) {
             apply(Theme::Custom(Box::new(theme)));

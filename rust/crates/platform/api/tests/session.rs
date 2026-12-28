@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.265955
-+ Revised: 	2026/12/28 05:36:12.558456
++ Revised: 	2026/12/28 06:06:53.159653
 */
 
 //! Whose answer it is: retries, sessions that end or change under a request, and the server's news.
@@ -323,20 +323,19 @@ async fn a_return_makes_what_failed_worth_asking_for_again() {
 }
 
 #[tokio::test]
-async fn closing_waits_for_a_write_but_not_forever() {
+async fn a_write_is_counted_until_it_is_answered() {
     let server = MockServer::start().await;
     Mock::given(method("DELETE"))
         .respond_with(ResponseTemplate::new(204).set_delay(Duration::from_millis(400)))
         .mount(&server)
         .await;
     let api = Api::at(&server.uri(), Some("token"));
-    let closing = async {
+    let before = api.writes_under_way();
+    let meanwhile = async {
         tokio::time::sleep(Duration::from_millis(100)).await;
-        api.finish_writes(Duration::from_millis(100)).await;
-        let given_up = api.writes_under_way();
-        api.finish_writes(Duration::from_secs(10)).await;
-        (given_up, api.writes_under_way())
+        api.writes_under_way()
     };
-    let (removed, left) = futures_util::future::join(api.remove_entry(7), closing).await;
-    assert_eq!((removed, left), (Ok(()), (1, 0)));
+    let (removed, during) = futures_util::future::join(api.remove_entry(7), meanwhile).await;
+    assert_eq!(removed, Ok(()));
+    assert_eq!((before, during, api.writes_under_way()), (0, 1, 0));
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.908498
-+ Revised: 	2026/12/27 23:47:05.787877
++ Revised: 	2026/12/28 05:51:22.757580
 */
 
 //! One discussion on screen: what is loaded of it, and what the reader does to it.
@@ -141,9 +141,9 @@ impl Talk {
         );
     }
 
-    /// The server has the reader's `mark` on the comment `id`.
-    pub fn mark(self, id: i64, mark: Mark) {
-        self.edit(id, |row| Tally::from(&*row).after(mark).put_on_comment(row));
+    /// The server has `mine` as the reader's reaction to the comment `id`.
+    pub fn mark(self, id: i64, mine: Option<Mark>) {
+        self.edit(id, |row| Tally::from(&*row).with(mine).put_on_comment(row));
     }
 
     /// The server knows whether the reader reported the comment `id`.

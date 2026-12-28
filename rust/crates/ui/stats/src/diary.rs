@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:42.132215
-+ Revised: 	2026/12/27 16:14:53.206207
++ Revised: 	2026/12/28 05:51:22.297491
 */
 
 //! The diary: everything the reader watched, the newest first, day by day.
@@ -16,7 +16,7 @@ use dioxus::prelude::*;
 use renar_ui_shared::{Screen, use_words};
 use renar_ui_watch::{day_text, use_here};
 
-use crate::fresh::use_fresh;
+use crate::fresh::use_fresh_list;
 use crate::pieces::Page;
 use crate::{Loaded, Scroll, Tail, use_list};
 use days::openings;
@@ -33,7 +33,7 @@ pub fn DiaryScreen() -> Element {
     let _here = use_here();
     let mut filter = use_signal(restore);
     let list = use_list(Watches(filter));
-    use_fresh(Screen::Diary, move || list.refresh());
+    use_fresh_list(Screen::Diary, list);
     let change = move |new: Filter| {
         if new != *filter.peek() {
             filter.set(new);

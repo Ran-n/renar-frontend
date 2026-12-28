@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:33.171088
-+ Revised: 	2026/12/25 02:50:33.171088
++ Revised: 	2026/12/28 05:51:20.843713
 */
 
 //! A picture the reader picked: its size as it is shown, turned upright, and the part of it they keep.
@@ -10,6 +10,7 @@
 //! with such a note is turned here first; any other goes as it is.
 
 use std::io::Cursor;
+use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -29,54 +30,40 @@ pub struct Photo {
     pub bytes: Vec<u8>,
     /// Its width and height, unless it can't be read: the server then says whether it takes it.
     pub size: Option<(f64, f64)>,
-    kind: &'static str,
+    /// It as the address of an image, whose last part is what the server takes: a large one takes a while to write.
+    address: Arc<str>,
 }
 
+/// Before the file in an address.
+const START: &str = ";base64,";
+
+/// A picture upright: its file, its size and its kind.
+type Upright = (Vec<u8>, Option<(f64, f64)>, &'static str);
+
 impl Photo {
-    /// The picture in `bytes`, upright. It may read the whole picture, which takes a while.
+    /// The picture in `bytes`, upright. It takes a while, so it is no work for the screen's thread.
     #[must_use]
     pub fn read(bytes: Vec<u8>) -> Self {
-        let Some((format, size, turn)) = header(&bytes) else {
-            return Self {
-                bytes,
-                size: None,
-                kind: "image/*",
-            };
-        };
-        if format != ImageFormat::Jpeg || turn == Orientation::NoTransforms {
-            return Self {
-                bytes,
-                size: Some(size),
-                kind: format.to_mime_type(),
-            };
-        }
-        match turned(&bytes) {
-            Ok((bytes, size)) => Self {
-                bytes,
-                size: Some(size),
-                kind: "image/jpeg",
-            },
-            Err(error) => {
-                tracing::warn!(%error, "a photo couldn't be turned upright");
-                Self {
-                    bytes,
-                    size: None,
-                    kind: "image/jpeg",
-                }
-            }
+        let (bytes, size, kind) = upright(bytes);
+        let address = format!("data:{kind}{START}{}", STANDARD.encode(&bytes)).into();
+        Self {
+            bytes,
+            size,
+            address,
         }
     }
 
     /// The file as the server takes it.
     #[must_use]
     pub fn base64(&self) -> String {
-        STANDARD.encode(&self.bytes)
+        let file = self.address.split_once(START);
+        file.map_or_else(String::new, |(_, file)| file.to_owned())
     }
 
     /// The file as the page shows it.
     #[must_use]
-    pub fn address(&self) -> String {
-        format!("data:{};base64,{}", self.kind, self.base64())
+    pub fn address(&self) -> Arc<str> {
+        self.address.clone()
     }
 
     /// How it covers a frame of `width` by `height`, or `None` when nothing of it hangs over, or its size is unknown.
@@ -85,6 +72,22 @@ impl Photo {
         let cover = Cover::new(self.size?, (width, height));
         let (x, y) = cover.spare();
         (x >= NOTHING || y >= NOTHING).then_some(cover)
+    }
+}
+
+fn upright(bytes: Vec<u8>) -> Upright {
+    let Some((format, size, turn)) = header(&bytes) else {
+        return (bytes, None, "image/*");
+    };
+    if format != ImageFormat::Jpeg || turn == Orientation::NoTransforms {
+        return (bytes, Some(size), format.to_mime_type());
+    }
+    match turned(&bytes) {
+        Ok((bytes, size)) => (bytes, Some(size), "image/jpeg"),
+        Err(error) => {
+            tracing::warn!(%error, "a photo couldn't be turned upright");
+            (bytes, None, "image/jpeg")
+        }
     }
 }
 
@@ -158,6 +161,7 @@ impl Cover {
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
+    use std::sync::Arc;
 
     use image::{DynamicImage, ImageFormat, RgbImage};
 
@@ -192,6 +196,15 @@ mod tests {
             Some((20.0, 40.0)),
             "the note is gone"
         );
+    }
+
+    #[test]
+    fn the_server_and_the_page_get_the_same_file() {
+        let photo = Photo::read(b"no picture".to_vec());
+        assert_eq!(photo.base64(), "bm8gcGljdHVyZQ==");
+        assert_eq!(&*photo.address(), "data:image/*;base64,bm8gcGljdHVyZQ==");
+        // both are written when it is read, off the screen's thread
+        assert!(Arc::ptr_eq(&photo.address(), &photo.clone().address()));
     }
 
     #[test]

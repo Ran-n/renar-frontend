@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.203530
-+ Revised: 	2026/12/25 02:50:43.203530
++ Revised: 	2026/12/28 05:51:22.665882
 */
 
 //! How a list that comes by the page is drawn.
@@ -37,6 +37,7 @@ pub fn Scroll<S: Source>(list: List<S>, children: Element) -> Element {
         main {
             class: "page stats-page",
             onscroll: move |event| {
+                list.saw(&event);
                 let top = event.scroll_top();
                 if top + f64::from(event.client_height()) + PRELOAD > f64::from(event.scroll_height()) {
                     list.load_more();

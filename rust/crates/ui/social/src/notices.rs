@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:35.396229
-+ Revised: 	2026/12/27 19:43:09.720628
++ Revised: 	2026/12/28 05:51:22.138450
 */
 
 //! The notifications: new episodes, badges and legal notices.
@@ -9,7 +9,7 @@
 use dioxus::prelude::*;
 use renar_model_api::Notification;
 use renar_ui_shared::{Dialog, Icon, IconButton, Screen, Symbol, use_words};
-use renar_ui_stats::{Loaded, Page, Scroll, Tail, use_fresh, use_list};
+use renar_ui_stats::{Loaded, Page, Scroll, Tail, use_fresh_list, use_list};
 use renar_ui_watch::use_here;
 
 use crate::board::{BADGE_EARNED, Board};
@@ -34,11 +34,12 @@ pub fn NotificationsScreen() -> Element {
     let list = use_list(Notices);
     let board = use_hook(|| Board::new(list));
     let mut asking = board.asking;
-    use_fresh(Screen::Notifications, move || list.refresh());
+    use_fresh_list(Screen::Notifications, list);
     let rows = list.rows.read().clone().unwrap_or_default();
     let actions = rsx! {
         IconButton { symbol: Symbol::CheckAll, label: "Mark all read", onclick: move |_| board.read_all() }
-        IconButton { symbol: Symbol::DeleteSweep, label: "Delete all", onclick: move |_| asking.set(true) }
+        IconButton { symbol: Symbol::DeleteSweep, label: "Delete all",
+            disabled: (board.deleting)(), onclick: move |_| asking.set(true) }
     };
     rsx! {
         Page { title: words.tr("Notifications"), actions,
@@ -53,7 +54,7 @@ pub fn NotificationsScreen() -> Element {
                 }
             }
             if asking() {
-                DeleteAll { onclose: move |()| asking.set(false), onconfirm: move |()| board.delete(None) }
+                DeleteAll { busy: (board.deleting)(), onclose: move |()| asking.set(false), onconfirm: move |()| board.delete(None) }
             }
         }
     }
@@ -78,11 +79,13 @@ fn Item(board: Board, notice: Notification) -> Element {
     let title = notice_text::title(&notice, lang);
     let body = notice_text::body(&notice, lang);
     let icon = symbol(&notice.kind);
+    let opening = use_memo(move || (board.opening)() == Some(id));
     let delete = use_callback(move |_: MouseEvent| board.delete(Some(id)));
     rsx! {
         div { class: if read { "social-notice" } else { "social-notice social-unread" },
-            button { class: "social-press", r#type: "button", onclick: move |_| board.open(notice.clone()),
-                Icon { symbol: icon }
+            button { class: "social-press", r#type: "button", aria_busy: opening(),
+                onclick: move |_| board.open(notice.clone()),
+                Icon { symbol: if opening() { Symbol::Hourglass } else { icon } }
                 span { class: "stats-grow",
                     b { {title} }
                     span { {body} }
@@ -98,16 +101,17 @@ fn Item(board: Board, notice: Notification) -> Element {
     }
 }
 
-/// Asks before deleting them all. `onconfirm` runs after `onclose`, and outlives the question.
+/// Asks before deleting them all. `onconfirm` runs after `onclose`, and outlives the question. It waits while another
+/// is being deleted (`busy`).
 #[component]
-fn DeleteAll(onclose: EventHandler, onconfirm: EventHandler) -> Element {
+fn DeleteAll(busy: bool, onclose: EventHandler, onconfirm: EventHandler) -> Element {
     let words = use_words();
     rsx! {
         Dialog {
             title: words.tr("Delete all notifications?"), onclose,
             actions: rsx! {
                 button { class: "text", r#type: "button", onclick: move |_| onclose.call(()), {words.tr("Cancel")} }
-                button { class: "text social-danger", r#type: "button",
+                button { class: "text social-danger", r#type: "button", disabled: busy,
                     onclick: move |_| {
                         onclose.call(());
                         onconfirm.call(());

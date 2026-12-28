@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.682342
-+ Revised: 	2026/12/25 02:17:07.682342
++ Revised: 	2026/12/28 05:51:17.092062
 */
 
 //! The authenticator's part of signing in, after a right password: its code, or setting one up for an account that must
@@ -10,7 +10,7 @@
 use dioxus::prelude::*;
 use renar_platform_api::{Api, ApiError, Challenge};
 use renar_ui_shared::{
-    Account, Field, Holds, IconButton, MARK, Nav, Problem, Symbol, Words, use_words,
+    Account, Field, Holds, IconButton, MARK, Nav, Problem, Symbol, Words, use_unsent, use_words,
 };
 
 use crate::account::{ended, go_in};
@@ -89,14 +89,22 @@ impl Entry {
 }
 
 /// Leaving half way leaves nobody signed in, though the server may have started the session already: the next start
-/// would open an account whose recovery codes were never saved.
-fn use_no_half_session() {
+/// would open an account whose recovery codes were never saved. The same when the app closes while they are shown.
+fn use_no_half_session(entry: Entry) {
     let (api, account) = (use_context::<Api>(), use_context::<Account>());
-    use_drop(move || {
+    let leave = move || {
         if api.has_session() && account.now().is_none() {
             api.sign_out();
         }
+    };
+    let closing = leave.clone();
+    use_unsent(move |()| {
+        let shows_codes = entry.challenge.peek().must_set_up && !*entry.busy.peek();
+        if shows_codes {
+            closing();
+        }
     });
+    use_drop(leave);
 }
 
 /// Asks for the authenticator's code, or sets one up when `challenge` says that the account must have it.
@@ -106,7 +114,7 @@ pub fn AuthenticatorScreen(challenge: Challenge) -> Element {
     let nav = use_context::<Nav>();
     let must_set_up = challenge.must_set_up;
     let entry = use_entry(challenge.clone());
-    use_no_half_session();
+    use_no_half_session(entry);
     rsx! {
         main { class: "screen signed-out auth-long", div { class: "form",
             div { class: "auth-mark", dangerous_inner_html: MARK }

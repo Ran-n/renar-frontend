@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:33.221735
-+ Revised: 	2026/12/25 02:50:33.221735
++ Revised: 	2026/12/28 05:51:20.965627
 */
 
 //! Choosing which part of a picture shows, by dragging it inside its frame. The page moves it by itself; the app only
@@ -130,7 +130,7 @@ fn Position(
             },
             p { class: "dim", {behind.line(words)} }
             div { class: "profile-frame", style: "width: {WIDTH}px; height: {behind.height()}px;",
-                img { id: DRAGGED, src: address, alt: "", draggable: false, style: "width: {width}px; height: {height}px;",
+                img { id: DRAGGED, src: "{address}", alt: "", draggable: false, style: "width: {width}px; height: {height}px;",
                     onmounted: move |_| {
                         document::eval(&drag(cover.spare()));
                     },

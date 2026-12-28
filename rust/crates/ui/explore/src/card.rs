@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.532645
-+ Revised: 	2026/12/27 19:43:09.541318
++ Revised: 	2026/12/28 05:51:18.811883
 */
 
 //! One title: its poster, its name on up to two lines, and a foot with the year, the grade and the button that adds it
@@ -78,7 +78,7 @@ fn Bar(title: i64, kind: Kind) -> Element {
     let explore = use_context::<Explore>();
     let progress = use_memo(move || match explore.owned.mark(title) {
         Mark::Added(held) => held.progress,
-        Mark::Addable | Mark::Adding => None,
+        Mark::Unknown | Mark::Addable | Mark::Adding => None,
     });
     let Some(progress) = progress() else {
         return rsx! {};
@@ -97,6 +97,7 @@ fn LibraryButton(found: Found) -> Element {
     rsx! {
         div { class: "explore-add",
             match mark() {
+                Mark::Unknown => rsx! {},
                 Mark::Addable => rsx! {
                     IconButton {
                         symbol: Symbol::AddCircle, label: "Add to library",

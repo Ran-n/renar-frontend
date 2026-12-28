@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:44.597978
-+ Revised: 	2026/12/25 10:20:10.493590
++ Revised: 	2026/12/28 05:51:23.075822
 */
 
 //! Likes and dislikes, of a comment or a review.
@@ -58,12 +58,11 @@ impl Tally {
         }
     }
 
-    /// The tally once the reader pressed `mark`. The server keeps one per reader, so the press says it all: the same
-    /// one again takes it back, the other one moves it.
+    /// The tally once the server has `mine` as the reader's only reaction, also where a refresh already brought it.
     #[must_use]
-    pub fn after(mut self, mark: Mark) -> Self {
+    pub const fn with(mut self, mine: Option<Mark>) -> Self {
         self.add(self.mine, -1);
-        self.mine = (self.mine != Some(mark)).then_some(mark);
+        self.mine = mine;
         self.add(self.mine, 1);
         self
     }
@@ -83,9 +82,9 @@ impl Tally {
     }
 }
 
-/// The two pills of `post`; `onmark` gets a press once the server has it.
+/// The two pills of `post`; `onmark` gets the reader's reaction once the server has it, `None` when it was taken back.
 #[component]
-pub fn Reactions(post: Post, tally: Tally, onmark: EventHandler<Mark>) -> Element {
+pub fn Reactions(post: Post, tally: Tally, onmark: EventHandler<Option<Mark>>) -> Element {
     let [likes, dislikes] = [Mark::Like, Mark::Dislike].map(|mark| tally.mine == Some(mark));
     rsx! {
         Pill { post, mark: Mark::Like, on: likes, count: tally.likes, onmark }
@@ -103,7 +102,13 @@ const fn look(mark: Mark, tally: Option<Mark>) -> (Symbol, &'static str) {
 }
 
 #[component]
-fn Pill(post: Post, mark: Mark, on: bool, count: i32, onmark: EventHandler<Mark>) -> Element {
+fn Pill(
+    post: Post,
+    mark: Mark,
+    on: bool,
+    count: i32,
+    onmark: EventHandler<Option<Mark>>,
+) -> Element {
     let words = use_words();
     let mut sending = use_signal(|| false);
     let (symbol, label) = look(mark, on.then_some(mark));
@@ -126,7 +131,7 @@ fn Pill(post: Post, mark: Mark, on: bool, count: i32, onmark: EventHandler<Mark>
             let answer = see_through(call).await;
             sending.set(false);
             match answer {
-                Some(Ok(())) => onmark.call(mark),
+                Some(Ok(())) => onmark.call((!on).then_some(mark)),
                 Some(Err(error)) => complain_of_post(&error),
                 None => {}
             }
@@ -158,25 +163,28 @@ mod tests {
     };
 
     #[test]
-    fn the_same_press_twice_changes_nothing() {
+    fn a_reaction_a_refresh_already_brought_counts_once() {
         for mark in [Mark::Like, Mark::Dislike] {
-            assert_eq!(NONE.after(mark).after(mark), NONE);
+            let marked = NONE.with(Some(mark));
+            assert_eq!(marked.with(Some(mark)), marked);
+            assert_eq!(marked.with(None), NONE);
+            assert_eq!(NONE.with(None), NONE);
         }
     }
 
     #[test]
     fn the_other_press_moves_the_reaction() {
-        let liked = NONE.after(Mark::Like);
+        let liked = NONE.with(Some(Mark::Like));
         assert_eq!((liked.likes, liked.dislikes), (4, 1));
-        let moved = liked.after(Mark::Dislike);
+        let moved = liked.with(Some(Mark::Dislike));
         assert_eq!((moved.likes, moved.dislikes), (3, 2));
-        assert_eq!(moved, NONE.after(Mark::Dislike));
+        assert_eq!(moved, NONE.with(Some(Mark::Dislike)));
     }
 
     #[test]
     fn a_comment_keeps_what_was_written_on_it() {
         let mut comment = Comment::default();
-        let tally = Tally::from(&comment).after(Mark::Dislike);
+        let tally = Tally::from(&comment).with(Some(Mark::Dislike));
         tally.put_on_comment(&mut comment);
         assert_eq!(Tally::from(&comment), tally);
         assert!(comment.disliked_by_me && !comment.liked_by_me);

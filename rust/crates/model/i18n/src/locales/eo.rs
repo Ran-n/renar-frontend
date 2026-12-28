@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/27 23:00:16.667687
++ Revised: 	2026/12/28 05:51:16.273501
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -2184,6 +2184,10 @@ pub static EO: &[(&str, &str)] = &[
     (
         "Your account has been created and you can already log in — but you have {days} days to confirm your email. After that you won't be able to log in until you confirm, and an unconfirmed account is deleted after {cleanup_days} days.",
         "Via konto jam estas kreita kaj vi jam povas ensaluti, sed vi havas {days} tagojn por konfirmi vian retpoŝton. Post tio vi ne povos ensaluti ĝis vi konfirmos ĝin, kaj nekonfirmita konto estas forigita post {cleanup_days} tagoj.",
+    ),
+    (
+        "Your account has been created. You can log in now.",
+        "Via konto estas kreita. Vi jam povas ensaluti.",
     ),
     ("Your account is verified", "Via konto estas kontrolita"),
     (

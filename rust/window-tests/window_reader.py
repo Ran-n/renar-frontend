@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:28.928293
-Revised: 2026/12/28 05:34:30.443012
+Revised: 2026/12/28 05:51:24.726600
 
 A reader at the app: presses what is on the open screen by the name it has for everybody, types, and looks. After each
 step the app must still run, its output must tell of nothing broken, its page of no error, and nothing may have been
@@ -28,6 +28,7 @@ _PAGE = Path(__file__).with_name("window_page.js")
 _NAMED = Path(__file__).with_name("window_named.js")
 _PATIENCE_MS = 30_000
 _HOLD_MS = 700
+_SETTLES_MS = 400  # what a wrong swipe would need to change the page
 _SLOW_S = 0.7
 _ANSWERS_S = 5
 _DRAWING_MS = 60_000
@@ -152,6 +153,35 @@ class Reader:
         self.page.mouse.up()
         self.check()
 
+    def _middle(self, text: str) -> tuple[float, float]:
+        what = self.here.get_by_text(text, exact=True).locator("visible=true").first
+        what.scroll_into_view_if_needed()
+        box = what.bounding_box()
+        width = self.page.evaluate("innerWidth")
+        return width / 2, box["y"] + box["height"] / 2
+
+    def drag(self, text: str, by: int) -> None:
+        """Drag the mouse sideways, fast, from the line of `text`."""
+        self.steps.append(f"drag {text}")
+        x, y = self._middle(text)
+        self.page.mouse.move(x, y)
+        self.page.mouse.down()
+        self.page.mouse.move(x + by, y, steps=3)
+        self.page.mouse.up()
+        self.page.wait_for_timeout(_SETTLES_MS)
+        self.check()
+
+    def slide(self, text: str, by: int) -> None:
+        """Slide a finger sideways, fast, from the line of `text`."""
+        self.steps.append(f"slide {text}")
+        x, y = self._middle(text)
+        touch = self.page.context.new_cdp_session(self.page)
+        for kind, at in (("touchStart", x), ("touchMove", x + by / 2), ("touchMove", x + by), ("touchEnd", None)):
+            points = [] if at is None else [{"x": at, "y": y}]
+            touch.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+        touch.detach()
+        self.check()
+
     def choose(self, label: str, option: str) -> None:
         """Pick an option of a list that drops down."""
         named = self.here.locator("label", has=self.page.get_by_text(label, exact=True))
@@ -213,6 +243,10 @@ class Reader:
 
     def sees_screen(self, name: str) -> None:
         wait_until(lambda: self.screen == name, f"the screen {name} (open: {self.screen})")
+
+    def heading(self) -> str:
+        """What the open episode's bar says."""
+        return self.page.locator(".title-series:visible").inner_text()
 
     def sees_button(self, name: str) -> None:
         expect(self.button(name)).to_be_visible(timeout=_PATIENCE_MS)

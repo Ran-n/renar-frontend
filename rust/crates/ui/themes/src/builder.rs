@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.179189
-+ Revised: 	2026/12/25 02:50:45.179189
++ Revised: 	2026/12/28 05:51:23.407233
 */
 
 //! Building a theme: one colour that everything comes from, and any other the reader wants of their own.
@@ -22,6 +22,8 @@ use crate::palette::{Ready, use_palette};
 use crate::store::theme;
 use base::Base;
 use draft::{Draft, use_draft};
+
+pub use draft::forget;
 use extra::{Accents, Roles};
 use preview::Preview;
 

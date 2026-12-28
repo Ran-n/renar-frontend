@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:57:07.845970
-+ Revised: 	2026/12/27 23:00:16.567765
++ Revised: 	2026/12/28 05:51:16.169875
 */
 
 //! The window's size and place, remembered between runs under the Flet app's key. It opens where it was as long as a
@@ -17,6 +17,7 @@ use dioxus::desktop::{WindowCloseBehaviour, use_wry_event_handler, window};
 use dioxus::prelude::*;
 use renar_platform_api::Api;
 use renar_platform_settings::Settings;
+use renar_ui_shared::{Unsent, unsent};
 use serde::{Deserialize, Serialize};
 
 /// The size of the page the first time, a phone's.
@@ -128,9 +129,10 @@ pub fn restore(window: &Window, settings: &Settings) {
 }
 
 /// Saves where the window is each time it has been moved or resized, and when it closes. Closing loses nothing that is
-/// being saved.
+/// being saved, nor what a field or a tap still kept back.
 pub fn use_remembered() {
     let (settings, api) = (use_context::<Settings>(), use_context::<Api>());
+    let unsent = use_hook(unsent);
     let mut waiting: Option<Task> = None;
     use_wry_event_handler(move |event, _| {
         let Event::WindowEvent { event, .. } = event else {
@@ -150,9 +152,11 @@ pub fn use_remembered() {
             WindowEvent::CloseRequested => {
                 remember(&window(), &settings);
                 settings.flush();
-                if api.writes_under_way() > 0 {
+                unsent.send();
+                if unsent.is_waiting(&api) {
                     window().set_close_behavior(WindowCloseBehaviour::WindowHides);
-                    spawn(close_when_saved(api.clone(), settings.clone()));
+                    let unsent = unsent.clone();
+                    spawn(close_when_saved(unsent, api.clone(), settings.clone()));
                 }
             }
             _ => {}
@@ -160,9 +164,9 @@ pub fn use_remembered() {
     });
 }
 
-/// Closes the hidden window for good once the writes under way have ended.
-async fn close_when_saved(api: Api, settings: Settings) {
-    api.finish_writes(LAST_WRITES).await;
+/// Closes the hidden window for good once everything is sent.
+async fn close_when_saved(unsent: Unsent, api: Api, settings: Settings) {
+    unsent.settle(&api, LAST_WRITES).await;
     settings.flush();
     window().set_close_behavior(WindowCloseBehaviour::WindowCloses);
     window().close();

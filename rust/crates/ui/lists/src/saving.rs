@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.148203
-+ Revised: 	2026/12/25 10:20:09.792864
++ Revised: 	2026/12/28 05:51:20.701291
 */
 
 //! Sending what the reader changed, one thing at a time.
@@ -9,7 +9,7 @@
 use dioxus::core::{Runtime, ScopeId, current_scope_id};
 use dioxus::prelude::*;
 use renar_platform_api::ApiError;
-use renar_ui_shared::{Toasts, Words, outlive};
+use renar_ui_shared::{Toasts, Turns, Words, outlive};
 
 /// Sends one change at a time: a press while the last one is on its way does nothing, so nothing is sent twice.
 #[derive(Clone, Copy, PartialEq)]
@@ -64,16 +64,27 @@ impl Saving {
 pub fn told<T: 'static>(
     work: impl Future<Output = Result<T, ApiError>> + 'static,
 ) -> impl Future<Output = Option<T>> {
-    let answer = outlive(async move {
-        work.await
-            .inspect_err(|error| {
-                if !is_over(error) {
-                    consume_context::<Toasts>().complain(consume_context::<Words>().error(error));
-                }
-            })
-            .ok()
-    });
+    let answer = outlive(heard(work));
     async { answer.await.flatten() }
+}
+
+/// As [`told`], after everything asked for in `turns` before it.
+pub fn told_in_turn<T, W>(turns: &Turns, work: W) -> impl Future<Output = Option<T>> + use<T, W>
+where
+    T: 'static,
+    W: Future<Output = Result<T, ApiError>> + 'static,
+{
+    let answer = turns.outlive(heard(work));
+    async { answer.await.flatten() }
+}
+
+async fn heard<T>(work: impl Future<Output = Result<T, ApiError>>) -> Option<T> {
+    let failed = |error: &ApiError| {
+        if !is_over(error) {
+            consume_context::<Toasts>().complain(consume_context::<Words>().error(error));
+        }
+    };
+    work.await.inspect_err(failed).ok()
 }
 
 /// Whether `error` ended the session, or belongs to one that had ended: there is nothing to show then.

@@ -1,10 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.397885
-+ Revised: 	2026/12/25 02:50:46.397885
++ Revised: 	2026/12/28 05:51:23.869282
 */
 
-//! Going to the next episode or the one before, by sliding a finger across the page.
+//! Going to the next episode or the one before, by sliding a finger or a pen across the page. A mouse that is dragged
+//! selects text, and so does a finger in a field.
 
 use std::rc::Rc;
 use std::time::Instant;
@@ -31,6 +32,24 @@ enum Way {
 fn way((x, y): (f64, f64), seconds: f64) -> Option<Way> {
     let is_swipe = x.abs() > SLIP && x.abs() > y.abs() && x.abs() >= FAST * seconds;
     is_swipe.then_some(if x < 0.0 { Way::Next } else { Way::Before })
+}
+
+/// Whether what `pointer` names goes from one episode to another when it slides.
+fn slides(pointer: &str) -> bool {
+    matches!(pointer, "touch" | "pen")
+}
+
+/// Whether a text field or a dialog is at `(x, y)`: sliding there is its own.
+async fn is_in_a_field((x, y): (f64, f64)) -> bool {
+    let own = "input, textarea, select, [contenteditable], .dialog";
+    let look = format!(
+        "const at = document.elementFromPoint({x}, {y}); return Boolean(at && at.closest('{own}'));"
+    );
+    let found = document::eval(&look).join::<bool>().await;
+    found.unwrap_or_else(|error| {
+        tracing::warn!(%error, "couldn't ask what was slid over");
+        false
+    })
 }
 
 /// The number beside `episode` in its season; `None` at the season's end.
@@ -95,14 +114,21 @@ pub fn Swiped(children: Element) -> Element {
     };
     rsx! {
         div { class: "page title-swiped",
-            onpointerdown: move |event| from.set(Some((place(&event), Instant::now()))),
+            onpointerdown: move |event| {
+                let slides = slides(&event.pointer_type());
+                from.set(slides.then(|| (place(&event), Instant::now())));
+            },
             onpointercancel: move |_| from.set(None),
             onpointerup: move |event| {
                 let Some((start, since)) = from.take() else { return };
                 let end = place(&event);
                 let moved = (end.0 - start.0, end.1 - start.1);
                 if let Some(way) = way(moved, since.elapsed().as_secs_f64()) {
-                    page.once(Job::Step, page.step(way));
+                    page.once(Job::Step, async move {
+                        if !is_in_a_field(start).await {
+                            page.step(way).await;
+                        }
+                    });
                 }
             },
             {children}
@@ -116,7 +142,13 @@ mod tests {
 
     use renar_model_api::Episode;
 
-    use super::{Way, beside, way};
+    use super::{Way, beside, slides, way};
+
+    #[test]
+    fn a_mouse_selects_text_and_goes_nowhere() {
+        assert!(slides("touch") && slides("pen"));
+        assert!(!slides("mouse") && !slides(""));
+    }
 
     #[test]
     fn a_fast_drag_to_the_left_goes_on_and_to_the_right_goes_back() {

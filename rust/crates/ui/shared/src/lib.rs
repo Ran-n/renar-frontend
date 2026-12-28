@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/27 23:47:04.099197
++ Revised: 	2026/12/28 05:51:21.632928
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
@@ -12,8 +12,10 @@ mod card;
 mod changes;
 mod confirming;
 mod dialog;
+mod entries;
 mod flags;
 mod form;
+mod half_done;
 mod home_button;
 mod icon;
 mod languages;
@@ -24,12 +26,14 @@ mod picture;
 mod progress;
 mod refill;
 mod removing;
+mod sight;
 mod spoken;
 mod tabs;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod theme;
 mod toast;
+mod unsent;
 mod words;
 
 pub use account::Account;
@@ -38,7 +42,9 @@ pub use card::{Card, Tone};
 pub use changes::{Change, Changes, use_changes};
 pub use confirming::{Confirming, Password, Why};
 pub use dialog::{Dialog, Dialogs, use_dialog_focus};
+pub use entries::write_entry;
 pub use form::{Field, Holds, Loading, Problem, Submit};
+pub use half_done::{HalfDone, forget_half_done, half_done, use_half_done};
 pub use home_button::HomeButton;
 pub use icon::{Icon, IconButton, IdleIcon, Symbol};
 pub use languages::{Flag, PickLanguage};
@@ -49,6 +55,7 @@ pub use picture::{PICTURES, Picture, symbol_of};
 pub use progress::{PageProgress, PosterProgress, use_status_colours};
 pub use refill::refill;
 pub use removing::{AskToRemove, remove_from_library};
+pub use sight::{rows_seen, rows_wanted};
 pub use spoken::{
     device_languages, pick_language, saved_language, speak_like_the_account, use_marked_page,
     use_the_region_s_portuguese,
@@ -56,6 +63,7 @@ pub use spoken::{
 pub use tabs::{TABS, TabBar};
 pub use theme::{Theme, painted, painted_as_the_system};
 pub use toast::{ToastLayer, Toasts};
+pub use unsent::{Held, Unsent, unsent, use_unsent};
 pub use words::{Words, use_words};
 
 /// The one stylesheet, put into the page before its first frame.

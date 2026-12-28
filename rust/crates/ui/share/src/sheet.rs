@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 06:01:45.573106
-+ Revised: 	2026/12/27 23:47:03.385649
++ Revised: 	2026/12/28 05:51:21.335465
 */
 
 //! The sheet a title is shared from: a preview, and what goes with it. It opens as it was last sent, so sharing as the
@@ -13,7 +13,7 @@ use dioxus::prelude::*;
 use renar_model_i18n::Lang;
 use renar_platform_settings::Settings;
 use renar_ui_profile::SwitchRow;
-use renar_ui_shared::{Account, Dialog, Symbol, use_words};
+use renar_ui_shared::{Account, Dialog, Loading, Symbol, use_words};
 
 use crate::asked::{Asked, First};
 use crate::choices::{CHOICES, Choices, Picture};
@@ -179,7 +179,10 @@ fn Preview(made: Made) -> Element {
     let words = use_words();
     let ready = made.ready();
     rsx! {
-        div { class: "share-preview", aria_busy: ready.is_none(),
+        div { class: "share-preview", aria_busy: made.is_waiting(),
+            if made.is_waiting() {
+                Loading {}
+            }
             if let Some(ready) = &ready {
                 if let Some(preview) = &ready.preview {
                     img { src: "{preview}", alt: words.tr("Preview") }

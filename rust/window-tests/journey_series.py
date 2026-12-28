@@ -2,12 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:24.270383
-Revised: 2026/12/28 04:18:27.573835
+Revised: 2026/12/28 05:51:24.436974
 
 Following a series: adding it, marking its episodes one by one and many at once, grades, rewatches, dates and places.
 """
 
 from window_backend import Account
+from window_proxy import wait_until
 from window_reader import Reader
 from window_stage import Stage
 
@@ -101,6 +102,21 @@ def _one_episode(reader: Reader, series: _Followed) -> None:
     reader.back()
 
 
+def _slides(reader: Reader) -> None:
+    """A finger that slides goes to the next episode; a mouse that is dragged selects text."""
+    reader.press("The Quiet Bell…")
+    reader.sees_screen("Episode")
+    first = reader.heading()
+    reader.drag("Comments", -200)
+    if reader.heading() != first:
+        raise AssertionError(f"a dragged mouse went from {first} to {reader.heading()}")
+    reader.slide("Comments", -200)
+    wait_until(lambda: reader.heading() != first, "the next episode")
+    reader.slide("Comments", 200)
+    wait_until(lambda: reader.heading() == first, "the first episode again")
+    reader.back()
+
+
 def _whole_seasons(reader: Reader, series: _Followed) -> None:
     reader.press("Mark season watched")
     reader.holds(lambda: len(series.episodes) == 10, "a whole season watched")
@@ -141,6 +157,7 @@ def play(stage: Stage) -> None:
     _marks(reader, series)
     _grade_an_episode(reader, series)
     _one_episode(reader, series)
+    _slides(reader)
     _rewatches(reader, series)
     _whole_seasons(reader, series)
     _grades(reader)

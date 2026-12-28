@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:45.418292
-+ Revised: 	2026/12/27 23:47:08.901035
++ Revised: 	2026/12/28 05:51:23.590287
 */
 
 //! The themes the reader built: putting one on, sharing it, deleting it, and taking in one of somebody else's.
@@ -20,7 +20,9 @@ use renar_platform_api::ApiError;
 use renar_platform_settings::Settings;
 use renar_ui_auth::ended;
 use renar_ui_profile::{Retry, refresh, use_opened};
-use renar_ui_shared::{Account, Icon, IconButton, Loading, Nav, Screen, Symbol, use_words};
+use renar_ui_shared::{
+    Account, Icon, IconButton, Loading, Nav, Problem, Screen, Symbol, use_words,
+};
 
 use crate::locked::Locked;
 use crate::page::Page;
@@ -55,7 +57,7 @@ pub fn CustomThemesScreen() -> Element {
 }
 
 #[component]
-fn Themes(built: Signal<Vec<Custom>>, onchange: EventHandler) -> Element {
+fn Themes(built: Signal<Option<Vec<Custom>>>, onchange: EventHandler) -> Element {
     let words = use_words();
     let account = use_context::<Account>();
     let mut problem = use_signal(|| None::<ApiError>);
@@ -67,7 +69,11 @@ fn Themes(built: Signal<Vec<Custom>>, onchange: EventHandler) -> Element {
         }
     });
     match (account.user(), &*problem.read()) {
-        (Some(user), _) => rsx! { Open { user, built: built(), onchange } },
+        (Some(user), _) => match built() {
+            Some(built) => rsx! { Open { user, built, onchange } },
+            // nothing can be saved over it either
+            None => rsx! { Problem { text: words.tr("Could not load list") } },
+        },
         (None, Some(error)) => rsx! {
             Retry { text: words.error(error), onretry: move |()| loading.restart() }
         },

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/29 15:35:25.368307
++ Revised: 	2026/12/29 15:41:01.628369
 -->
 
 # Changelog
@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.34.0] - 2026-12-29
 
 ### Added
 - Badges go through ten levels instead of three: Unranked, Wood, Iron, Bronze, Silver, Gold, Platinum, Emerald, Ruby and Diamond, each with its own rim. It needs server 0.37.0

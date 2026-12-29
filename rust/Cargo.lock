@@ -4616,7 +4616,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "renar-model-api"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "jiff",
  "serde",
@@ -4625,14 +4625,14 @@ dependencies = [
 
 [[package]]
 name = "renar-model-i18n"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "regex-lite",
 ]
 
 [[package]]
 name = "renar-model-theme"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "material-colors",
  "serde",
@@ -4642,7 +4642,7 @@ dependencies = [
 
 [[package]]
 name = "renar-platform-android"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "futures-channel",
  "jni 0.21.1",
@@ -4652,7 +4652,7 @@ dependencies = [
 
 [[package]]
 name = "renar-platform-api"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "futures-util",
  "jiff",
@@ -4673,7 +4673,7 @@ dependencies = [
 
 [[package]]
 name = "renar-platform-files"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "futures-channel",
  "jni 0.21.1",
@@ -4694,7 +4694,7 @@ dependencies = [
 
 [[package]]
 name = "renar-platform-links"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "jni 0.21.1",
  "renar-platform-android",
@@ -4703,7 +4703,7 @@ dependencies = [
 
 [[package]]
 name = "renar-platform-pictures"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "blake3",
  "renar-platform-api",
@@ -4715,7 +4715,7 @@ dependencies = [
 
 [[package]]
 name = "renar-platform-scanner"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "jni 0.21.1",
  "renar-platform-android",
@@ -4726,7 +4726,7 @@ dependencies = [
 
 [[package]]
 name = "renar-platform-settings"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dirs",
  "jni 0.21.1",
@@ -4742,7 +4742,7 @@ dependencies = [
 
 [[package]]
 name = "renar-platform-time"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "futures-util",
  "gloo-timers",
@@ -4753,7 +4753,7 @@ dependencies = [
 
 [[package]]
 name = "renar-platform-update"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "base64 0.22.1",
  "blake2",
@@ -4777,7 +4777,7 @@ dependencies = [
 
 [[package]]
 name = "renar-platform-vault"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "jni 0.21.1",
  "renar-platform-android",
@@ -4788,7 +4788,7 @@ dependencies = [
 
 [[package]]
 name = "renar-rust"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "futures-channel",
@@ -4816,7 +4816,7 @@ dependencies = [
 
 [[package]]
 name = "renar-share"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "icu_normalizer",
  "image",
@@ -4832,7 +4832,7 @@ dependencies = [
 
 [[package]]
 name = "renar-sign"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -4844,7 +4844,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-about"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "renar-model-i18n",
@@ -4860,7 +4860,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-auth"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "qrcodegen",
@@ -4878,7 +4878,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-book"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "renar-model-api",
@@ -4897,7 +4897,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-data"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "base64 0.22.1",
  "dioxus",
@@ -4918,7 +4918,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-explore"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "futures-util",
@@ -4937,7 +4937,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-home"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "futures-util",
@@ -4956,7 +4956,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-library"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "futures-util",
@@ -4975,7 +4975,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-lists"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "renar-model-api",
@@ -4989,7 +4989,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-profile"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "base64 0.22.1",
  "dioxus",
@@ -5017,7 +5017,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-security"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "jiff",
@@ -5031,7 +5031,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-share"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "base64 0.22.1",
  "dioxus",
@@ -5056,7 +5056,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-shared"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "dioxus-html",
@@ -5073,7 +5073,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-social"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "renar-model-api",
@@ -5094,7 +5094,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-stats"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "futures-util",
@@ -5114,7 +5114,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-talk"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "jiff",
@@ -5132,7 +5132,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-themes"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "base64 0.22.1",
  "dioxus",
@@ -5154,7 +5154,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-title"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "base64 0.22.1",
  "dioxus",
@@ -5181,7 +5181,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-upcoming"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "futures-util",
@@ -5199,7 +5199,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-update"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "jiff",
@@ -5214,7 +5214,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-watch"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "dioxus-html",
@@ -5234,7 +5234,7 @@ dependencies = [
 
 [[package]]
 name = "renar-ui-workspace"
-version = "0.34.0"
+version = "0.35.0"
 dependencies = [
  "dioxus",
  "futures-channel",

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/29 17:48:43.884927
++ Revised: 	2026/12/29 22:36:20.284768
 -->
 
 # Changelog
@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Renar works in a web browser at renar.app, online since 29 December 2026, with the same screens as the app. You stay signed in until you sign out. Share pictures and copies of your data are downloaded, and the browser's Back button goes back one screen. There is no barcode camera and no in-app updater there
+- "Leaked episodes", a setting of the account in Profile › Account, off by default. With it on, an episode that got out before its air date counts as out: it shows on Home and can be marked, by itself or with its season. It needs a server that has the setting, and stays away otherwise
+- "Leaked", in a colour of its own and with the official date, on Home's cards, in the episode list and on the episode's page, until that date comes. Shared pictures go by the official date alone
+- Two badges with drawings of their own: Time Traveller, for episodes watched before their air date, and Fresh from the Future, for those watched within 24 hours of getting out early
 
 ### Changed
 - A wide window shows more posters in the Library instead of bigger ones

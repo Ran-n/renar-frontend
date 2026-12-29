@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.911117
-+ Revised: 	2026/12/29 00:26:38.067947
++ Revised: 	2026/12/29 18:00:35.617441
 */
 
 /* the page of a title and of an episode; what it shares with the other screens is in the shared stylesheet */
@@ -37,6 +37,11 @@
   font-weight: 700; color: var(--text-yellow); background: var(--surface-container-highest); }
 .title-unaired { color: var(--text-yellow) !important; font-weight: 600; font-size: 12px; margin: 0 0 6px; }
 .banner:not(.title-bare) .front .title-unaired { color: var(--accent-yellow) !important; opacity: 1; }
+/* another colour than what nobody can watch yet */
+.title-leaked { color: var(--text-purple) !important; font-weight: 600; font-size: 12px; margin: 0 0 6px; }
+.episode.seen .title-leaked { color: var(--purple-on-seen) !important; }
+/* as on Home's large card: over a picture made dark a light theme's purple doesn't read */
+.banner:not(.title-bare) .front .title-leaked { color: #ecd0ff !important; opacity: 1; }
 .title-airing { color: var(--text-green); }
 .title-ended { color: var(--text-red); }
 .title-length { margin-top: 14px; }

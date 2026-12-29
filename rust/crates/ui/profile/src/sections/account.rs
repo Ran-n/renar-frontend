@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.417457
-+ Revised: 	2026/12/28 06:59:47.885650
++ Revised: 	2026/12/29 16:29:19.830421
 */
 
 //! What the account is and holds.
@@ -48,7 +48,11 @@ pub fn AccountTiles(user: User) -> Element {
                 about: words.tr("Restore a Renar export, or migrate from TV Time"),
                 onclick: move |()| nav.go(Screen::Import),
             }
-            AccountSwitch { choice: Choice::OpenOnHome, user }
+            AccountSwitch { choice: Choice::OpenOnHome, user: user.clone() }
+            // a server from before it doesn't say
+            if user.shows_leaks.is_some() {
+                AccountSwitch { choice: Choice::Leaks, user }
+            }
         }
     }
 }
@@ -62,5 +66,40 @@ fn Password() -> Element {
         if open() {
             ChangePassword { onclose: move |()| open.set(false) }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use dioxus::prelude::*;
+    use renar_model_api::User;
+    use renar_ui_shared::testing::{told, use_app};
+
+    use super::AccountTiles;
+
+    #[component]
+    fn App(user: User) -> Element {
+        use_app();
+        rsx! {
+            AccountTiles { user }
+        }
+    }
+
+    /// Whether each switch is on, for an account that the server says this of.
+    fn switches(shows_leaks: Option<bool>) -> Vec<String> {
+        let user = User {
+            home_on_launch: true,
+            shows_leaks,
+            ..User::default()
+        };
+        let drawn = VirtualDom::new_with_props(App, AppProps { user }).rebuild_to_vec();
+        told(&drawn, "aria-checked")
+    }
+
+    #[test]
+    fn leaks_have_a_switch_only_where_the_server_knows_of_them() {
+        assert_eq!(switches(Some(false)), ["true", "false"]);
+        assert_eq!(switches(Some(true)), ["true", "true"]);
+        assert_eq!(switches(None), ["true"]);
     }
 }

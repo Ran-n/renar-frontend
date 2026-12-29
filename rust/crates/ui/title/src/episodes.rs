@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.890862
-+ Revised: 	2026/12/28 07:30:17.768467
++ Revised: 	2026/12/29 16:29:20.435083
 */
 
 //! A series' seasons and episodes, which can be read whether or not it is in the library.
@@ -12,9 +12,9 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use renar_model_api::{Episode, Kind, WatchedEpisode};
-use renar_ui_shared::{Icon, Loading, Nav, Screen, Symbol, Words, use_words};
+use renar_ui_shared::{Icon, Loading, Nav, Screen, Symbol, use_words};
 use renar_ui_talk::Failure;
-use renar_ui_watch::{air_text, is_future};
+use renar_ui_watch::{air_text, is_leaked, is_to_come};
 
 use crate::asks::Ask;
 use crate::check::{Check, Grade, Rewatch};
@@ -117,27 +117,22 @@ fn Season() -> Element {
     }
 }
 
-/// When an episode aired, or that it is still to.
+/// When an episode aired, that it is still to, or that it leaked before it does.
 #[component]
-pub fn AirLine(day: Option<String>) -> Element {
+pub fn AirLine(episode: Rc<Episode>) -> Element {
     let words = use_words();
-    let day = day.filter(|day| !day.is_empty());
-    let is_to_come = is_future(day.as_deref());
-    let text = day.map(|day| air_line(&day, words));
-    rsx! {
-        if let Some(text) = text {
-            small { class: if is_to_come { "title-unaired" }, {text} }
-        }
-    }
-}
-
-fn air_line(day: &str, words: Words) -> String {
-    let aired = air_text(day, words);
-    if is_future(Some(day)) {
-        format!("{} · {aired}", words.tr("Unaired"))
+    let day = episode.air_date.as_deref().filter(|day| !day.is_empty());
+    let Some(aired) = day.map(|day| air_text(day, words)) else {
+        return rsx! {};
+    };
+    let (class, state) = if is_to_come(&episode) {
+        ("title-unaired", words.tr("Unaired"))
+    } else if is_leaked(&episode) {
+        ("title-leaked", words.tr("Leaked"))
     } else {
-        aired
-    }
+        return rsx! { small { {aired} } };
+    };
+    rsx! { small { class, "{state} · {aired}" } }
 }
 
 /// An episode; pressing its name opens its page. `markable` once it is known what the reader has watched: marking from
@@ -161,12 +156,83 @@ fn Row(episode: Rc<Episode>, watch: Option<WatchedEpisode>, markable: bool) -> E
             button { class: "name", r#type: "button",
                 onclick: move |_| nav.go(Screen::Episode { title: Box::new(page.as_opening()), season, episode: number }),
                 span { class: "title-one-line", dir: "auto", {episode.name.clone()} }
-                AirLine { day: episode.air_date.clone() }
+                AirLine { episode: episode.clone() }
             }
             if markable {
                 Grade { episode: episode.clone(), watch: watch.clone() }
                 Rewatch { episode, watch }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use dioxus::prelude::*;
+    use jiff::Timestamp;
+    use renar_model_api::{Episode, Kind};
+    use renar_ui_shared::Opening;
+    use renar_ui_shared::testing::{told, use_app};
+
+    use super::{AirLine, Check};
+    use crate::page::use_page;
+    use crate::seasons::unaired;
+
+    #[component]
+    fn Drawn(episode: Rc<Episode>) -> Element {
+        use_app();
+        let series = Opening {
+            kind: Kind::TvShow,
+            title_id: Some(1),
+            name: "Winter Meridian".into(),
+            poster: None,
+            entry: None,
+            isbn: None,
+        };
+        use_page(&series, None);
+        let season = unaired(&[episode.clone()], consume_context());
+        rsx! {
+            AirLine { episode: episode.clone() }
+            Check { episode, watch: None }
+            i { title: season }
+        }
+    }
+
+    /// How the line of an episode of `day` is coloured, what its check says, whether that can't be pressed, and what is
+    /// said of its season.
+    fn drawn(day: &str, leaked_at: Option<Timestamp>) -> [Vec<String>; 4] {
+        let episode = Episode {
+            season: 1,
+            episode: 1,
+            air_date: Some(day.to_owned()),
+            leaked_at,
+            ..Episode::default()
+        };
+        let props = DrawnProps {
+            episode: Rc::new(episode),
+        };
+        let drawn = VirtualDom::new_with_props(Drawn, props).rebuild_to_vec();
+        let mut classes = told(&drawn, "class");
+        classes.retain(|class| class.starts_with("title-") && !class.starts_with("title-check"));
+        let mut titles = told(&drawn, "title");
+        let season = titles.split_off(1);
+        [classes, titles, told(&drawn, "disabled"), season]
+    }
+
+    #[test]
+    fn a_leaked_episode_says_so_and_can_be_marked_before_its_day() {
+        let texts = |texts: &[&str]| texts.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let (day, leak) = ("9000-01-02", Some(Timestamp::UNIX_EPOCH));
+        let [line, check, off, season] = drawn(day, None);
+        assert_eq!((line, off), (texts(&["title-unaired"]), texts(&["true"])));
+        assert_eq!(check, ["Airs on 02 Jan 9000"]);
+        assert_eq!(season, ["Unaired · 02 Jan 9000"]);
+        let [line, check, off, season] = drawn(day, leak);
+        assert_eq!((line, off), (texts(&["title-leaked"]), texts(&["false"])));
+        assert_eq!((check, season), (texts(&["Mark watched"]), texts(&[])));
+        let [line, ..] = drawn("2001-01-01", leak);
+        assert_eq!(line, texts(&[]), "its day came");
     }
 }

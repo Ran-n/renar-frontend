@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.301614
-+ Revised: 	2026/12/28 07:30:13.451236
++ Revised: 	2026/12/29 16:29:19.337635
 */
 
 //! The large card: what was watched last, over its backdrop. The setting's preview draws this same card without
@@ -34,6 +34,8 @@ pub struct Face {
     pub title: String,
     /// The next episode; empty for none.
     pub meta: String,
+    /// That it leaked, with its official day; `None` for one that didn't.
+    pub leaked: Option<String>,
     /// Its poster's address.
     pub poster: Option<String>,
     /// Its backdrop's address.
@@ -117,8 +119,16 @@ pub fn Hero(face: Face, colours: ProgressColours, actions: Option<Actions>) -> E
             Labels { is_favorite: face.is_favorite, colours: colours.clone() }
             div { class: "home-hero-words",
                 strong { dir: "auto", {face.title.clone()} }
-                if !face.meta.is_empty() {
-                    small { {face.meta.clone()} }
+                if !face.meta.is_empty() || face.leaked.is_some() {
+                    small {
+                        if let Some(leaked) = &face.leaked {
+                            b { class: "home-leaked", {leaked.clone()} }
+                            if !face.meta.is_empty() {
+                                " · "
+                            }
+                        }
+                        {face.meta.clone()}
+                    }
                 }
                 div { class: if has_rings { "home-no-strip" } else { "home-strip" },
                     if !has_rings {

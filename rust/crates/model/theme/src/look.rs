@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:19:06.516293
-+ Revised: 	2026/12/28 07:30:12.634422
++ Revised: 	2026/12/29 18:00:33.792790
 */
 
 //! Every colour a theme paints, by name.
@@ -21,6 +21,9 @@ use crate::{BuiltIn, Custom, Hex, Mode, ROLES};
 /// How much of a colour lies behind the text of a small mark, as the stylesheets draw it: the least and the most. Either
 /// can be the harder one to read on, since a dark colour takes light from its ground and a light one gives it some.
 const TINTS: [f64; 2] = [0.12, 0.16];
+
+/// How much of the primary colour the row of something seen has.
+const SEEN: f64 = 0.05;
 
 /// The colours of a theme: `page`, Material's roles (`primary`, `on_surface`…), `accent_<colour>` for fills and
 /// `text_<colour>` for the same as text, `text_primary` and `text_error`, `tinted_<role>` for the text of a mark thinly
@@ -161,6 +164,13 @@ impl Look {
         })
     }
 
+    /// The purple of small text on a row that was seen, whose ground has a little of the primary colour.
+    #[must_use]
+    pub fn purple_on_seen(&self) -> Hex {
+        let ground = self.get("page").mixed_with(self.get("primary"), SEEN);
+        self.get("text_purple").readable_on(ground)
+    }
+
     /// The theme as CSS declarations: every colour as a variable (`--on-surface: #ebdbb2;`), and which of the mark's two
     /// drawings and of the system's own controls go with it.
     #[must_use]
@@ -178,8 +188,9 @@ impl Look {
         };
         write!(
             css,
-            "--seen: rgb({r} {g} {b} / .05); --mark-on-light: {on_light}; --mark-on-dark: {on_dark}; \
-             color-scheme: {scheme};"
+            "--seen: rgb({r} {g} {b} / {SEEN}); --purple-on-seen: {}; --mark-on-light: {on_light}; --mark-on-dark: {on_dark}; \
+             color-scheme: {scheme};",
+            self.purple_on_seen()
         )
         .expect("a string takes any text");
         css

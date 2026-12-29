@@ -901,5 +901,68 @@
     "pt-BR": "{level} é o nível máximo desta série",
     "es": "{level} es el nivel máximo de esta serie",
     "eo": "{level} estas la plej alta nivelo de ĉi tiu serio"
+  },
+  "Leaked": {
+    "gl": "Filtrado",
+    "pt": "Divulgado antes",
+    "pt-BR": "Vazado",
+    "es": "Filtrado",
+    "eo": "Likinta"
+  },
+  "Leaked episodes": {
+    "gl": "Episodios filtrados",
+    "pt": "Episódios divulgados antes da estreia",
+    "pt-BR": "Episódios vazados",
+    "es": "Episodios filtrados",
+    "eo": "Likintaj epizodoj"
+  },
+  "Episodes that got out before their air date show on Home and can be marked.": {
+    "gl": "Os episodios que saíron á luz antes da súa data de emisión aparecen en Inicio e pódense marcar.",
+    "pt": "Os episódios que vieram a público antes da data de emissão aparecem no Início e podem ser marcados.",
+    "pt-BR": "Os episódios que vieram a público antes da data de exibição aparecem no Início e podem ser marcados.",
+    "es": "Los episodios que salieron a la luz antes de su fecha de emisión aparecen en Inicio y se pueden marcar.",
+    "eo": "Epizodoj, kiuj aperis antaŭ sia elsenda dato, videblas ĉe Hejmo kaj estas markeblaj."
+  },
+  "Time Traveller": {
+    "gl": "Viaxeiro no tempo",
+    "pt": "Viajante no tempo",
+    "pt-BR": "Viajante do tempo",
+    "es": "Viajero en el tiempo",
+    "eo": "Tempovojaĝanto"
+  },
+  "Fresh from the Future": {
+    "gl": "Recén chegado do futuro",
+    "pt": "Acabado de chegar do futuro",
+    "pt-BR": "Recém-chegado do futuro",
+    "es": "Recién llegado del futuro",
+    "eo": "Ĵus el la estonteco"
+  },
+  "An episode before its air date": {
+    "gl": "Un episodio antes da súa data de emisión",
+    "pt": "Um episódio antes da data de emissão",
+    "pt-BR": "Um episódio antes da data de exibição",
+    "es": "Un episodio antes de su fecha de emisión",
+    "eo": "Epizodo antaŭ sia elsenda dato"
+  },
+  "{n} episodes before their air date": {
+    "gl": "{n} episodios antes da súa data de emisión",
+    "pt": "{n} episódios antes da data de emissão",
+    "pt-BR": "{n} episódios antes da data de exibição",
+    "es": "{n} episodios antes de su fecha de emisión",
+    "eo": "{n} epizodoj antaŭ sia elsenda dato"
+  },
+  "An episode within 24 hours of getting out early": {
+    "gl": "Un episodio nas 24 horas seguintes a saír antes de tempo",
+    "pt": "Um episódio nas 24 horas seguintes a ter saído antes do tempo",
+    "pt-BR": "Um episódio em até 24 horas após sair antes do tempo",
+    "es": "Un episodio en las 24 horas siguientes a salir antes de tiempo",
+    "eo": "Epizodo ene de 24 horoj post frua apero"
+  },
+  "{n} episodes within 24 hours of getting out early": {
+    "gl": "{n} episodios nas 24 horas seguintes a saíren antes de tempo",
+    "pt": "{n} episódios nas 24 horas seguintes a terem saído antes do tempo",
+    "pt-BR": "{n} episódios em até 24 horas após saírem antes do tempo",
+    "es": "{n} episodios en las 24 horas siguientes a salir antes de tiempo",
+    "eo": "{n} epizodoj ene de 24 horoj post frua apero"
   }
 }

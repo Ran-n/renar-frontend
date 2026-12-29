@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.322251
-+ Revised: 	2026/12/28 08:39:25.843976
++ Revised: 	2026/12/29 16:29:20.345098
 */
 
 //! One episode's page: its picture, what the reader did with it, what it tells, its guests, and what others say.
@@ -166,7 +166,7 @@ fn Still(episode: Rc<Episode>) -> Element {
     let owned = page.entry.read().is_some();
     let name = rsx! {
         h2 { class: "title-name", dir: "auto", {episode.name.clone()} }
-        AirLine { day: episode.air_date.clone() }
+        AirLine { episode: episode.clone() }
     };
     if still.is_none() && !owned {
         return rsx! { div { class: "title-plain", {name} } };

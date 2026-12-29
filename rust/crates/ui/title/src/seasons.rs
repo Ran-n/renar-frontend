@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.873556
-+ Revised: 	2026/12/28 12:19:21.811644
++ Revised: 	2026/12/29 16:29:20.831548
 */
 
 //! Which season to open, and what a season's own dates say of it.
 
 use renar_model_api::{Episode, Season};
 use renar_ui_shared::Words;
-use renar_ui_watch::{air_text, is_future};
+use renar_ui_watch::{air_text, is_future, is_leaked};
 
 use crate::history::History;
 
@@ -49,8 +49,12 @@ pub fn before(seasons: &[i32], season: i32) -> Vec<i32> {
     numbers.filter(|number| earlier.contains(number)).collect()
 }
 
-/// The line of a season that hasn't begun: "Unaired" with its days. None for any other.
+/// The line of a season that hasn't begun: "Unaired" with its days. None for any other, and once one of its episodes
+/// leaked: the reader has something to watch, and each episode says its own day.
 pub fn unaired(episodes: &[impl AsRef<Episode>], words: Words) -> Option<String> {
+    if episodes.iter().any(|episode| is_leaked(episode.as_ref())) {
+        return None;
+    }
     let days = episodes
         .iter()
         .filter_map(|episode| episode.as_ref().air_date.as_deref());

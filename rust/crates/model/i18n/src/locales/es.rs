@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.481279
-+ Revised: 	2026/12/29 15:35:25.650594
++ Revised: 	2026/12/29 16:46:13.406639
 */
 
 //! Spanish. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -196,7 +196,15 @@ pub static ES: &[(&str, &str)] = &[
         "An authenticator is already on for this account",
         "Esta cuenta ya tiene un autenticador activado",
     ),
+    (
+        "An episode before its air date",
+        "Un episodio antes de su fecha de emisión",
+    ),
     ("An episode in 24 hours", "Un episodio en 24 horas"),
+    (
+        "An episode within 24 hours of getting out early",
+        "Un episodio en las 24 horas siguientes a salir antes de tiempo",
+    ),
     (
         "An episode within a day of airing",
         "Un episodio el día de su emisión o el siguiente",
@@ -754,6 +762,10 @@ pub static ES: &[(&str, &str)] = &[
     ("Episode {n}", "Episodio {n}"),
     ("Episodes", "Episodios"),
     ("Episodes recorded", "Episodios registrados"),
+    (
+        "Episodes that got out before their air date show on Home and can be marked.",
+        "Los episodios que salieron a la luz antes de su fecha de emisión aparecen en Inicio y se pueden marcar.",
+    ),
     ("Episodes watched", "Episodios vistos"),
     (
         "Episodes {avg}/100 ({n} rated)",
@@ -821,6 +833,7 @@ pub static ES: &[(&str, &str)] = &[
     ("Followers", "Seguidores"),
     ("Following", "Siguiendo"),
     ("Follows restored", "Seguidos restaurados"),
+    ("Fresh from the Future", "Recién llegado del futuro"),
     ("Fri", "vie"),
     ("Friday", "viernes"),
     ("From", "Desde"),
@@ -927,6 +940,8 @@ pub static ES: &[(&str, &str)] = &[
         "Iniciar en Inicio en lugar de Biblioteca.",
     ),
     ("Leaderboard rankings", "Tablas de clasificación"),
+    ("Leaked", "Filtrado"),
+    ("Leaked episodes", "Episodios filtrados"),
     (
         "Left unset, an accent falls back to the default theme's.",
         "Si no se define, un acento usa el del tema predeterminado.",
@@ -2028,6 +2043,7 @@ pub static ES: &[(&str, &str)] = &[
         "Marca la casilla para aceptar los Términos y confirmar tu edad",
     ),
     ("Time", "Hora"),
+    ("Time Traveller", "Viajero en el tiempo"),
     (
         "Title already in this list",
         "El título ya está en esta lista",
@@ -2557,10 +2573,18 @@ pub static ES: &[(&str, &str)] = &[
         "{n} ya estaban en tu biblioteca",
     ),
     ("{n} episodes", "{n} episodios"),
+    (
+        "{n} episodes before their air date",
+        "{n} episodios antes de su fecha de emisión",
+    ),
     ("{n} episodes in 24 hours", "{n} episodios en 24 horas"),
     (
         "{n} episodes in {days} days",
         "{n} episodios en {days} días",
+    ),
+    (
+        "{n} episodes within 24 hours of getting out early",
+        "{n} episodios en las 24 horas siguientes a salir antes de tiempo",
     ),
     (
         "{n} episodes within a day of airing",

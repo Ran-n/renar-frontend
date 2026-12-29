@@ -580,6 +580,9 @@ pub struct Entry {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     pub last_watched_at: Option<Timestamp>,
+    pub next_air_date: Option<Date>,
+    #[serde(default)]
+    pub next_leaked: bool,
 }
 
 /// The server's `LibraryEntryUpdate`.
@@ -681,6 +684,7 @@ pub struct Episode {
     pub vote_count: i32,
     #[serde(default)]
     pub guest_stars: Vec<GuestStar>,
+    pub leaked_at: Option<Timestamp>,
 }
 
 /// The server's `EpisodeBulk`.
@@ -1154,6 +1158,8 @@ pub struct ProfileUpdate {
     pub current_password: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shows_leaks: Option<bool>,
 }
 
 /// The server's `PublicUserOut`.
@@ -1615,6 +1621,7 @@ pub struct User {
     pub has_seen_welcome: bool,
     #[serde(default)]
     pub authenticator_enabled: bool,
+    pub shows_leaks: Option<bool>,
 }
 
 /// The server's `UsernameAvailability`.

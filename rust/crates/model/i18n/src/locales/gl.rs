@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/29 15:35:25.685032
++ Revised: 	2026/12/29 16:46:13.464236
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -193,7 +193,15 @@ pub static GL: &[(&str, &str)] = &[
         "An authenticator is already on for this account",
         "Esta conta xa ten un autenticador activado",
     ),
+    (
+        "An episode before its air date",
+        "Un episodio antes da súa data de emisión",
+    ),
     ("An episode in 24 hours", "Un episodio en 24 horas"),
+    (
+        "An episode within 24 hours of getting out early",
+        "Un episodio nas 24 horas seguintes a saír antes de tempo",
+    ),
     (
         "An episode within a day of airing",
         "Un episodio no día da súa emisión ou no seguinte",
@@ -745,6 +753,10 @@ pub static GL: &[(&str, &str)] = &[
     ("Episode {n}", "Episodio {n}"),
     ("Episodes", "Episodios"),
     ("Episodes recorded", "Episodios rexistrados"),
+    (
+        "Episodes that got out before their air date show on Home and can be marked.",
+        "Os episodios que saíron á luz antes da súa data de emisión aparecen en Inicio e pódense marcar.",
+    ),
     ("Episodes watched", "Episodios vistos"),
     (
         "Episodes {avg}/100 ({n} rated)",
@@ -812,6 +824,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Followers", "Seguidores"),
     ("Following", "Seguindo"),
     ("Follows restored", "Seguidos restaurados"),
+    ("Fresh from the Future", "Recén chegado do futuro"),
     ("Fri", "ven"),
     ("Friday", "venres"),
     ("From", "Desde"),
@@ -912,6 +925,8 @@ pub static GL: &[(&str, &str)] = &[
         "Iniciar en Inicio en vez de Biblioteca.",
     ),
     ("Leaderboard rankings", "Táboas de clasificación"),
+    ("Leaked", "Filtrado"),
+    ("Leaked episodes", "Episodios filtrados"),
     (
         "Left unset, an accent falls back to the default theme's.",
         "Se non se define, un acento usa o do tema predeterminado.",
@@ -1995,6 +2010,7 @@ pub static GL: &[(&str, &str)] = &[
         "Marca a caixa para aceptar os Termos e confirmar a túa idade",
     ),
     ("Time", "Hora"),
+    ("Time Traveller", "Viaxeiro no tempo"),
     ("Title already in this list", "O título xa está nesta lista"),
     ("Title in", "Título en"),
     ("To", "Ata"),
@@ -2521,10 +2537,18 @@ pub static GL: &[(&str, &str)] = &[
         "{n} xa estaban na túa biblioteca",
     ),
     ("{n} episodes", "{n} episodios"),
+    (
+        "{n} episodes before their air date",
+        "{n} episodios antes da súa data de emisión",
+    ),
     ("{n} episodes in 24 hours", "{n} episodios en 24 horas"),
     (
         "{n} episodes in {days} days",
         "{n} episodios en {days} días",
+    ),
+    (
+        "{n} episodes within 24 hours of getting out early",
+        "{n} episodios nas 24 horas seguintes a saíren antes de tempo",
     ),
     (
         "{n} episodes within a day of airing",

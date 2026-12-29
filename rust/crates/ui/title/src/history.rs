@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.507616
-+ Revised: 	2026/12/28 12:19:21.611603
++ Revised: 	2026/12/29 16:29:20.508109
 */
 
 //! What the reader has watched of a title, and what they gave its episodes and seasons.
@@ -13,7 +13,7 @@ use renar_model_api::{
 };
 use renar_model_i18n::fill;
 use renar_ui_shared::Words;
-use renar_ui_watch::is_future;
+use renar_ui_watch::is_to_come;
 
 /// An episode's season and number.
 pub type Spot = (i32, i32);
@@ -178,7 +178,7 @@ impl History {
                 && !self
                     .watched
                     .contains_key(&(episode.season, episode.episode))
-                && !is_future(episode.air_date.as_deref())
+                && !is_to_come(episode)
         });
         open.map(|episode| episode.episode).collect()
     }
@@ -206,8 +206,7 @@ impl History {
 /// The numbers a mark is sent for: an episode still to come can't be watched, and one that was marked can always go back.
 pub fn markable<'a>(episodes: impl IntoIterator<Item = &'a Episode>, mark: Mark) -> Vec<i32> {
     let episodes = episodes.into_iter();
-    let allowed = episodes
-        .filter(|episode| mark == Mark::Unwatched || !is_future(episode.air_date.as_deref()));
+    let allowed = episodes.filter(|episode| mark == Mark::Unwatched || !is_to_come(episode));
     allowed.map(|episode| episode.episode).collect()
 }
 
@@ -268,6 +267,24 @@ mod tests {
         let season = [episode(1, 1, None), episode(1, 2, Some("9000-01-01"))];
         assert_eq!(markable(&season, Mark::Watched), [1]);
         assert_eq!(markable(&season, Mark::Unwatched), [1, 2]);
+    }
+
+    #[test]
+    fn a_leaked_episode_is_marked_like_one_that_aired() {
+        let leaked = Episode {
+            leaked_at: Some(jiff::Timestamp::UNIX_EPOCH),
+            ..episode(1, 2, Some("9000-01-01"))
+        };
+        let season = [
+            episode(1, 1, Some("2001-01-01")),
+            leaked,
+            episode(1, 3, Some("9000-01-08")),
+        ];
+        assert_eq!(markable(&season, Mark::Watched), [1, 2]);
+        let history = seen(&[(1, &[1])]);
+        assert_eq!(history.missing(&season, None), [2]);
+        assert_eq!(history.is_all_marked(1, &season), Some(false));
+        assert_eq!(seen(&[(1, &[1, 2])]).is_all_marked(1, &season), Some(true));
     }
 
     #[test]

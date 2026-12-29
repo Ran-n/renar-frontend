@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.092322
-+ Revised: 	2026/12/28 05:51:19.477249
++ Revised: 	2026/12/29 16:29:19.571026
 */
 
 //! How progress is drawn on Home, and in which colours: a preview of Home's own two cards follows every choice.
@@ -128,6 +128,7 @@ fn sample(title: &str, meta: &str, style: ProgressStyle) -> Face {
         kind: Kind::TvShow,
         title: title.to_owned(),
         meta: meta.to_owned(),
+        leaked: None,
         poster: None,
         backdrop: None,
         is_favorite: false,

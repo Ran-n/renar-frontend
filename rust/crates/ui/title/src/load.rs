@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.586021
-+ Revised: 	2026/12/28 16:33:09.384719
++ Revised: 	2026/12/29 16:29:20.584933
 */
 
 //! Asking for everything on a page at once.
@@ -13,7 +13,7 @@ use futures_util::StreamExt;
 use futures_util::future::{join, join3, join5};
 use renar_model_api::{Adaptation, Entry, Kind, Status, WatchEvent};
 use renar_platform_api::{Api, ApiError, Part};
-use renar_ui_shared::{Change, newest};
+use renar_ui_shared::{Account, Change, newest};
 
 use crate::history::History;
 use crate::page::{Answer, EpisodeList, Loads, Page, Recent, words};
@@ -21,6 +21,12 @@ use crate::seasons::default_season;
 
 /// Seasons asked for at a time: a long show has dozens.
 pub const AT_ONCE: usize = 4;
+
+/// Whether the account asked for leaked episodes; an older server knows of none.
+fn sees_leaks() -> bool {
+    let user = consume_context::<Account>().user();
+    user.and_then(|user| user.shows_leaks) == Some(true)
+}
 
 impl Page {
     /// Loads again what the screen began with.
@@ -401,7 +407,7 @@ impl Page {
         }
         if self.episodes_of(season).is_none() {
             let recent = self.title_id().and_then(|title| {
-                consume_context::<Recent>().find((title, words().lang()), season)
+                consume_context::<Recent>().find((title, words().lang(), sees_leaks()), season)
             });
             let first = recent.map_or(Answer::Waiting, Answer::Came);
             self.seasons.write().insert(season, first);
@@ -411,7 +417,7 @@ impl Page {
 
     pub async fn fetch_season(mut self, season: i32) {
         let Some(title) = self.title_id() else { return };
-        let lang = words().lang();
+        let (lang, leaks) = (words().lang(), sees_leaks());
         let number = self.stale.write().ask();
         let answer = consume_context::<Api>().season(title, season, lang).await;
         let answer =
@@ -424,7 +430,7 @@ impl Page {
         }
         if let Answer::Came(episodes) = &answer {
             self.stale.write().take(season, number);
-            consume_context::<Recent>().keep((title, lang), season, episodes.clone());
+            consume_context::<Recent>().keep((title, lang, leaks), season, episodes.clone());
         }
         let stays = answer == Answer::Failed && self.episodes_of(season).is_some();
         if stays {

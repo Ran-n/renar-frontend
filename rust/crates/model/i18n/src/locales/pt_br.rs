@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 00:27:49.137090
-+ Revised: 	2026/12/29 15:35:25.753068
++ Revised: 	2026/12/29 16:46:13.615532
 */
 
 //! Brazilian Portuguese. Written by `scripts/texts.py`: change `scripts/brazilian.json` and run it again.
@@ -193,7 +193,15 @@ pub static PT_BR: &[(&str, &str)] = &[
         "An authenticator is already on for this account",
         "Esta conta já tem um autenticador ativo",
     ),
+    (
+        "An episode before its air date",
+        "Um episódio antes da data de exibição",
+    ),
     ("An episode in 24 hours", "Um episódio em 24 horas"),
+    (
+        "An episode within 24 hours of getting out early",
+        "Um episódio em até 24 horas após sair antes do tempo",
+    ),
     (
         "An episode within a day of airing",
         "Um episódio em até um dia após a exibição",
@@ -769,6 +777,10 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Episode {n}", "Episódio {n}"),
     ("Episodes", "Episódios"),
     ("Episodes recorded", "Episódios registrados"),
+    (
+        "Episodes that got out before their air date show on Home and can be marked.",
+        "Os episódios que vieram a público antes da data de exibição aparecem no Início e podem ser marcados.",
+    ),
     ("Episodes watched", "Episódios assistidos"),
     (
         "Episodes {avg}/100 ({n} rated)",
@@ -836,6 +848,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Followers", "Seguidores"),
     ("Following", "Seguindo"),
     ("Follows restored", "Pessoas seguidas restauradas"),
+    ("Fresh from the Future", "Recém-chegado do futuro"),
     ("Fri", "sex"),
     ("Friday", "sexta-feira"),
     ("From", "De"),
@@ -936,6 +949,8 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Começar no Início em vez da Biblioteca.",
     ),
     ("Leaderboard rankings", "Posição nos rankings"),
+    ("Leaked", "Vazado"),
+    ("Leaked episodes", "Episódios vazados"),
     (
         "Left unset, an accent falls back to the default theme's.",
         "Se não for definida, uma cor de destaque usa a do tema padrão.",
@@ -2022,6 +2037,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Marque a caixa para aceitar os Termos e confirmar sua idade",
     ),
     ("Time", "Hora"),
+    ("Time Traveller", "Viajante do tempo"),
     ("Title already in this list", "O título já está nesta lista"),
     ("Title in", "Título em"),
     ("To", "Até"),
@@ -2551,10 +2567,18 @@ pub static PT_BR: &[(&str, &str)] = &[
         "{n} já estavam na sua biblioteca",
     ),
     ("{n} episodes", "{n} episódios"),
+    (
+        "{n} episodes before their air date",
+        "{n} episódios antes da data de exibição",
+    ),
     ("{n} episodes in 24 hours", "{n} episódios em 24 horas"),
     (
         "{n} episodes in {days} days",
         "{n} episódios em {days} dias",
+    ),
+    (
+        "{n} episodes within 24 hours of getting out early",
+        "{n} episódios em até 24 horas após saírem antes do tempo",
     ),
     (
         "{n} episodes within a day of airing",

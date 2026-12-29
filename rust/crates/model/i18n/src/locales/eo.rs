@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/29 15:35:25.613247
++ Revised: 	2026/12/29 16:46:13.339026
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -190,7 +190,15 @@ pub static EO: &[(&str, &str)] = &[
         "An authenticator is already on for this account",
         "Ĉi tiu konto jam havas ŝaltitan aŭtentigilon",
     ),
+    (
+        "An episode before its air date",
+        "Epizodo antaŭ sia elsenda dato",
+    ),
     ("An episode in 24 hours", "Epizodo en 24 horoj"),
+    (
+        "An episode within 24 hours of getting out early",
+        "Epizodo ene de 24 horoj post frua apero",
+    ),
     (
         "An episode within a day of airing",
         "Epizodo en la tago de sia elsendo aŭ la sekva",
@@ -697,6 +705,10 @@ pub static EO: &[(&str, &str)] = &[
     ("Episode {n}", "Epizodo {n}"),
     ("Episodes", "Epizodoj"),
     ("Episodes recorded", "Epizodoj registritaj"),
+    (
+        "Episodes that got out before their air date show on Home and can be marked.",
+        "Epizodoj, kiuj aperis antaŭ sia elsenda dato, videblas ĉe Hejmo kaj estas markeblaj.",
+    ),
     ("Episodes watched", "Spektitaj epizodoj"),
     (
         "Episodes {avg}/100 ({n} rated)",
@@ -767,6 +779,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Followers", "Sekvantoj"),
     ("Following", "Sekvataj"),
     ("Follows restored", "Sekvatoj restarigitaj"),
+    ("Fresh from the Future", "Ĵus el la estonteco"),
     ("Fri", "ven"),
     ("Friday", "vendredo"),
     ("From", "De"),
@@ -867,6 +880,8 @@ pub static EO: &[(&str, &str)] = &[
         "Lanĉi ĉe Hejmo anstataŭ Biblioteko.",
     ),
     ("Leaderboard rankings", "Rangotabeloj"),
+    ("Leaked", "Likinta"),
+    ("Leaked episodes", "Likintaj epizodoj"),
     (
         "Left unset, an accent falls back to the default theme's.",
         "Se ne agordita, emfazkoloro uzas tiun de la defaŭlta etoso.",
@@ -1944,6 +1959,7 @@ pub static EO: &[(&str, &str)] = &[
         "Marku la skatolon por akcepti la Kondiĉojn kaj konfirmi vian aĝon",
     ),
     ("Time", "Horo"),
+    ("Time Traveller", "Tempovojaĝanto"),
     (
         "Title already in this list",
         "La titolo jam estas en ĉi tiu listo",
@@ -2443,10 +2459,18 @@ pub static EO: &[(&str, &str)] = &[
         "{n} jam estis en via biblioteko",
     ),
     ("{n} episodes", "{n} epizodoj"),
+    (
+        "{n} episodes before their air date",
+        "{n} epizodoj antaŭ sia elsenda dato",
+    ),
     ("{n} episodes in 24 hours", "{n} epizodoj en 24 horoj"),
     (
         "{n} episodes in {days} days",
         "{n} epizodoj en {days} tagoj",
+    ),
+    (
+        "{n} episodes within 24 hours of getting out early",
+        "{n} epizodoj ene de 24 horoj post frua apero",
     ),
     (
         "{n} episodes within a day of airing",

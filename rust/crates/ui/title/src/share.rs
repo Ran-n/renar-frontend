@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:52:30.798583
-+ Revised: 	2026/12/28 09:43:48.929385
++ Revised: 	2026/12/29 16:29:20.925908
 */
 
 //! The pictures a title's page shares: the title's own card, a season's and an episode's. Each says what the page says,
@@ -12,6 +12,7 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use futures_util::future::join;
 use renar_model_api::{Details, Episode, Kind, Ratings};
+use renar_model_i18n::Lang;
 use renar_platform_api::{Api, ApiError, EpisodeRef};
 use renar_ui_home::wording::dates::air_date_text;
 use renar_ui_home::wording::facts::episodes_text;
@@ -20,8 +21,8 @@ use renar_ui_share::wording::{
     episode_air, episode_grade, season_run, show_facts, show_status, title_grade,
 };
 use renar_ui_share::{
-    About, GradesOf, Paths, SeasonCard, TitleCard, share_grades, share_season, share_series,
-    share_title,
+    About, EpisodeAir, GradesOf, Paths, SeasonCard, TitleCard, share_grades, share_season,
+    share_series, share_title,
 };
 use renar_ui_watch::today;
 
@@ -41,6 +42,12 @@ fn heard<T>(answer: Result<T, ApiError>, what: &'static str) -> Option<T> {
 /// A grade as the page shows it: within 1 to 100, whatever an import left.
 fn clamped(grade: Option<i32>) -> Option<i32> {
     grade.map(|grade| grade.clamp(1, 100))
+}
+
+/// What the card of `episode` says of whether it is out, by its official day alone: a picture that is sent around never
+/// says that something leaked.
+fn air_of(episode: &Episode, lang: Lang) -> Option<(String, EpisodeAir)> {
+    episode_air(episode.air_date.as_deref(), today(), lang)
 }
 
 impl Page {
@@ -243,7 +250,7 @@ impl Page {
             let lang = words().lang();
             let ours = ratings.map_or((None, 0), |ratings| (ratings.average, ratings.count));
             let grade = episode_grade(ours, (episode.vote_average, episode.vote_count));
-            let air = episode_air(episode.air_date.as_deref(), today(), lang);
+            let air = air_of(&episode, lang);
             let day = episode.air_date.as_deref().filter(|day| !day.is_empty());
             let (own, still) = self.own_of(spot);
             let card = TitleCard {
@@ -275,12 +282,14 @@ impl Page {
 #[cfg(test)]
 mod tests {
     use dioxus::prelude::*;
-    use renar_model_api::Kind;
+    use renar_model_api::{Episode, Kind};
+    use renar_model_i18n::Lang;
     use renar_platform_settings::Settings;
     use renar_ui_share::{ShareSheet, use_sharer};
     use renar_ui_shared::testing::{settle, use_app};
     use renar_ui_shared::{Dialogs, Nav, Opening, Screen};
 
+    use super::air_of;
     use crate::page::{Job, Page, use_page};
 
     #[component]
@@ -321,6 +330,17 @@ mod tests {
         dom.in_scope(ScopeId::APP, || {
             consume_context::<Dialogs>().close_newest(consume_context::<Nav>())
         })
+    }
+
+    #[test]
+    fn the_card_of_a_leaked_episode_says_that_it_hasn_t_aired() {
+        let episode = Episode {
+            air_date: Some("9000-01-02".to_owned()),
+            leaked_at: Some(jiff::Timestamp::UNIX_EPOCH),
+            ..Episode::default()
+        };
+        let said = air_of(&episode, Lang::English).map(|(text, _)| text);
+        assert_eq!(said.as_deref(), Some("Unaired"));
     }
 
     #[test]

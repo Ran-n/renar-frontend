@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/29 15:35:25.541767
++ Revised: 	2026/12/29 16:46:13.233608
 -->
 
 # User guide
@@ -34,6 +34,16 @@ The large card is what you watched last, with its progress: the outer and inner 
 
 Renar opens here unless you turn off **Profile › Open on Home**. **Home progress style** changes the rings to a bar or a
 percentage, and **Continue-watching hero** hides the large card.
+
+### Leaked episodes
+
+Now and then an episode gets out before its air date. Renar goes by the official dates unless you turn on
+**Profile › Leaked episodes**, which is off for everybody at first. With it on, such an episode counts as out: it shows on
+Home, in the episode list and on its own page as **Leaked**, with its official date beside it, and you can mark it, by
+itself or with its season. From its official date on it is an episode like any other. Turning the setting off again keeps
+what you marked and the badges you earned.
+
+Renar only says that the episode got out. Pictures you share never say that it leaked.
 
 ## Library
 
@@ -91,8 +101,8 @@ see what aired lately.
 shows and the **Diary**, which lists everything by day. The ranking against other people is part of Premium.
 
 Badges are earned by watching: **On air** (an episode within a day of airing), **Binge**, **Premiere night**, **Finale**,
-the **Daily streak**, and **All year round** for watching something in every month of a year, which comes when the year
-is over. A card opens when you earn one. Your profile shows the best five, and **Show all** opens the rest, by
+the **Daily streak**, **Time Traveller** and **Fresh from the Future** for [leaked episodes](#leaked-episodes), and
+**All year round** for watching something in every month of a year, which comes when the year is over. A card opens when you earn one. Your profile shows the best five, and **Show all** opens the rest, by
 kind and by level.
 
 All of them but the one for a whole year have levels: Unranked, Wood, Iron, Bronze, Silver, Gold, Platinum, Emerald, Ruby and
@@ -101,6 +111,8 @@ Diamond, each harder than the one before:
 - **On air** and **Binge** are about one show, and count its episodes. Up to Silver a binge is the episodes of 24 hours;
   from Gold on, those of several days: 3 for Gold, up to 21 for Diamond.
 - **Premiere night** counts the shows whose season premieres you watched within a day, and **Finale** the series finales.
+- **Time Traveller** counts the episodes you marked before their air date, and **Fresh from the Future** those you marked
+  within 24 hours of getting out early.
 - **Daily streak** counts days in a row, from 3 for the first level to 3 years for Diamond.
 
 What you bring from TV Time and the like counts for On air, Premiere night and Finale, with the times it brings. It

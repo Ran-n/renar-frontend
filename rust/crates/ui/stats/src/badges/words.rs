@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.853240
-+ Revised: 	2026/12/29 15:35:26.058834
++ Revised: 	2026/12/29 18:00:34.804666
 */
 
 //! What each badge is called, its level and why it was earned, and one place on the shelf for each however many of its
@@ -38,6 +38,8 @@ pub fn name(badge: &Badge, lang: Lang) -> String {
         BINGE => "Binge",
         "premiere_night" => "Premiere night",
         "finale" => "Finale",
+        "time_traveller" => "Time Traveller",
+        "fresh_from_the_future" => "Fresh from the Future",
         STREAK => "Daily streak",
         YEAR => "All year round",
         code => return capitalized(&code.replace('_', " ")),
@@ -87,6 +89,14 @@ fn sentences(code: &str) -> Option<[&'static str; 2]> {
         "finale" => [
             "A series finale within a day of airing",
             "{n} series finales within a day of airing",
+        ],
+        "time_traveller" => [
+            "An episode before its air date",
+            "{n} episodes before their air date",
+        ],
+        "fresh_from_the_future" => [
+            "An episode within 24 hours of getting out early",
+            "{n} episodes within 24 hours of getting out early",
         ],
         STREAK => ["{n} day in a row", "{n} days in a row"],
         YEAR => ["Watching in every month of the year"; 2],
@@ -214,6 +224,42 @@ mod tests {
         let said = |tier| reason(&badge("finale", tier, None), Lang::English);
         assert_eq!(said(1), "A series finale within a day of airing");
         assert_eq!(said(3), "3 series finales within a day of airing");
+    }
+
+    #[test]
+    fn the_badges_of_leaks_are_named_and_say_what_earns_them() {
+        let said = |code, tier, lang| {
+            let badge = badge(code, tier, None);
+            (name(&badge, lang), caption(&badge, lang))
+        };
+        let traveller = said("time_traveller", 1, Lang::English);
+        assert_eq!(traveller.0, "Time Traveller");
+        assert_eq!(traveller.1, "An episode before its air date");
+        let fresh = said("fresh_from_the_future", 5, Lang::Galician);
+        assert_eq!(fresh.0, "Recén chegado do futuro");
+        assert_eq!(
+            fresh.1,
+            "5 episodios nas 24 horas seguintes a saíren antes de tempo"
+        );
+    }
+
+    /// Everybody sees the badges of a profile, and nothing public says that something leaked.
+    #[test]
+    fn the_badges_of_leaks_never_speak_of_a_leak() {
+        let leaks = ["leak", "filtra", "vaza", "divulg", "likin", "likiĝ"];
+        for lang in Lang::ALL {
+            for (code, count) in [
+                ("time_traveller", 1),
+                ("time_traveller", 5),
+                ("fresh_from_the_future", 1),
+                ("fresh_from_the_future", 5),
+            ] {
+                let badge = badge(code, count, None);
+                let said =
+                    format!("{} {}", name(&badge, lang), reason(&badge, lang)).to_lowercase();
+                assert!(leaks.iter().all(|leak| !said.contains(leak)), "{said}");
+            }
+        }
     }
 
     #[test]

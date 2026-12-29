@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.656749
-+ Revised: 	2026/12/28 16:33:09.427535
++ Revised: 	2026/12/29 16:29:20.748672
 */
 
 //! What a title's page and an episode's page know, and how they keep up with the other screens. What the opener knew is
@@ -70,21 +70,24 @@ pub type EpisodeList = Rc<Vec<Rc<Episode>>>;
 #[derive(Clone, Default)]
 pub struct Recent(Rc<RefCell<Option<Kept>>>);
 
+/// Whose answers the kept seasons are: the title, the language, and whether the account sees leaks, which are in them.
+type Of = (i64, Lang, bool);
+
 struct Kept {
-    of: (i64, Lang),
+    of: Of,
     seasons: BTreeMap<i32, EpisodeList>,
 }
 
 impl Recent {
     /// The episodes of a season, if they were here a moment ago.
-    pub fn find(&self, of: (i64, Lang), season: i32) -> Option<EpisodeList> {
+    pub fn find(&self, of: Of, season: i32) -> Option<EpisodeList> {
         let kept = self.0.borrow();
         let kept = kept.as_ref().filter(|kept| kept.of == of)?;
         kept.seasons.get(&season).cloned()
     }
 
     /// Keeps a season; those of any other title go.
-    pub fn keep(&self, of: (i64, Lang), season: i32, episodes: EpisodeList) {
+    pub fn keep(&self, of: Of, season: i32, episodes: EpisodeList) {
         let mut kept = self.0.borrow_mut();
         let before = kept.take().filter(|kept| kept.of == of);
         let mut now = before.unwrap_or_else(|| Kept {

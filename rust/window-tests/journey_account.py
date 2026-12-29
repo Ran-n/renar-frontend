@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:19.728537
-Revised: 2026/12/29 10:17:28.246741
+Revised: 2026/12/29 16:29:21.392216
 
 The reader's own account: name, address, photo, language, switches and the size of a page. The name is saved three ways,
 because its dialog outlives the screen it was opened from: that once closed the program.
@@ -17,6 +17,7 @@ _SWITCHES = {
     "Open on Home": "home_on_launch",
     "Continue-watching hero": "home_hero_enabled",
     "Show original titles": "show_original_titles",
+    "Leaked episodes": "shows_leaks",
 }
 
 

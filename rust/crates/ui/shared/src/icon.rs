@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.585564
-+ Revised: 	2026/12/28 07:30:14.879455
++ Revised: 	2026/12/29 16:29:20.000689
 */
 
 //! The icons, Google's Material Symbols (Apache 2.0) as the Flet app draws them.
@@ -184,6 +184,7 @@ pub enum Symbol {
     DeleteSweep,
     BellOutline,
     Blocked,
+    Droplet,
 }
 
 impl Symbol {
@@ -634,6 +635,9 @@ impl Symbol {
             }
             Self::DeleteSweep => {
                 "M15 16h4v2h-4zm0-8h7v2h-7zm0 4h6v2h-6zM3 18c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V8H3v10zM14 5h-3l-1-1H6L5 5H2v2h12z"
+            }
+            Self::Droplet => {
+                "M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8zm0 18c-3.35 0-6-2.57-6-6.2 0-2.34 1.95-5.44 6-9.14 4.05 3.7 6 6.79 6 9.14 0 3.63-2.65 6.2-6 6.2z"
             }
             Self::Stats => "M4 9h4v11H4zm12 4h4v7h-4zm-6-9h4v16h-4z",
             Self::Tv => {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.622323
-+ Revised: 	2026/12/28 12:19:21.713010
++ Revised: 	2026/12/29 16:29:20.662700
 */
 
 //! Marking episodes as watched, and everything that hangs on it: rewatches, grades, and catching up with what was skipped.
@@ -12,7 +12,7 @@ use dioxus::prelude::*;
 use renar_model_api::{Episode, EpisodeBulk, EpisodeSet, RatingsSummary, WatchedEpisode};
 use renar_model_i18n::fill;
 use renar_platform_api::{Api, ApiError, EpisodeRef, Part};
-use renar_ui_watch::is_future;
+use renar_ui_watch::is_to_come;
 
 use crate::asks::Ask;
 use crate::history::{Lots, Mark, Spot, count, markable, summary_of};
@@ -85,7 +85,7 @@ impl Page {
         match self.watch_of(spot(&episode)) {
             Some(watch) if watch.rewatch_count > 0 => self.undo(watch).await,
             Some(_) => self.unmark(&episode).await,
-            None if is_future(episode.air_date.as_deref()) => {}
+            None if is_to_come(&episode) => {}
             None => self.mark(&episode).await,
         }
     }
@@ -131,10 +131,8 @@ impl Page {
         };
         let here = spot(episode);
         // an episode without a day, or still to come, never counted for its season
-        let counted = episode
-            .air_date
-            .as_deref()
-            .is_some_and(|day| !day.is_empty() && !is_future(Some(day)));
+        let has_day = episode.air_date.as_ref().is_some_and(|day| !day.is_empty());
+        let counted = has_day && !is_to_come(episode);
         self.edit(|history| {
             history.mark(&[(here.0, vec![here.1])], Mark::Unwatched);
             if counted {

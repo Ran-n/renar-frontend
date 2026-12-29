@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.274636
-+ Revised: 	2026/12/28 07:30:17.608248
++ Revised: 	2026/12/29 16:29:20.251553
 */
 
 //! The check of an episode and the buttons beside it.
@@ -13,7 +13,7 @@ use renar_model_api::{Episode, WatchedEpisode};
 use renar_model_i18n::fill;
 use renar_ui_shared::{Icon, Symbol, Words, use_words};
 use renar_ui_talk::{RatingArc, rating_label};
-use renar_ui_watch::{HoldButton, Tally, air_text, is_future};
+use renar_ui_watch::{HoldButton, Tally, air_text, is_to_come};
 
 use crate::asks::Ask;
 use crate::marks::spot;
@@ -28,7 +28,7 @@ fn again_of(watch: Option<&WatchedEpisode>) -> i32 {
 fn check_text(episode: &Episode, watch: Option<&WatchedEpisode>, words: Words) -> String {
     let day = episode.air_date.as_deref();
     let text = match (watch, day) {
-        (None, Some(day)) if is_future(Some(day)) => {
+        (None, Some(day)) if is_to_come(episode) => {
             return fill(
                 words.tr("Airs on {date}"),
                 &[("date", &air_text(day, words))],
@@ -56,7 +56,7 @@ pub fn Check(episode: Rc<Episode>, watch: Option<WatchedEpisode>) -> Element {
     let at = spot(&episode);
     let again = again_of(watch.as_ref());
     let label = check_text(&episode, watch.as_ref(), words);
-    let disabled = watch.is_none() && is_future(episode.air_date.as_deref());
+    let disabled = watch.is_none() && is_to_come(&episode);
     let hold = use_callback(move |()| page.once(Job::Episode(at), page.watch_again(at)));
     let is_watched = watch.is_some();
     rsx! {

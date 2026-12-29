@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.364171
-+ Revised: 	2026/12/25 02:50:30.364171
++ Revised: 	2026/12/29 16:29:19.751073
 */
 
 //! What a release date means today: what is out, what is still to come.
@@ -16,6 +16,18 @@ use super::dates::day_text;
 pub fn is_future(air_date: Option<&str>, today: Date) -> bool {
     let day = air_date.and_then(|text| text.parse::<Date>().ok());
     day.is_some_and(|day| day > today)
+}
+
+/// "Leaked · 08 Jan 2027": the mark of an episode that got out before its official day, `air_date`; `None` from that day
+/// on.
+#[must_use]
+pub fn leaked_text(air_date: Option<Date>, today: Date, lang: Lang) -> Option<String> {
+    let leaked = lang.tr("Leaked");
+    match air_date {
+        Some(day) if day <= today => None,
+        Some(day) => Some(format!("{leaked} · {}", day_text(day, lang))),
+        None => Some(leaked.to_owned()),
+    }
 }
 
 /// How much of a season or an episode is out.
@@ -104,6 +116,15 @@ mod tests {
         assert_eq!(airs, Airs::Aired);
         assert_eq!(text, "01 Jan 2026 \u{2013} 08 Jan 2026");
         assert_eq!(season_run([].into_iter(), date(2026, 1, 1), EN), None);
+    }
+
+    #[test]
+    fn a_leak_is_marked_with_its_official_day_until_it_comes() {
+        let said = |day| leaked_text(day, date(2026, 1, 1), EN);
+        let tomorrow = said(Some(date(2026, 1, 2)));
+        assert_eq!(tomorrow.as_deref(), Some("Leaked · 02 Jan 2026"));
+        assert_eq!(said(Some(date(2026, 1, 1))), None);
+        assert_eq!(said(None).as_deref(), Some("Leaked"));
     }
 
     #[test]

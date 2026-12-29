@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.739220
-+ Revised: 	2026/12/28 07:30:13.578710
++ Revised: 	2026/12/29 16:29:19.494038
 */
 
 //! A row of the rest that is under way. As with the large card, the setting's preview draws it without [`Actions`].
@@ -38,6 +38,9 @@ pub fn Row(face: Face, colours: ProgressColours, actions: Option<Actions>) -> El
                     }
                 }
                 small { {face.meta.clone()} }
+                if let Some(leaked) = &face.leaked {
+                    small { class: "home-leaked", {leaked.clone()} }
+                }
                 if !has_rings && face.has_progress() {
                     div { class: "home-strip", {indicator} }
                 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.378341
-+ Revised: 	2026/12/25 10:20:09.560292
++ Revised: 	2026/12/29 16:29:19.418145
 */
 
 //! One entry of Home's list: which card it gets, what it says and where it leads.
@@ -17,6 +17,8 @@ use crate::hero::{Actions, Face, Hero, Place};
 use crate::progress::{ProgressStyle, season_share, series_share};
 use crate::row::Row;
 use crate::store::Home;
+use crate::wording::airing::leaked_text;
+use crate::wording::dates::today;
 use crate::wording::media::shown_title;
 
 /// The card of `entry`.
@@ -77,6 +79,10 @@ fn face_of(entry: &Entry, user: Option<&User>, lang: Lang) -> Face {
         kind: entry.media_type,
         title: shown_title(entry, user).to_owned(),
         meta: meta.join(" · "),
+        leaked: entry
+            .next_leaked
+            .then(|| leaked_text(entry.next_air_date, today(), lang))
+            .flatten(),
         poster: entry.poster_url.clone(),
         backdrop: entry.backdrop_url.clone(),
         is_favorite: entry.is_favorite,
@@ -156,5 +162,14 @@ mod tests {
         assert_eq!(meta(next.clone()), "2×03");
         next["next_episode_name"] = json!("First Snow");
         assert_eq!(meta(next), "2×03 · First Snow");
+    }
+
+    #[test]
+    fn a_card_says_that_its_next_episode_leaked_only_when_the_server_does() {
+        let leaked = |fields| face_of(&entry(&fields), None, Lang::English).leaked;
+        let said = json!({"next_air_date": "9000-01-02", "next_leaked": true});
+        assert_eq!(leaked(said).as_deref(), Some("Leaked · 02 Jan 9000"));
+        assert_eq!(leaked(json!({"next_air_date": "9000-01-02"})), None);
+        assert_eq!(leaked(json!({})), None, "an older server");
     }
 }

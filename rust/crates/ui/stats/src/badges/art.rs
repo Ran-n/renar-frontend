@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.543778
-+ Revised: 	2026/12/29 15:35:25.824253
++ Revised: 	2026/12/29 16:29:20.093025
 */
 
 //! What each badge looks like: a hexagon in the colours of its level, with the poster of its series or a drawing in it, and
@@ -23,6 +23,8 @@ const ON_AIR: &str = "M12 9a3 3 0 0 0-1.2 5.75V21h2.4v-6.25A3 3 0 0 0 12 9zM7.1 
 const BINGE: &str = "M5 11h14l-2 10.5H7zM8 5a3 3 0 0 0-2.9 4.5h13.9A2.8 2.8 0 0 0 16.3 5.4 3.5 3.5 0 0 0 10.2 5.9 3 3 0 0 0 8 5z";
 const PREMIERE: &str = "M12 2l3 6.6 7 .8-5.2 4.8 1.4 7L12 17.7 5.8 21.2l1.4-7L2 9.4l7-.8z";
 const FINALE: &str = "M3 3h18v3H3zM4 7h7c0 6-2 9-5 10v4H4zM20 7h-7c0 6 2 9 5 10v4h2z";
+const REWIND: &str = "M11.5 4.5v15L1.5 12zM21.5 4.5v15l-10-7.5z";
+const PARCEL: &str = "M12 1.5 2.5 6.3 12 11l9.5-4.7zM2 8.2v9.3l9 4.7v-9.5zM22 8.2v9.3l-9 4.7v-9.5z";
 const FLAME: &str = "M13.5.7s.700 2.6.7 4.8c0 2-1.3 3.7-3.4 3.7S7.2 7.5 7.2 5.5C5.2 7.5 4 10.6 4 14a8 8 0 0 0 16 0c0-5.4-2.6-10.2-6.5-13.3z";
 const CUP: &str = "M5 4h14v3h3c0 4-1.5 6-4.3 6.3A6 6 0 0 1 13.3 16v2.5H17V21H7v-2.5h3.7V16a6 6 0 0 1-4.4-2.7C3.5 13 2 11 2 7h3z";
 
@@ -35,6 +37,8 @@ fn sign(code: &str) -> Option<&'static str> {
         "binge" => BINGE,
         "premiere_night" => PREMIERE,
         "finale" => FINALE,
+        "time_traveller" => REWIND,
+        "fresh_from_the_future" => PARCEL,
         STREAK => FLAME,
         YEAR => CUP,
         _ => return None,
@@ -46,6 +50,8 @@ fn drawing(code: &str) -> Option<&'static str> {
     Some(match code {
         "premiere_night" => include_str!("../art/premiere_night.svg"),
         "finale" => include_str!("../art/finale.svg"),
+        "time_traveller" => include_str!("../art/time_traveller.svg"),
+        "fresh_from_the_future" => include_str!("../art/fresh_from_the_future.svg"),
         STREAK => include_str!("../art/daily_streak.svg"),
         _ => return None,
     })
@@ -142,6 +148,9 @@ mod tests {
     #[test]
     fn only_the_badges_of_this_version_have_a_sign_and_a_drawing() {
         assert!(sign("binge").is_some() && drawing("finale").is_some());
+        for code in ["time_traveller", "fresh_from_the_future"] {
+            assert!(sign(code).is_some() && drawing(code).is_some(), "{code}");
+        }
         assert!(sign("night_owl").is_none() && drawing("night_owl").is_none());
     }
 }

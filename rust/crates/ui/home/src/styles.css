@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.246274
-+ Revised: 	2026/12/28 07:30:13.788417
++ Revised: 	2026/12/29 18:00:34.317268
 */
 
 /* Home, and the settings of how it looks. Its cards keep the heights progress.rs counts with: 216 for the large one, 76
@@ -47,7 +47,9 @@
 .home-hero-words strong, .home-hero-words small, .home-row-words strong, .home-row-words small { display: block;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-hero-words strong { font-size: 17px; line-height: 1.35; font-weight: 800; }
-.home-hero-words small { margin-top: 2px; font-size: 12px; opacity: .7; }
+.home-hero-words small { margin-top: 2px; font-size: 12px; color: rgb(255 255 255 / .7); }
+/* over a picture of any colour the theme's purple may not read: a light one in every theme, on a dark ground of its own */
+.home-hero-words .home-leaked { padding: 0 6px; border-radius: 4px; font-weight: 700; color: #ecd0ff; background: rgb(0 0 0 / .55); }
 .home-strip { padding: 4px 0 8px; }
 .home-no-strip { height: 10px; }
 .home-watch { display: flex; align-items: center; max-width: 100%; margin-left: auto; padding: 8px 14px;
@@ -65,7 +67,9 @@
 .home-row-title strong { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; }
 .home-row-title .icon { margin-left: 4px; }
 .home-row-words small { margin-top: 2px; min-height: 15px; font-size: 11px; color: var(--on-surface-variant); }
+.home-row-words .home-leaked { min-height: 0; margin-top: 0; line-height: 13px; font-weight: 600; color: var(--text-purple); }
 .home-row .home-strip { padding: 5px 0 0; }
+.home-row .home-leaked + .home-strip { padding-top: 2px; }
 .home-watch-icon { position: relative; width: 44px; height: 44px; margin-left: 6px; display: grid; place-items: center;
   flex: none; border-radius: 50%; color: var(--primary); }
 .home-watch-icon:active { background: var(--primary-container); }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:34.603738
-+ Revised: 	2026/12/27 23:47:02.298585
++ Revised: 	2026/12/29 16:29:19.921008
 */
 
 //! The settings that are on or off: some the account's, one this device's.
@@ -27,6 +27,8 @@ pub enum Choice {
     Hero,
     /// Titles go by their original name.
     OriginalTitles,
+    /// Episodes that leaked count as out.
+    Leaks,
 }
 
 impl Choice {
@@ -35,6 +37,7 @@ impl Choice {
             Self::OpenOnHome => Symbol::HomeOutline,
             Self::Hero => Symbol::PlayOutline,
             Self::OriginalTitles => Symbol::Subtitles,
+            Self::Leaks => Symbol::Droplet,
         }
     }
 
@@ -54,6 +57,12 @@ impl Choice {
                 words.tr("Show original titles"),
                 words.tr("Always show each title in its original language instead of yours."),
             ),
+            Self::Leaks => (
+                words.tr("Leaked episodes"),
+                words.tr(
+                    "Episodes that got out before their air date show on Home and can be marked.",
+                ),
+            ),
         }
     }
 
@@ -62,6 +71,7 @@ impl Choice {
             Self::OpenOnHome => user.home_on_launch,
             Self::Hero => user.home_hero_enabled,
             Self::OriginalTitles => user.show_original_titles,
+            Self::Leaks => matches!(user.shows_leaks, Some(true)),
         }
     }
 
@@ -79,6 +89,10 @@ impl Choice {
             },
             Self::OriginalTitles => ProfileUpdate {
                 show_original_titles: on,
+                ..nothing
+            },
+            Self::Leaks => ProfileUpdate {
+                shows_leaks: on,
                 ..nothing
             },
         }
@@ -153,12 +167,18 @@ mod tests {
             ..User::default()
         };
         assert!(Choice::OpenOnHome.of(&user));
+        assert!(!Choice::Leaks.of(&user), "off until it is turned on");
         assert!(!Choice::Hero.of(&user) && !Choice::OriginalTitles.of(&user));
         let change = Choice::Hero.change(Some(false));
         assert_eq!(change.home_hero_enabled, Some(false));
         assert_eq!(
             (change.home_on_launch, change.show_original_titles),
             (None, None)
+        );
+        let leaks = Choice::Leaks.change(Some(true));
+        assert_eq!(
+            (leaks.shows_leaks, leaks.home_hero_enabled),
+            (Some(true), None)
         );
     }
 }

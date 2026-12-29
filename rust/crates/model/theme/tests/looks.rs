@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:19:06.550511
-+ Revised: 	2026/12/28 07:30:12.695887
++ Revised: 	2026/12/29 18:00:33.892564
 */
 
 //! Every theme paints what the Flet app paints (`flutter.json`, written by `scripts/themes.py`).
@@ -148,6 +148,15 @@ fn plain_small_text_reads_on_the_page_and_on_a_card_in_every_theme() {
             let contrast = look.get(text).contrast(look.get(fill));
             assert!(contrast >= 4.5, "{name}: {text} on {fill} is {contrast:.2}");
         }
+    }
+}
+
+#[test]
+fn a_leak_s_purple_reads_on_a_seen_row_in_every_theme() {
+    for (name, look) in looks() {
+        let ground = look.get("page").mixed_with(look.get("primary"), 0.05);
+        let contrast = look.purple_on_seen().contrast(ground);
+        assert!(contrast >= 4.5, "{name}: {contrast:.2}");
     }
 }
 

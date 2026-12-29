@@ -5624,3 +5624,29 @@ the new one. The app said "a new code has been sent" and not where, so whoever
 couldn't read the old address waited for a letter that never came, and could
 never change it. The password proves more than an old mailbox does, and a phone
 left unlocked is no longer enough to begin the change.
+
+### Leaked episodes count as out only for accounts that ask for them (Rust app)
+
+"Leaked episodes" is a setting of the account, off by default. With it off the server says nothing of a leak, so the app
+has nothing to hide. With it on, an episode that got out before its air date is treated as one that aired. In the app one
+question decides it, `is_to_come` in `ui/watch/src/dates.rs`, and everything that marks episodes asks it: the check, the
+season, the whole show, and the offer to mark the earlier ones. `is_leaked` beside it only chooses the label.
+
+- **The label** is "Leaked" with the official date, in the theme's purple. Yellow stays for "Unaired": one can be watched
+  and the other can't, and no two states share a colour. Over a picture it is a fixed light purple, because a light theme's
+  own doesn't read there, and on Home's large card it has a dark ground too. It goes away on the official date
+  of the reader's own clock, whatever the server still sends; an episode with `leaked_at` is never locked. On Home's rows it has a line of its own, because on a phone the episode's name would push it out of the one above.
+- **A season that hasn't begun** loses its "Unaired" line once one of its episodes leaked. There is something to watch, and
+  every episode says its own day.
+- **Shared pictures** go by the official date (`air_of` in `ui/title/src/share.rs`), so they say "Unaired".
+- **An older server** sends no `shows_leaks`; the switch then isn't drawn, since it could do nothing.
+
+**Why:** official dates are what most people expect, and showing leaks to everybody could read as encouraging piracy, which
+app stores forbid. Whoever does watch early couldn't mark it until the air date.
+
+### The badges of leaked episodes are drawn as time, not as leaks (Rust app)
+
+Time Traveller is a clock whose hands went back along a spiral; Fresh from the Future is a parcel with a clock on it,
+still steaming, that has just come through a ring of light. Their small signs are a rewind and a parcel. Neither shows
+anything leaking, and both are original drawings, with no film in them. Their texts don't say "leaked" in any language
+either: everybody sees the badges of a profile, while the label and the setting are the reader's own.

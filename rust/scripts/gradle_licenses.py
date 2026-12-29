@@ -2,10 +2,11 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 08:10:13.652736
-Revised: 2026/12/28 08:18:32.870990
+Revised: 2026/12/29 01:20:03.535738
 
-The licenses of what Gradle adds to the Android app, for licenses.py. Which libraries those are, and under which license
-each is, comes from packaging/android/libraries.json; here is who holds them and what else their licenses ask for.
+The licenses of what Gradle adds to the Android app, for app_licenses.py. Which libraries those are, and under which
+license each is, comes from packaging/android/libraries.json; here is who holds them and what else their licenses ask
+for.
 """
 
 import sys

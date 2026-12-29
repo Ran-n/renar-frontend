@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:22.643337
-Revised: 2026/12/28 04:18:27.490228
+Revised: 2026/12/29 01:20:03.564704
 
 What guards an account: its password, the authenticator from turning it on to turning it off, and deleting the account
 or thinking better of it.
@@ -13,12 +13,6 @@ from window_reader import Reader
 from window_stage import Stage
 
 _NEW = "made-up-pass-78"
-
-
-def _code(backend: Backend, name: str) -> str:
-    """What the authenticator app shows now. A code counts once, so the server is made to forget the last one."""
-    backend.hook(f"/_itest/reset_authenticator_step/{name}")
-    return backend.hook(f"/_itest/authenticator_code/{name}")["code"]
 
 
 def _password(reader: Reader, backend: Backend, name: str) -> Account:
@@ -42,12 +36,14 @@ def _turn_on(reader: Reader, backend: Backend, account: Account) -> None:
     reader.press("Turn on")
     reader.type("Current password", _NEW)
     reader.wrote("POST", "/auth/authenticator/begin", lambda: reader.press("Next"))
-    reader.type("Code", _code(backend, account.name))
+    reader.type("Code", backend.authenticator_code(account.name))
     reader.press("Turn on")
     _keep_codes(reader)
+    reader.holds(account.is_signed_out, "the end of the sessions on other devices")
+    account.sign_in(_NEW)
     reader.holds(lambda: account.ask("/auth/authenticator")["enabled"], "an authenticator")
     reader.press("New recovery codes")
-    reader.type("Code", _code(backend, account.name))
+    reader.type("Code", backend.authenticator_code(account.name))
     reader.wrote("POST", "/auth/authenticator/recovery-codes", lambda: reader.press("Confirm"))
     _keep_codes(reader)
 
@@ -59,7 +55,7 @@ def _sign_in_with_a_code(reader: Reader, backend: Backend, account: Account) -> 
     reader.type("Password", _NEW)
     reader.press("Log in")
     reader.sees_screen("Authenticator")
-    reader.type("Code", _code(backend, account.name))
+    reader.type("Code", backend.authenticator_code(account.name))
     reader.wrote("POST", "/auth/login/code", lambda: reader.press("Sign in"))
     reader.sees_screen("Home")
 
@@ -68,7 +64,7 @@ def _turn_off(reader: Reader, backend: Backend, account: Account) -> None:
     reader.tab("Profile")
     reader.press("Security")
     reader.press("Turn off")
-    reader.type("Code", _code(backend, account.name))
+    reader.type("Code", backend.authenticator_code(account.name))
     reader.wrote("POST", "/auth/authenticator/disable", lambda: reader.press("Confirm"))
     reader.holds(lambda: not account.ask("/auth/authenticator")["enabled"], "no authenticator")
 
@@ -95,7 +91,7 @@ def _made_to_have_one(reader: Reader, backend: Backend) -> None:
     reader.type("Password", PASSWORD)
     reader.press("Log in")
     reader.sees_field("Code")
-    reader.type("Code", _code(backend, "guard_helper"))
+    reader.type("Code", backend.authenticator_code("guard_helper"))
     reader.wrote("POST", "/auth/authenticator/confirm", lambda: reader.press("Turn on"))
     _keep_codes(reader)
     reader.sees_screen("Home")

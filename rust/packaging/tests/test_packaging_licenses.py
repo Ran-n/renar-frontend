@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 06:30:26.676878
-Revised: 2026/12/28 08:18:32.562328
+Revised: 2026/12/29 01:20:03.449614
 
 The libraries Gradle adds to the Android app are in the list of licenses its reader sees, and the packaging stops when
 the app would hold others.
@@ -10,23 +10,22 @@ the app would hold others.
 
 import json
 
+import app_licenses
 import gradle_licenses
 import pytest
 from activity import LIBRARIES
 from libraries import license_of, listed, refuse_unlisted
-
-import licenses
 
 APACHE = "Apache License\nVersion 2.0"
 BY_DX = ("androidx.webkit:webkit", "androidx.appcompat:appcompat", "com.google.android.material:material")
 
 
 def android() -> dict[str, dict]:
-    return {row["name"]: row for row in licenses.gradle("android", APACHE)}
+    return {row["name"]: row for row in app_licenses.gradle("android", APACHE)}
 
 
 def test_every_library_gradle_packs_is_in_the_android_list() -> None:
-    shown = json.loads(licenses.rendered(list(android().values())))["packages"]
+    shown = json.loads(app_licenses.rendered(list(android().values())))["packages"]
     assert len(shown) == len(listed())
     assert sorted(row["version"] for row in shown) == sorted(library.rpartition(":")[2] for library in listed())
     for row in shown:
@@ -48,7 +47,7 @@ def test_what_a_library_asks_for_beside_its_license_is_passed_on() -> None:
 
 
 def test_windows_has_none_of_them() -> None:
-    assert licenses.gradle("windows", APACHE) == []
+    assert app_licenses.gradle("windows", APACHE) == []
 
 
 @pytest.mark.parametrize(

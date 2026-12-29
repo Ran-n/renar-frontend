@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.332015
-Revised: 2026/12/28 08:18:32.495539
+Revised: 2026/12/29 01:20:03.420373
 
 Builds every Android release file in one command: an APK per CPU, the universal APK and the Google Play bundle, each
 signed with the upload key, searched for build-machine paths, and given a BLAKE3 checksum; the APKs also get the
@@ -93,7 +93,7 @@ def build_libraries(build: Build, server: str) -> None:
     shutil.rmtree(build.project / "app" / "src" / "main" / "assets", ignore_errors=True)
     clear_activity(build.project)
     # the app shows every package's license; the list isn't in the repository
-    subprocess.run([sys.executable, ROOT / "scripts" / "licenses.py"], check=True)
+    subprocess.run([sys.executable, ROOT / "scripts" / "app_licenses.py"], check=True)
     for abi, triple in TRIPLES.items():
         command = ["dx", "build", "--platform", "android", "--release", "--target", triple]
         for channel, target in ((APK, f"android-{abi}"), (PLAY, "android-aab")):

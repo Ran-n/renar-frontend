@@ -2,14 +2,14 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 02:50:48.331535
-Revised: 2026/12/28 08:18:32.621735
+Revised: 2026/12/29 01:20:03.506672
 
 Writes the licenses of every package in the app (crates/ui/about/src/licenses.json) for Profile, Third-party
 licenses. The packages come from `cargo tree`, their texts from cargo's own copy of their sources; on Android also the
 libraries Gradle adds (gradle_licenses.py). The list stays out of the repository
 (other people's notices carry their email addresses): packaging the app writes it.
 
-    python scripts/licenses.py [--system android|windows] [--check] [--whole-lock]
+    python scripts/app_licenses.py [--system android|windows] [--check] [--whole-lock]
 
 `--system` is the one the app is packaged for (Android unless said): each has packages the other doesn't.
 `--check` writes nothing and fails when the list is out of date. `--whole-lock` lists every package of Cargo.lock
@@ -141,7 +141,7 @@ def main() -> None:
     if not options.check:
         OUT.write_text(new, encoding="utf-8", newline="\n")
     elif not OUT.is_file() or OUT.read_text(encoding="utf-8") != new:
-        sys.exit(f"{OUT} is out of date: run scripts/licenses.py")
+        sys.exit(f"{OUT} is out of date: run scripts/app_licenses.py")
 
 
 if __name__ == "__main__":

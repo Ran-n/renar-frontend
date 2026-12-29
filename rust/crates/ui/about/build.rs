@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 03:04:37.110624
-+ Revised: 	2026/12/25 03:04:37.110624
++ Revised: 	2026/12/29 01:20:03.330911
 */
 
-//! Hands the list of licenses to the crate. `scripts/licenses.py` writes it when the app is packaged; it is not in the
+//! Hands the list of licenses to the crate. `scripts/app_licenses.py` writes it when the app is packaged; it is not in the
 //! repository, because other people's notices carry their email addresses. Without it the list is empty.
 
 use std::path::Path;

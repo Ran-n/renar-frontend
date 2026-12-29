@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:27.369429
-Revised: 2026/12/28 04:18:27.831702
+Revised: 2026/12/29 01:20:13.860966
 
 Renar's server for the window tests: `renar-contract-server` of a renar-backend checkout, on an emptied scratch schema
 of this PC's PostgreSQL, with made-up films, series and books behind it. Nothing here goes through the app's proxy.
@@ -130,6 +130,11 @@ class Backend:
         answer.raise_for_status()
         return answer.json()
 
+    def authenticator_code(self, name: str) -> str:
+        """What the authenticator app shows now. A code counts once, so the server is made to forget the last one."""
+        self.hook(f"/_itest/reset_authenticator_step/{name}")
+        return self.hook(f"/_itest/authenticator_code/{name}")["code"]
+
     def code_of(self, send: Callable[[], None]) -> str:
         """The code in the letter that `send` has the server write. Only the last letter's is known, so areas take
         turns."""
@@ -168,9 +173,21 @@ class Account:
 
     def __init__(self, backend: Backend, name: str, password: str) -> None:
         self.backend, self.name = backend, name
-        answer = backend.line.post("/auth/login", data={"username": name, "password": password})
+        self._headers: dict[str, str] = {}
+        self.sign_in(password)
+
+    def sign_in(self, password: str) -> None:
+        """A new session, with a code too where the account has an authenticator."""
+        line = self.backend.line
+        answer = line.post("/auth/login", data={"username": self.name, "password": password})
+        if answer.status_code == 401 and "challenge" in answer.json():
+            step = {"challenge": answer.json()["challenge"], "code": self.backend.authenticator_code(self.name)}
+            answer = line.post("/auth/login/code", json=step)
         answer.raise_for_status()
         self._headers = {"Authorization": f"Bearer {answer.json()['access_token']}"}
+
+    def is_signed_out(self) -> bool:
+        return self.backend.line.get("/auth/me", headers=self._headers).status_code == 401
 
     def ask(self, path: str, **query: Any) -> Any:
         answer = self.backend.line.get(path, params=query, headers=self._headers)

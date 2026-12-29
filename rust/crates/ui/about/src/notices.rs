@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:26.806865
-+ Revised: 	2026/12/25 03:04:37.466202
++ Revised: 	2026/12/29 01:20:03.359659
 */
 
-//! Every package in the app and its license, as `scripts/licenses.py` wrote them when the app was packaged. A build
+//! Every package in the app and its license, as `scripts/app_licenses.py` wrote them when the app was packaged. A build
 //! without that list has an empty one.
 
 use serde::Deserialize;

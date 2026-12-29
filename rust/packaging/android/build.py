@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/24 09:41:14.697858
-Revised: 2026/12/28 08:18:32.376403
+Revised: 2026/12/29 01:20:03.389903
 
 Builds the Android test APK: dx's release build, the window coloured like the app, signed with a debug key.
 
@@ -148,7 +148,7 @@ def main() -> None:
     clear_activity(project)
     args.out.unlink(missing_ok=True)  # a failed build leaves no older one to be taken for it
     # the app shows every package's license; the list isn't in the repository
-    subprocess.run([sys.executable, ROOT / "scripts" / "licenses.py"], check=True)
+    subprocess.run([sys.executable, ROOT / "scripts" / "app_licenses.py"], check=True)
     subprocess.run(
         ["dx", "build", "--platform", "android", "--release", "--target", args.target], cwd=APP, check=True, env=env
     )

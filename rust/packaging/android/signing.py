@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:31.473469
-Revised: 2026/12/25 13:52:31.473469
+Revised: 2026/12/29 02:11:30.575051
 
 Signing Android release files with the upload key, the one every released APK carries, so Android installs a new one
 as an update.
@@ -114,7 +114,14 @@ def certificate(apk: Path) -> str:
     """The SHA-256 of the certificate `apk` is signed with, as apksigner prints it."""
     command = [str(build_tools() / tool("apksigner", ".bat")), "verify", "--print-certs", str(apk)]
     printed = subprocess.run(command, check=True, capture_output=True, text=True).stdout
-    found = re.search(r"Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})", printed)
-    if not found:
-        raise SystemExit(f"{apk}: apksigner named no signer")
-    return found.group(1)
+    return signer(printed, apk)
+
+
+def signer(printed: str, apk: Path) -> str:
+    """The one certificate in what apksigner `printed` of `apk`: "Signer #1 certificate …" up to build tools 36, and one
+    line for each signature scheme ("V3.0 Signer: certificate …") since 37."""
+    line = r"^(?:Signer #\d+|V\d\S* Signer(?: #\d+)?:?) certificate SHA-256 digest: ([0-9a-f]{64})\s*$"
+    found = set(re.findall(line, printed, re.MULTILINE))
+    if len(found) != 1:
+        raise SystemExit(f"{apk}: apksigner named {'several signers' if found else 'no signer'}")
+    return found.pop()

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/28 09:31:11.865363
++ Revised: 	2026/12/29 02:12:10.701292
 -->
 
 # Backlog
@@ -14,9 +14,9 @@ parked from `TODO.md` on 2026-11-14 keep their original text under Notes.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **17** | **36** |
+| **16** | **38** |
 
-Next backlog number: 71
+Next backlog number: 73
 
 ## Index
 
@@ -56,6 +56,8 @@ Next backlog number: 71
 - [B59. Loading rings keep the other look's frames after a light/dark switch](#b59-loading-rings-keep-the-other-looks-frames-after-a-lightdark-switch)
 - [B68. Send the browser's UTC offset from the web app](#b68-send-the-browsers-utc-offset-from-the-web-app)
 - [B70. Write Arabic, Hebrew, Hindi and Thai on the pictures to share](#b70-write-arabic-hebrew-hindi-and-thai-on-the-pictures-to-share)
+- [B71. Name the Windows program "Renar" in its product name too](#b71-name-the-windows-program-renar-in-its-product-name-too)
+- [B72. Fill the season bar for series that number their episodes on](#b72-fill-the-season-bar-for-series-that-number-their-episodes-on)
 
 ## Using the backlog
 
@@ -834,3 +836,24 @@ it, and a comment loses them, or reads "…" when nothing else is left.
   0.52 MB. Check first which shaping crate is kept up.
 - Widths, ink and outlines would go by runs of shaped letters instead of single ones, each line put in order after it is
   broken, and Thai broken by a dictionary or between letter groups.
+
+## B71. Name the Windows program "Renar" in its product name too
+
+**Added:** 2026-12-29 · Area: Windows packaging
+**Why:** Properties, Details of `renar.exe` shows "renar-rust" as the product name; its description and icon are right.
+dx takes it from `name` in `rust/crates/app/renar/Dioxus.toml`, which also names the build folders and the Android
+project.
+**Goal:** the product name reads "Renar".
+
+### Notes
+- The paths that carry the old name: `git grep renar-rust rust`. Seen in 0.31.1 and 0.32.0.
+
+## B72. Fill the season bar for series that number their episodes on
+
+**Added:** 2026-12-29 · Area: Home
+**Why:** `season_share` (`rust/crates/ui/home/src/progress.rs`) takes the next episode's number for its place in the
+season. Where the numbers go on from one season to the next, season 2 begins at, say, 13 of 12, and its bar is full.
+**Goal:** the bar shows how much of that season is watched.
+
+### Notes
+- The server would have to send the season's first number, or how many of its episodes were watched.

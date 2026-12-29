@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/25 13:52:33.075582
-Revised: 2026/12/28 05:34:29.766044
+Revised: 2026/12/29 02:12:10.761318
 
 The release's rules that need no build: numbers, names, stamps, the notes and what may be uploaded where.
 """
@@ -21,6 +21,7 @@ import release
 import release_env
 import release_files
 import release_notes
+import signing
 import stamps
 
 
@@ -92,6 +93,19 @@ def test_a_release_that_is_signed_later_still_needs_the_production_server(monkey
         portable.settle(portable.arguments())
     monkeypatch.setattr("sys.argv", ["portable.py", "--trial"])
     assert portable.settle(portable.arguments()) == ("https://api.dev.example.com", None)
+
+
+@pytest.mark.parametrize("words", ["Signer #1 certificate", "V3.0 Signer: certificate", "V2 Signer: certificate"])
+def test_the_signer_is_read_in_the_words_of_every_apksigner(words: str) -> None:
+    ours, other, apk = "ab" * 32, "cd" * 32, Path("renar.apk")
+    line = f"{words} SHA-256 digest: {ours}\n"
+    others = f"V3.0 Signer: public key SHA-256 digest: {other}\n"
+    around = f"{others}Source Stamp Signer certificate SHA-256 digest: {other}\n"
+    assert signing.signer(around + line, apk) == ours
+    with pytest.raises(SystemExit, match="no signer"):
+        signing.signer(around, apk)
+    with pytest.raises(SystemExit, match="several signers"):
+        signing.signer(line + line.replace(ours, other), apk)
 
 
 def test_an_apk_is_signed_with_a_certificate_the_website_names(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

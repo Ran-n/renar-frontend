@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/28 09:31:11.984575
++ Revised: 	2026/12/29 02:12:10.645929
 -->
 
 # TODO
@@ -25,7 +25,7 @@ before implementing it.
 
 | To do | Backlog |
 |:-----:|:-------:|
-| **17** | **36** |
+| **16** | **38** |
 
 Next item number: 102
 
@@ -46,7 +46,6 @@ Next item number: 102
 - [96. Show Wrapped as swipeable story cards, each shareable as an image](#96-show-wrapped-as-swipeable-story-cards-each-shareable-as-an-image)
 - [97. Add premium Wrapped extras: card themes and past years](#97-add-premium-wrapped-extras-card-themes-and-past-years)
 - [98. Draw and name the history badges, the book-against-film ones among them](#98-draw-and-name-the-history-badges-the-book-against-film-ones-among-them)
-- [100. Show a series' grades as a grid of seasons and episodes](#100-show-a-series-grades-as-a-grid-of-seasons-and-episodes)
 - [101. Share a title through one sheet, with a link that opens it](#101-share-a-title-through-one-sheet-with-a-link-that-opens-it)
 
 ## Adding an item
@@ -673,36 +672,6 @@ code as a name, no reason, and the title's poster or a plain medal.
 - [ ] No badge of the server's catalogue falls back to its code or to the medal.
 - [ ] The turned one is the same drawing, and the names keep the joke in every language.
 - [ ] `scripts/ci.sh rust` passes.
-
-## 100. Show a series' grades as a grid of seasons and episodes
-
-**[Pending manual review]** · Area: A series' page (`rust/crates/ui/title/src/grades.rs`,
-`rust/crates/platform/share/src/grid_card.rs`)
-
-**Why:** the grid, its sources and its picture are built and on the changelog of 0.32.0. The owner wanted to see them
-before they are released.
-**Goal:** the owner has seen them.
-
-### Behaviour
-- As built: `docs/design-decisions.md`, "Episode grade grid".
-
-### Out of scope
-- IMDb's grades. Its free data is for personal, non-commercial use only
-  (https://developer.imdb.com/non-commercial-datasets), which has to be held against Renar's premium plan first. Neither
-  IMDb nor Series Graph is scraped.
-
-### Implementation
-1. Show the owner the view and the picture, in light and in dark: a short series, one of 30 seasons and one of 100
-   episodes, on a phone.
-
-### Tests
-- `rust/crates/platform/share/src/grid.rs` and `rust/window-tests/journey_series.py` have them.
-
-### Docs
-- None.
-
-### Done when
-- [ ] The owner has seen the pictures.
 
 ## 101. Share a title through one sheet, with a link that opens it
 

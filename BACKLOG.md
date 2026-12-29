@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/29 21:59:46.626145
++ Revised: 	2026/12/29 23:44:30.615714
 -->
 
 # Backlog
@@ -37,7 +37,7 @@ Next backlog number: 73
 - [B16. Payment processor decision: Paddle](#b16-payment-processor-decision-paddle)
 - [B17. Ads for non-premium users — parked, not recommended for now](#b17-ads-for-non-premium-users--parked-not-recommended-for-now)
 - [B18. iOS build has no verified path](#b18-ios-build-has-no-verified-path)
-- [B19. Web build isn't hosted anywhere yet](#b19-web-build-isnt-hosted-anywhere-yet)
+- [B19. Loose ends of the web version](#b19-loose-ends-of-the-web-version)
 - [B20. Publish the home page of renar.app](#b20-publish-the-home-page-of-renarapp)
 - [B21. Cover the diary, season grades and review reactions in the live-backend tests](#b21-cover-the-diary-season-grades-and-review-reactions-in-the-live-backend-tests)
 - [B22. Library filter: only what my streaming services have where I am](#b22-library-filter-only-what-my-streaming-services-have-where-i-am)
@@ -445,20 +445,18 @@ confirmed available. Apple Developer Program account ($99/yr) not
 created yet. Worth confirming a build path exists before assuming an
 App Store release is scoped the same as the Android one.
 
-## B19. Web build isn't hosted anywhere yet
+## B19. Loose ends of the web version
 
 **Added:** 2026-11-14 · Area: Publishing (app stores, web, going public)
-**Why:** the web version is built (`rust/packaging/web/build.py`) and not published.
-**Goal:** `https://renar.app` opens it.
+**Why:** the web version has been at `https://renar.app` since 2026-12-29, with a few gaps.
+**Goal:** it works and stays quiet in the browsers people use.
 
 ### Notes
-- Decided 2026-12-29: Cloudflare Pages (project `renar-site`), at the root of `renar.app`, which replaces the earlier
-  plan of the landing page there and the app at `app.renar.app`.
-- Before publishing: the production server runs the version the app needs, and `CORS_ORIGINS` lists
-  `https://renar.app`. The steps are in `docs/development.md`, "Publish the website".
+- Only Chromium was tried, not Firefox or Safari.
 - The server doesn't expose `Content-Disposition` to the page, so a copy of the reader's data is always saved as
   `renar-export.7z`.
-- Only Chromium was tried.
+- Cloudflare adds its own bot-detection script to the pages of `renar.app` and `api.renar.app`, and the pages' rules
+  block it: two errors in the browser's console, nothing seen to break.
 
 ## B20. Publish the home page of renar.app
 

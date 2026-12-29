@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.307886
-+ Revised: 	2026/12/25 02:50:28.307886
++ Revised: 	2026/12/29 20:30:02.098027
 */
 
 //! Asking again and again how a long job goes, over a connection that may drop.
@@ -35,7 +35,7 @@ impl Patience {
             failures = self.0,
             "the server couldn't say how the job goes"
         );
-        tokio::time::sleep(RETRY).await;
+        renar_platform_time::sleep(RETRY).await;
     }
 }
 

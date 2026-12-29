@@ -9,6 +9,7 @@ share only the server, so several run at once; whatever happens, nothing of an a
 """
 
 import logging
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -19,7 +20,9 @@ from window_app import App
 from window_backend import PASSWORD, Account, Backend
 from window_proxy import Proxy
 from window_reader import Reader
+from window_web import BrowserApp
 
+WEB = os.environ.get("RENAR_WINDOW_TESTS") == "web"
 _log = logging.getLogger("window_stage")
 FAILED = Path(__file__).resolve().parents[1] / "target" / "window-tests"
 
@@ -53,7 +56,8 @@ def stage(tools: Tools, area: str) -> Iterator[Stage]:
     """An area with the app open on its sign-in screen."""
     folder = tools.folder / f"{tools.folder.name}-{area}"
     proxy = Proxy(tools.backend.address)
-    reader = Reader(App(tools.app, folder), proxy, tools.backend)
+    run = BrowserApp(folder) if WEB else App(tools.app, folder)
+    reader = Reader(run, proxy, tools.backend)
     try:
         reader.open()
         yield Stage(reader, tools.backend, proxy)

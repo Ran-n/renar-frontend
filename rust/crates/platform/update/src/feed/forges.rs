@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.483091
-+ Revised: 	2026/12/27 23:00:18.340848
++ Revised: 	2026/12/29 20:30:01.104452
 */
 
 //! A computer's feed: GitHub and GitLab, both asked at once, the newer answer taken, and the release proven (its
@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use futures_util::future::join;
 use reqwest::Client;
+use futures_util::StreamExt;
 use serde_json::Value;
 
 use super::forge_json::{ForgeRelease, parse_github, parse_gitlab};
@@ -34,6 +35,7 @@ pub const GITHUB: &str = "https://api.github.com/repos/Ran-n/renar-frontend/rele
 pub const GITLAB: &str =
     "https://gitlab.com/api/v4/projects/Ran-n%2Frenar-frontend/releases/permalink/latest";
 
+#[cfg(not(target_family = "wasm"))]
 const CONNECT: Duration = Duration::from_secs(10);
 /// The whole answer: a body trickling in still ends here.
 const ANSWER: Duration = Duration::from_mins(2);
@@ -46,11 +48,11 @@ const MAX_ANSWER_BYTES: usize = 256 << 10;
 /// # Errors
 /// The system's TLS setup couldn't be used.
 pub fn client() -> reqwest::Result<Client> {
-    Client::builder()
-        .https_only(true)
-        .connect_timeout(CONNECT)
-        .user_agent(format!("Renar/{VERSION}"))
-        .build()
+    let builder = Client::builder().user_agent(format!("Renar/{VERSION}"));
+    // the copy in a browser asks no forge: its page is the newest by being loaded
+    #[cfg(not(target_family = "wasm"))]
+    let builder = builder.https_only(true).connect_timeout(CONNECT);
+    builder.build()
 }
 
 /// The body of `address`, at most [`MAX_ANSWER_BYTES`]; else the reason in words fit for the log, without the address.
@@ -58,7 +60,7 @@ async fn small(client: &Client, address: &str) -> Result<Vec<u8>, String> {
     let request = client
         .get(address)
         .header("Accept", "application/json, text/plain");
-    let mut answer = request
+    let answer = request
         .timeout(ANSWER)
         .send()
         .await
@@ -66,8 +68,8 @@ async fn small(client: &Client, address: &str) -> Result<Vec<u8>, String> {
     if !answer.status().is_success() {
         return Err(format!("the server answered {}", answer.status().as_u16()));
     }
-    let mut body = Vec::new();
-    while let Some(chunk) = answer.chunk().await.map_err(|error| reason(&error))? {
+    let (mut body, mut chunks) = (Vec::new(), answer.bytes_stream());
+    while let Some(chunk) = chunks.next().await.transpose().map_err(|error| reason(&error))? {
         body.extend_from_slice(&chunk);
         if body.len() > MAX_ANSWER_BYTES {
             return Err("the server's answer is too large".into());

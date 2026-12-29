@@ -14,8 +14,10 @@ import re
 import shutil
 import struct
 import time
+from collections.abc import Callable
 from pathlib import Path
 
+from playwright.sync_api import Page, Playwright
 from window_desktop import Program, is_on_screen, press_close
 from window_proxy import wait_until
 from window_windows import Leash, forget_credentials
@@ -71,6 +73,12 @@ class App:
         self._process = Program(self.program, os.environ | own, self.output)
         self._leash.hold(self._process.handle)
         wait_until(self._is_listening, "the app's page", seconds=_START_S)
+
+    def connect(self, playwright: Playwright, register: Callable[[], None]) -> Page:
+        """The page of the window that is open."""
+        browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{self.port}")
+        register()  # after connecting, or this page never gets it
+        return browser.contexts[0].pages[0]
 
     def _is_listening(self) -> bool:
         """The browser of the page picks a free port and writes down which."""

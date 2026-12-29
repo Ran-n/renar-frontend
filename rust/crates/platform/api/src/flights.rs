@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:45:56.819941
-+ Revised: 	2026/12/28 12:19:20.979466
++ Revised: 	2026/12/29 20:30:00.368597
 */
 
 //! Reads on their way, shared: two parts of the app that ask for the same thing at the same moment get one answer.
@@ -61,13 +61,16 @@ impl Api {
         };
         let api = self.clone();
         let start = move || {
-            async move {
+            let read = async move {
                 let answer = api
                     .exchange(request, (Bearer::Session, Errand::Read))
                     .await?;
                 answer.checked().map(Arc::new)
-            }
-            .boxed()
+            };
+            // a browser's requests aren't `Send`, and its page has one thread
+            #[cfg(target_family = "wasm")]
+            let read = send_wrapper::SendWrapper::new(read);
+            read.boxed()
         };
         self.flights().board(ask, start).await
     }

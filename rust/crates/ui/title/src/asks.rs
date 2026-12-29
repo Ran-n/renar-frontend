@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.160580
-+ Revised: 	2026/12/26 20:11:36.853383
++ Revised: 	2026/12/29 20:30:03.245551
 */
 
 //! What opens on top of the page: questions before something is lost, grades, and the list of rewatches.
@@ -14,7 +14,7 @@ use renar_model_i18n::fill;
 use renar_platform_api::Part;
 use renar_ui_lists::AddToList;
 use renar_ui_shared::{
-    AskToRemove, Dialog, IconButton, PICTURES, Symbol, remove_from_library, use_words,
+    AskToRemove, Dialog, IconButton, Symbol, picture_src, remove_from_library, use_words,
 };
 use renar_ui_talk::{RatingDialog, RatingHistory};
 use renar_ui_watch::{WatchEvents, complain};
@@ -249,7 +249,7 @@ fn Zoom(path: String) -> Element {
             actions: rsx! {
                 button { class: "text", r#type: "button", onclick: move |_| page.close(), {words.tr("Close")} }
             },
-            img { class: "title-zoomed", src: "/{PICTURES}{path}", alt: "", onclick: move |_| page.close() }
+            img { class: "title-zoomed", src: picture_src(&path), alt: "", onclick: move |_| page.close() }
         }
     }
 }

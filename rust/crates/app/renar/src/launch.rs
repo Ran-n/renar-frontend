@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:10.989073
-+ Revised: 	2026/12/28 04:18:25.806499
++ Revised: 	2026/12/29 20:30:00.034799
 */
 
 //! Opening the app on each platform. The stylesheet and the theme are in the page itself, so its first frame already
@@ -11,7 +11,7 @@ use dioxus::prelude::*;
 use renar_platform_api::Api;
 use renar_platform_settings::Settings;
 use renar_ui_auth::SERVER;
-#[cfg(any(feature = "desktop", feature = "mobile"))]
+#[cfg(any(feature = "desktop", feature = "mobile", feature = "web"))]
 use renar_ui_shared::{Theme, painted, painted_as_the_system};
 
 #[cfg(any(feature = "desktop", feature = "mobile"))]
@@ -24,8 +24,8 @@ if (typeof WeakRef === "undefined")
 
 /// A picture that fails gives way to the icon under it, instead of showing the browser's torn page. Neither event climbs
 /// the page, so they are caught on their way down.
-#[cfg(any(feature = "desktop", feature = "mobile"))]
-const PICTURES: &str = r#"
+#[cfg(any(feature = "desktop", feature = "mobile", feature = "web"))]
+pub const PICTURES: &str = r#"
 for (const [event, shown] of [["error", "hidden"], ["load", ""]])
     document.addEventListener(event, ({ target }) => {
         if (target instanceof HTMLImageElement) target.style.visibility = shown;
@@ -57,8 +57,24 @@ fn index(colours: &str) -> String {
     )
 }
 
+/// Puts the styles and the first colours in the page, which `index.html` can't hold: they are the app's own.
+#[cfg(feature = "web")]
+fn dress(colours: &str) {
+    let Some(page) = web_sys::window().and_then(|window| window.document()) else {
+        return;
+    };
+    let styles = format!("{} {colours}", renar_ui_workspace::styles());
+    let added = page.create_element("style").and_then(|style| {
+        style.set_text_content(Some(&styles));
+        page.head().map_or(Ok(()), |head| head.append_child(&style).map(drop))
+    });
+    if added.is_err() {
+        tracing::error!("the styles couldn't be put in the page");
+    }
+}
+
 /// The colours of the screen the app will open with.
-#[cfg(any(feature = "desktop", feature = "mobile"))]
+#[cfg(any(feature = "desktop", feature = "mobile", feature = "web"))]
 fn first_colours(api: &Api, settings: &Settings) -> String {
     if follows_the_system(api, settings) {
         painted_as_the_system()
@@ -68,7 +84,7 @@ fn first_colours(api: &Api, settings: &Settings) -> String {
 }
 
 /// Whether that screen has the system's look: signing in does, until a theme is picked on this device.
-#[cfg(any(feature = "desktop", feature = "mobile"))]
+#[cfg(any(feature = "desktop", feature = "mobile", feature = "web"))]
 fn follows_the_system(api: &Api, settings: &Settings) -> bool {
     !api.has_session() && !Theme::is_picked(settings)
 }
@@ -151,9 +167,17 @@ pub fn launch(app: fn() -> Element) {
             .with_context(settings)
             .launch(app);
     }
-    #[cfg(not(any(feature = "desktop", feature = "mobile")))]
+    #[cfg(feature = "web")]
+    {
+        dress(&first_colours(&api, &settings));
+        dioxus::LaunchBuilder::web()
+            .with_context(api)
+            .with_context(settings)
+            .launch(app);
+    }
+    #[cfg(not(any(feature = "desktop", feature = "mobile", feature = "web")))]
     {
         drop((app, api, settings));
-        tracing::error!("built without the `desktop` or `mobile` feature: nothing to open");
+        tracing::error!("built without the `desktop`, `mobile` or `web` feature: nothing to open");
     }
 }

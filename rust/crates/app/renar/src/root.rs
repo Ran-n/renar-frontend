@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.608059
-+ Revised: 	2026/12/27 23:00:16.477446
++ Revised: 	2026/12/29 20:30:00.100970
 */
 
 //! What the whole app stands on besides its server and settings: the pictures.
@@ -120,5 +120,45 @@ fn serve_pictures(api: Api) {
     });
 }
 
-#[cfg(not(any(feature = "desktop", feature = "mobile")))]
+/// Has the browser ask before the tab is closed while something is still on its way to the server, which closing
+/// would lose.
+#[cfg(feature = "web")]
+fn hold_the_tab(api: Api) {
+    use web_sys::wasm_bindgen::JsCast;
+    use web_sys::wasm_bindgen::closure::Closure;
+
+    let ask = Closure::<dyn Fn(web_sys::BeforeUnloadEvent)>::new(move |event: web_sys::BeforeUnloadEvent| {
+        if api.writes_under_way() > 0 {
+            event.prevent_default();
+            event.set_return_value("");
+        }
+    });
+    if let Some(window) = web_sys::window() {
+        window.set_onbeforeunload(Some(ask.as_ref().unchecked_ref()));
+    }
+    // the page's for as long as it is open
+    ask.forget();
+}
+
+/// In a browser the pictures come from the server itself. One that couldn't be had is asked for again each time the
+/// server may answer again.
+#[cfg(feature = "web")]
+fn serve_pictures(api: Api) {
+    use_hook(|| {
+        document::eval(crate::launch::PICTURES);
+        hold_the_tab(api.clone());
+        spawn(async move {
+            loop {
+                api.worth_asking_again().await;
+                document::eval(
+                    "for (const picture of document.images)
+                         if (picture.style.visibility === 'hidden') picture.src = picture.src;",
+                );
+                renar_platform_time::sleep(std::time::Duration::from_secs(10)).await;
+            }
+        });
+    });
+}
+
+#[cfg(not(any(feature = "desktop", feature = "mobile", feature = "web")))]
 fn serve_pictures(_api: Api) {}

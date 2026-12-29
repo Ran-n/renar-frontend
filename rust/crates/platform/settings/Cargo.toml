@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 23:38:05.342304
-#+ Revised: 	2026/12/25 14:19:34.715768
+#+ Revised: 	2026/12/29 20:30:00.698893
 # ------------------------------------------------------------------------------
 
 [package]
@@ -31,6 +31,9 @@ dirs = "6"
 # the Flet app's session on Windows: read with the user's own key
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+web-sys = { version = "0.3", features = ["Storage", "Window"] }
 
 [dev-dependencies]
 tempfile = "3"

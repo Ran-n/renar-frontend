@@ -54,9 +54,9 @@ class Reader:
         """Start the app and wait for its first screen."""
         self.app.start(self.proxy.address)
         self._playwright = sync_playwright().start()
-        browser = self._playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{self.app.port}")
-        self._playwright.selectors.register("named", path=_NAMED)  # after connecting, or this page never gets it
-        self.page = browser.contexts[0].pages[0]
+        self.page = self.app.connect(
+            self._playwright, lambda: self._playwright.selectors.register("named", path=_NAMED)
+        )
         self.page.set_default_timeout(_PATIENCE_MS)
         self.page.on("pageerror", lambda error: self._wrong.append(f"the page broke: {error}"))
         self.page.on("console", self._hear)
@@ -67,7 +67,8 @@ class Reader:
 
     def _hear(self, message: ConsoleMessage) -> None:
         # a picture that isn't there yet is asked for again by the app itself (root.rs)
-        if message.type == "error" and "Failed to load resource" not in message.text:
+        # a debug build of the web version looks for the server that reloads it, which only `dx serve` is
+        if message.type == "error" and not any(said in message.text for said in ("Failed to load resource", "/_dioxus?")):
             self._wrong.append(f"the page complained: {message.text}")
 
     def _watch(self, address: str) -> None:

@@ -1,13 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:28.805519
-+ Revised: 	2026/12/28 08:18:32.137310
++ Revised: 	2026/12/29 20:30:03.445215
 */
 
 //! What starts a check and what an Update press does. Each wait runs beside the screens, and goes on when the
 //! screen that asked is left.
 
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
+use std::time::SystemTime;
 
 use dioxus::prelude::*;
 use renar_platform_api::Api;
@@ -54,7 +55,7 @@ async fn pass(wait: Duration) {
         if left.is_zero() {
             return;
         }
-        tokio::time::sleep(left.min(LOOK)).await;
+        renar_platform_time::sleep(left.min(LOOK)).await;
     }
 }
 

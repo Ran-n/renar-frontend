@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.942426
-+ Revised: 	2026/12/28 10:41:40.354453
++ Revised: 	2026/12/29 20:30:02.229101
 */
 
 //! Which titles are in the reader's library, adding more, and taking them out.
@@ -157,7 +157,7 @@ impl Owned {
 
     async fn learn_after(self, wait: Duration) {
         if !*self.known.peek() {
-            tokio::time::sleep(wait).await;
+            renar_platform_time::sleep(wait).await;
             Box::pin(self.learn(&consume_context::<Api>())).await;
         }
     }

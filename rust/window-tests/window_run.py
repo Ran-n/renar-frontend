@@ -19,9 +19,10 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import window_backend
+import window_web
 from window_app import with_stack
 from window_backend import Backend
-from window_stage import Tools, stage
+from window_stage import WEB, Tools, stage
 from window_windows import Leash
 
 _log = logging.getLogger("window_run")
@@ -75,7 +76,12 @@ def _play(tools: Tools, area: str, played: Played) -> None:
 def playing(areas: list[str], folder: Path) -> Iterator[Played]:
     """Start `areas`. At the end the ones that didn't start yet are dropped, and the others finish and tidy up."""
     app = folder / "renar.exe"
-    with_stack(build_app(), app, part=_STACK_PART)
+    served = None
+    if WEB:
+        app = window_web.build()
+        served = window_web.serve(app)
+    else:
+        with_stack(build_app(), app, part=_STACK_PART)
     leash, played = Leash(), Played()
     backend = Backend(window_backend.build(), folder / "server", leash)
     pool = ThreadPoolExecutor(_AT_ONCE)
@@ -87,3 +93,5 @@ def playing(areas: list[str], folder: Path) -> Iterator[Played]:
         pool.shutdown(cancel_futures=True)
         backend.stop()
         leash.drop()
+        if served:
+            served.kill()

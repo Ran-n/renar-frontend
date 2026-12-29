@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 09:31:05.985664
-+ Revised: 	2026/12/28 09:33:17.222095
++ Revised: 	2026/12/29 20:30:00.899290
 */
 
 //! The device's own fonts, for the scripts Poppins doesn't write: Cyrillic, Greek, Japanese, Korean, Chinese and more.
@@ -32,6 +32,7 @@ pub struct Family {
     index: u32,
 }
 
+#[cfg(any(windows, target_os = "android", test))]
 const fn family(bold: &'static str, usual: &'static str) -> Family {
     Family {
         bold: Some(bold),
@@ -41,6 +42,7 @@ const fn family(bold: &'static str, usual: &'static str) -> Family {
 }
 
 /// A font with one file, which may hold every weight; `index` says which one of it.
+#[cfg(any(windows, target_os = "android", test))]
 const fn single(usual: &'static str, index: u32) -> Family {
     Family {
         bold: None,

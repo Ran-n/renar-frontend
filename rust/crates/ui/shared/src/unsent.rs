@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 05:51:10.597242
-+ Revised: 	2026/12/28 05:51:10.597242
++ Revised: 	2026/12/29 20:30:03.102519
 */
 
 //! What the reader did that isn't on the server yet: work that has to end before the app closes, updates itself or signs
@@ -15,7 +15,7 @@ use std::time::Duration;
 use dioxus::core::{provide_root_context, try_consume_context};
 use dioxus::prelude::*;
 use renar_platform_api::Api;
-use tokio::time::Instant;
+use renar_platform_time::TimerInstant as Instant;
 
 /// How often it is looked whether everything is sent.
 const LOOK: Duration = Duration::from_millis(50);
@@ -114,7 +114,7 @@ impl Unsent {
                 tracing::warn!(held, writes, "not waiting longer for what is being saved");
                 return;
             }
-            tokio::time::sleep(LOOK).await;
+            renar_platform_time::sleep(LOOK).await;
         }
     }
 }
@@ -216,7 +216,7 @@ mod tests {
         let (unsent, api) = (Unsent::default(), Api::at("nowhere", None));
         let _held = unsent.hold();
         let limit = Duration::from_millis(120);
-        let waited = tokio::time::timeout(limit * 10, unsent.settle(&api, limit));
+        let waited = renar_platform_time::timeout(limit * 10, unsent.settle(&api, limit));
         assert!(waited.await.is_ok());
     }
 }

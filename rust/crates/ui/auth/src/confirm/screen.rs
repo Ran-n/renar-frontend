@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.117154
-+ Revised: 	2026/12/29 09:25:36.542342
++ Revised: 	2026/12/29 20:30:01.501251
 */
 
 //! The confirmation screen as it is drawn.
@@ -127,7 +127,7 @@ fn Entry(flow: Flow) -> Element {
     let mut clock = use_signal(now);
     use_future(move || async move {
         loop {
-            tokio::time::sleep(Duration::from_secs(1)).await;
+            renar_platform_time::sleep(Duration::from_secs(1)).await;
             clock.set(now());
         }
     });

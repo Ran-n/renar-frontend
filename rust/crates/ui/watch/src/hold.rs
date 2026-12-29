@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:47.946692
-+ Revised: 	2026/12/28 09:28:27.616341
++ Revised: 	2026/12/29 20:30:03.642210
 */
 
 //! A button that does one thing when pressed and another when held down. The keyboard has the second one too, on the
@@ -59,7 +59,7 @@ pub fn HoldButton(
                 held.set(false);
                 let Some(onhold) = onhold else { return };
                 waiting.set(Some(spawn(async move {
-                    tokio::time::sleep(HOLD).await;
+                    renar_platform_time::sleep(HOLD).await;
                     held.set(true);
                     onhold.call(());
                 })));

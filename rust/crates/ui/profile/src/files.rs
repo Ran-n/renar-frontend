@@ -1,19 +1,27 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.727043
-+ Revised: 	2026/12/28 08:39:24.064440
++ Revised: 	2026/12/29 20:30:02.773733
 */
 
 //! Taking a file the reader picks and saving one where they choose, with what is said when it can't be done.
 
+#[cfg(not(target_family = "wasm"))]
 use std::path::{Path, PathBuf};
+#[cfg(not(target_family = "wasm"))]
 use std::sync::atomic::{AtomicU32, Ordering};
+#[cfg(not(target_family = "wasm"))]
 use std::{fs, io};
 
 use renar_model_i18n::fill;
-use renar_platform_files::{File, FileError, Saved, pick, save};
+#[cfg(not(target_family = "wasm"))]
+use renar_platform_files::save;
+use renar_platform_files::{File, FileError, Saved, pick};
+#[cfg(not(target_family = "wasm"))]
 use renar_platform_settings::cache_folder;
-use renar_ui_shared::{Words, outlive_or};
+use renar_ui_shared::Words;
+#[cfg(not(target_family = "wasm"))]
+use renar_ui_shared::outlive_or;
 
 /// The pictures the server takes.
 pub const IMAGES: [&str; 3] = ["image/png", "image/jpeg", "image/webp"];
@@ -53,16 +61,28 @@ fn refusal(error: &FileError, words: Words) -> String {
 /// # Errors
 /// The line to show.
 pub async fn save_file(file: File, kind: &'static str, words: Words) -> Result<Saved, String> {
-    // not the screen's own work: leaving it must neither cut the copy short nor leave the file in the cache
-    let saving = outlive_or(save_through_cache(file, kind), |_| {
-        tracing::info!("the screen that saved a file is gone");
-    });
-    match saving.await {
-        Some(Some(saved)) => Ok(saved),
-        _ => Err(words.tr("Could not save the file").to_owned()),
+    #[cfg(not(target_family = "wasm"))]
+    {
+        // not the screen's own work: leaving it must neither cut the copy short nor leave the file in the cache
+        let saving = outlive_or(save_through_cache(file, kind), |_| {
+            tracing::info!("the screen that saved a file is gone");
+        });
+        match saving.await {
+            Some(Some(saved)) => Ok(saved),
+            _ => Err(words.tr("Could not save the file").to_owned()),
+        }
+    }
+    // a browser downloads the bytes it is handed, and keeps no copy
+    #[cfg(target_family = "wasm")]
+    {
+        renar_platform_files::download(&file.name, &file.bytes, kind).map_err(|error| {
+        tracing::warn!(%error, "a file couldn't be saved");
+        words.tr("Could not save the file").to_owned()
+        })
     }
 }
 
+#[cfg(not(target_family = "wasm"))]
 /// The system copies a file, so `file` is one in the cache folder until it has. `None` when it failed (logged).
 async fn save_through_cache(file: File, kind: &str) -> Option<Saved> {
     let folder = cache_folder()?.join("saving");
@@ -80,6 +100,7 @@ async fn save_through_cache(file: File, kind: &str) -> Option<Saved> {
         .ok()
 }
 
+#[cfg(not(target_family = "wasm"))]
 /// Writes `bytes` to a file of its own in `folder`. Its name is a number: the reader's can hold what no path may.
 fn write_in(folder: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
     static LAST: AtomicU32 = AtomicU32::new(0);
@@ -92,12 +113,21 @@ fn write_in(folder: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
 
 /// Runs `work`, which takes a while, without holding the screen. `None` when it broke.
 pub async fn aside<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
-    let (done, answer) = futures_channel::oneshot::channel();
-    std::thread::spawn(move || drop(done.send(work())));
-    answer
-        .await
-        .inspect_err(|_| tracing::error!("work outside the screen broke"))
-        .ok()
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let (done, answer) = futures_channel::oneshot::channel();
+        std::thread::spawn(move || drop(done.send(work())));
+        answer
+            .await
+            .inspect_err(|_| tracing::error!("work outside the screen broke"))
+            .ok()
+    }
+    // a browser has one thread: the screen is painted first, then waits for the work
+    #[cfg(target_family = "wasm")]
+    {
+        renar_platform_time::sleep(std::time::Duration::from_millis(30)).await;
+        Some(work())
+    }
 }
 
 #[cfg(test)]

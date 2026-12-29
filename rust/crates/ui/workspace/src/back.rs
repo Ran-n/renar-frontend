@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:08.138497
-+ Revised: 	2026/12/27 23:47:13.324506
++ Revised: 	2026/12/29 20:30:03.706805
 */
 
 //! Android's back gesture. The activity (packaging/android/MainActivity.kt) asks the page through `window.renarBack()`,
@@ -12,6 +12,33 @@
 use dioxus::prelude::*;
 use renar_ui_shared::{Dialogs, Nav, use_words};
 
+/// A browser's Back button leaves the page unless the page has a step of its own to give it: one is kept while a screen
+/// or a dialog lies over a tab, and taken back when none does.
+#[cfg(target_family = "wasm")]
+const ANSWER: &str = r"
+let step = false, leaving = false;
+window.renarCanGo = (can) => {
+    window.renarCanGoBack = can;
+    if (can && !step) { history.pushState({ renar: true }, ''); step = true; }
+    else if (!can && step) { step = false; leaving = true; history.back(); }
+};
+window.addEventListener('popstate', () => {
+    if (leaving) { leaving = false; return; }
+    step = false;
+    if (window.renarCanGoBack) { dioxus.send('back'); setTimeout(() => window.renarCanGo(window.renarCanGoBack), 50); }
+});
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') dioxus.send('escape'); });
+window.renarCanGo(!!window.renarCanGoBack);
+await new Promise(() => {});
+";
+
+/// Says in the page whether there is anything to go back from.
+#[cfg(target_family = "wasm")]
+const CAN: &str = "window.renarCanGo ? window.renarCanGo(CAN) : (window.renarCanGoBack = CAN)";
+#[cfg(not(target_family = "wasm"))]
+const CAN: &str = "window.renarCanGoBack = CAN";
+
+#[cfg(not(target_family = "wasm"))]
 const ANSWER: &str = r"
 let last = 0;
 window.renarBack = () => {
@@ -35,7 +62,7 @@ pub fn BackGesture() -> Element {
     let mut asking = use_signal(|| false);
     use_effect(move || {
         let can = dialogs.any(nav) || nav.can_go_back();
-        document::eval(&format!("window.renarCanGoBack = {can}"));
+        document::eval(&CAN.replace("CAN", if can { "true" } else { "false" }));
     });
     use_hook(|| {
         spawn(async move {

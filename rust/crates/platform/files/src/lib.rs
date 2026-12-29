@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:55:24.782283
-+ Revised: 	2026/12/28 16:33:08.544436
++ Revised: 	2026/12/29 20:30:00.566438
 */
 
 //! Files between Renar and other apps: the system's picker, its "save as", its share sheet, and the text on its
@@ -13,15 +13,21 @@ use std::path::Path;
 mod android;
 #[cfg(any(target_os = "android", windows))]
 mod disk;
-#[cfg(not(any(target_os = "android", windows)))]
+#[cfg(not(any(target_os = "android", windows, target_family = "wasm")))]
 mod unsupported;
+#[cfg(target_family = "wasm")]
+mod web;
 #[cfg(windows)]
 mod win32;
 
 #[cfg(target_os = "android")]
 use android as system;
-#[cfg(not(any(target_os = "android", windows)))]
+#[cfg(not(any(target_os = "android", windows, target_family = "wasm")))]
 use unsupported as system;
+#[cfg(target_family = "wasm")]
+use web as system;
+#[cfg(target_family = "wasm")]
+pub use web::download;
 #[cfg(windows)]
 use win32 as system;
 
@@ -78,7 +84,7 @@ pub async fn pick(kinds: &[&str], limit: usize) -> Result<Option<File>, FileErro
 }
 
 /// Whether [`copied_text`] can answer on this platform.
-pub const READS_CLIPBOARD: bool = cfg!(any(windows, target_os = "android"));
+pub const READS_CLIPBOARD: bool = cfg!(any(windows, target_os = "android", target_family = "wasm"));
 
 /// The text on the system's clipboard, or `None` when it holds none.
 ///

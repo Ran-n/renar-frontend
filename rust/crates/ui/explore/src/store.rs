@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.021415
-+ Revised: 	2026/12/27 02:03:27.736579
++ Revised: 	2026/12/29 20:30:02.294590
 */
 
 //! What Explore shows and how it gets it. It lives as long as the screen, which stays built until the reader signs out.
@@ -180,7 +180,7 @@ impl Explore {
         let key = *self.keys.peek() + 1;
         self.keys.set(key);
         self.run(async move {
-            tokio::time::sleep(PAUSE).await;
+            renar_platform_time::sleep(PAUSE).await;
             // opening the screen again searches by itself
             if *self.keys.peek() == key && *self.is_open.peek() {
                 self.search();

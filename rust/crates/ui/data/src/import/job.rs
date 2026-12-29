@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:28.015386
-+ Revised: 	2026/12/28 05:51:18.619913
++ Revised: 	2026/12/29 20:30:02.032387
 */
 
 //! Where an import is: picking the file, sending it, and the server's work on it. All of it goes on when the screen is
@@ -164,7 +164,7 @@ impl Job {
     async fn follow(mut self, status: ImportStatus) {
         self.phase.set(Phase::Running(status));
         let mine = reader();
-        tokio::time::sleep(EVERY).await;
+        renar_platform_time::sleep(EVERY).await;
         self.watch(mine).await;
     }
 
@@ -184,7 +184,7 @@ impl Job {
                 Ok(status) => {
                     patience = Patience::default();
                     self.show(status);
-                    tokio::time::sleep(EVERY).await;
+                    renar_platform_time::sleep(EVERY).await;
                 }
                 Err(error) if patience.allows(&error) => {
                     self.line

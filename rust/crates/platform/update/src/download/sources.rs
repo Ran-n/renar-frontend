@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.174879
-+ Revised: 	2026/12/27 20:18:02.362887
++ Revised: 	2026/12/29 20:30:01.039651
 */
 
 //! The two places a release's file comes from: the reader's own server (a phone), or an https address (a computer).
@@ -74,6 +74,9 @@ fn body_of(answer: Response, from: u64) -> Result<Body, OpenError> {
         Err(error) if error.is_timeout() => Err(Broken("the request timed out".into())),
         Err(_) => Err(Broken("the connection failed".into())),
     });
+    // a browser's stream isn't `Send`, and its page has one thread
+    #[cfg(target_family = "wasm")]
+    let chunks = send_wrapper::SendWrapper::new(chunks);
     let sent = if status == StatusCode::PARTIAL_CONTENT {
         Sent::Rest
     } else {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/28 12:19:20.903780
++ Revised: 	2026/12/29 20:30:00.233354
 */
 
 //! The one client every request goes through: its session, its retries, and what the last writes were.
@@ -11,7 +11,8 @@ use std::time::Duration;
 
 use renar_platform_vault::rehearsal;
 use reqwest::header::{AUTHORIZATION, HeaderValue};
-use reqwest::{Certificate, Client, Method, Request, Response, StatusCode};
+use futures_util::StreamExt;
+use reqwest::{Client, Method, Request, Response, StatusCode};
 use tokio::sync::Notify;
 
 use crate::call::{Answer, Bearer, Call, Errand, FILE};
@@ -23,12 +24,14 @@ const BASE: &str = match option_env!("RENAR_API_URL") {
     Some(url) => url,
     None => "https://localhost:8443",
 };
+#[cfg(not(target_family = "wasm"))]
 const EXTRA_CA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/extra_ca.pem"));
 /// Waits before a read that didn't get through is sent again. A write never is: it may have got through.
 const RETRIES: [Duration; 2] = [Duration::from_millis(500), Duration::from_millis(1500)];
 /// A connection that brings nothing for this long is dead.
 const QUIET: Duration = Duration::from_secs(15);
 /// The longest an ordinary answer may take, however steadily it comes; a file has a time of its own.
+#[cfg(not(target_family = "wasm"))]
 const WHOLE: Duration = Duration::from_mins(2);
 /// Minutes east of UTC on the reader's clock, which decides the day a watch counts for.
 const CLOCK: &str = "x-utc-offset";
@@ -55,13 +58,21 @@ fn first_server() -> &'static str {
     rehearsal::server().unwrap_or(BASE)
 }
 
+/// The browser's own: it holds the connections, the certificates and the whole time of an answer is bounded by
+/// [`QUIET`] alone.
+#[cfg(target_family = "wasm")]
+fn new_client(_base: &str) -> Client {
+    Client::new()
+}
+
+#[cfg(not(target_family = "wasm"))]
 fn new_client(base: &str) -> Client {
     let mut builder = Client::builder()
         .timeout(WHOLE)
         .connect_timeout(Duration::from_secs(5))
         .https_only(is_secure(base));
     if !EXTRA_CA.is_empty() {
-        let extra = Certificate::from_pem(EXTRA_CA)
+        let extra = reqwest::Certificate::from_pem(EXTRA_CA)
             .expect("RENAR_EXTRA_CA held a certificate when this was built");
         builder = builder.add_root_certificate(extra);
     }
@@ -318,7 +329,7 @@ impl Api {
                 break;
             };
             match Box::pin(self.once(copy)).await {
-                Err(ApiError::Unreachable) => tokio::time::sleep(*wait).await,
+                Err(ApiError::Unreachable) => renar_platform_time::sleep(*wait).await,
                 settled => return settled,
             }
         }
@@ -328,7 +339,7 @@ impl Api {
     async fn once(&self, request: Request) -> Result<Answer, ApiError> {
         // a file on its way to the server is no silence: only its whole time ends it
         let quiet = if sends_a_file(&request) { FILE } else { QUIET };
-        let answer = tokio::time::timeout(quiet, self.http().execute(request)).await;
+        let answer = renar_platform_time::timeout(quiet, self.http().execute(request)).await;
         let answer = answer.map_err(|_| silent())??;
         Ok(Answer {
             status: answer.status(),
@@ -344,11 +355,11 @@ fn sends_a_file(request: &Request) -> bool {
 }
 
 /// The whole body of `answer`, unless nothing of it comes for `quiet`.
-async fn body_of(mut answer: Response, quiet: Duration) -> Result<Vec<u8>, ApiError> {
-    let mut body = Vec::new();
+async fn body_of(answer: Response, quiet: Duration) -> Result<Vec<u8>, ApiError> {
+    let (mut body, mut pieces) = (Vec::new(), answer.bytes_stream());
     loop {
-        let piece = tokio::time::timeout(quiet, answer.chunk()).await;
-        match piece.map_err(|_| silent())?? {
+        let piece = renar_platform_time::timeout(quiet, pieces.next()).await;
+        match piece.map_err(|_| silent())?.transpose()? {
             Some(piece) => body.extend_from_slice(&piece),
             None => return Ok(body),
         }

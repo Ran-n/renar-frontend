@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:56:32.713683
-+ Revised: 	2026/12/28 06:59:46.495075
++ Revised: 	2026/12/29 20:30:01.701765
 */
 
 //! The "are you a person" check, in a frame like the fields around it.
@@ -141,7 +141,7 @@ async fn wait(api: &Api, check: &HumanCheck) -> Option<String> {
             Ok(None) => {}
             Err(error) => tracing::warn!(%error, "could not ask whether the check is solved"),
         }
-        tokio::time::sleep(POLL).await;
+        renar_platform_time::sleep(POLL).await;
     }
     None
 }

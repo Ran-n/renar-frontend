@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 09:41:10.234474
-#+ Revised: 	2026/12/29 15:41:01.656432
+#+ Revised: 	2026/12/29 20:29:59.899650
 # ------------------------------------------------------------------------------
 
 # Renar's app in Rust, which took the place of the Flet one in src/ (docs/design-decisions.md, "Why the app was written again in Rust").
@@ -28,6 +28,7 @@ renar-platform-links = { path = "crates/platform/links" }
 renar-platform-pictures = { path = "crates/platform/pictures" }
 renar-platform-settings = { path = "crates/platform/settings" }
 renar-platform-scanner = { path = "crates/platform/scanner" }
+renar-platform-time = { path = "crates/platform/time" }
 renar-platform-update = { path = "crates/platform/update" }
 renar-platform-vault = { path = "crates/platform/vault" }
 renar-share = { path = "crates/platform/share" }

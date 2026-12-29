@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.838162
-+ Revised: 	2026/12/25 02:17:08.838162
++ Revised: 	2026/12/29 20:30:01.767515
 */
 
 //! The notice on Home and the tabs, above the tab bar, for an account whose address isn't confirmed. It is part of the
@@ -63,7 +63,7 @@ fn Notice() -> Element {
     let dismiss = move |_: MouseEvent| {
         leaving.set(true);
         spawn(async move {
-            tokio::time::sleep(FADES).await;
+            renar_platform_time::sleep(FADES).await;
             account.dismiss_reminder();
         });
     };

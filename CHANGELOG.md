@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Renar works in a web browser, with the same screens as the app. You stay signed in until you sign out. Share pictures and copies of your data are downloaded, and the browser's Back button goes back one screen. There is no barcode camera and no in-app updater there
+
 ## [0.34.0] - 2026-12-29
 
 ### Added

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.133876
-+ Revised: 	2026/12/25 02:50:31.133876
++ Revised: 	2026/12/29 20:30:02.637789
 */
 
 //! Searching the library while the reader types.
@@ -22,7 +22,7 @@ impl Library {
         self.typed.set(text);
         let turn = self.next_turn();
         self.go(async move {
-            tokio::time::sleep(PAUSE).await;
+            renar_platform_time::sleep(PAUSE).await;
             if self.turn.cloned() == turn && self.is_new() {
                 self.search();
             }

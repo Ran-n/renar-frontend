@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:26.696340
-+ Revised: 	2026/12/25 02:50:26.696340
++ Revised: 	2026/12/29 20:30:01.368853
 */
 
 //! The mark that draws itself: a press draws it again, two turn it once around.
@@ -58,7 +58,7 @@ pub fn LivingMark(size: u32, #[props(default)] draws: bool) -> Element {
         doing.set(next);
         if next == Doing::Waiting {
             spawn(async move {
-                tokio::time::sleep(SECOND_PRESS).await;
+                renar_platform_time::sleep(SECOND_PRESS).await;
                 if *doing.peek() == Doing::Waiting {
                     doing.set(Doing::Drawing);
                 }

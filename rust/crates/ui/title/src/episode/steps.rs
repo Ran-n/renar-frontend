@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:46.397885
-+ Revised: 	2026/12/28 19:22:32.342212
++ Revised: 	2026/12/29 20:30:03.311910
 */
 
 //! Going to the next episode or the one before, by sliding a finger or a pen across the page. A mouse that is dragged
 //! selects text, and so does a finger in a field.
 
 use std::rc::Rc;
-use std::time::Instant;
+use renar_platform_time::Instant;
 
 use dioxus::html::point_interaction::InteractionLocation;
 use dioxus::prelude::*;

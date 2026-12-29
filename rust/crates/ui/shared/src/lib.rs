@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/28 19:22:32.197546
++ Revised: 	2026/12/29 20:30:02.904821
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
@@ -51,7 +51,7 @@ pub use languages::{Flag, PickLanguage};
 pub use lasting::{Turns, outlive, outlive_or, spawn_in, use_is_open, use_return};
 pub use nav::{Layer, Nav, Opening, Screen, Trail, Within};
 pub use page::{copy, system_is_light};
-pub use picture::{PICTURES, Picture, symbol_of};
+pub use picture::{PICTURES, Picture, picture_src, symbol_of};
 pub use progress::{PageProgress, PosterProgress, percent, use_status_colours};
 pub use refill::refill;
 pub use removing::{AskToRemove, remove_from_library};

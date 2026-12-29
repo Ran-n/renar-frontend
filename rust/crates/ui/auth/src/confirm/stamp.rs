@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.195678
-+ Revised: 	2026/12/29 17:48:43.856144
++ Revised: 	2026/12/29 20:30:01.568392
 */
 
 //! When the last code went out, and to whom: what lets the screen take up a code sent from another screen or by an
@@ -9,7 +9,7 @@
 //! itself, as a store may refuse.
 
 use std::cell::RefCell;
-use std::time::{SystemTime, UNIX_EPOCH};
+use renar_platform_time::{SystemTime, UNIX_EPOCH};
 
 use renar_platform_settings::Settings;
 use renar_platform_vault::Secret;

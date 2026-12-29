@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.786595
-+ Revised: 	2026/12/28 12:19:20.939195
++ Revised: 	2026/12/29 20:30:00.301442
 */
 
 //! The server's news: one open stream a session, which names what changed on any of the reader's devices.
@@ -10,7 +10,8 @@ mod lines;
 
 use std::hash::{BuildHasher, RandomState};
 use std::pin::pin;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::Duration;
+use renar_platform_time::{Instant, SystemTime};
 
 use futures_util::StreamExt;
 use futures_util::future::{Either, select};
@@ -79,7 +80,7 @@ impl Api {
     /// Hands each of the server's events to `heard` until the session ends, connecting again when the line drops. Start
     /// it once a session; dropping it closes the stream.
     pub async fn listen(&self, heard: impl FnMut(Event)) {
-        self.listen_pausing(heard, tokio::time::sleep).await;
+        self.listen_pausing(heard, renar_platform_time::sleep).await;
     }
 
     /// [`Self::listen`], with `rest` for the waits between two connections.
@@ -167,7 +168,7 @@ impl Api {
     /// Ends when the reader comes back; for one who is back already, when they have waited enough.
     async fn nudge(&self, owed: Owed) {
         if owed.returned {
-            tokio::time::sleep(PATIENCE).await;
+            renar_platform_time::sleep(PATIENCE).await;
         } else {
             self.returned().await;
         }
@@ -183,7 +184,7 @@ impl Api {
         let (mut pieces, mut lines) = (stream.bytes_stream(), Lines::default());
         let (opened, mut last) = (Instant::now(), SystemTime::now());
         loop {
-            let piece = pin!(tokio::time::timeout(QUIET, pieces.next()));
+            let piece = pin!(renar_platform_time::timeout(QUIET, pieces.next()));
             match select(piece, pin!(self.returned())).await {
                 Either::Left((Ok(Some(Ok(piece))), _)) => {
                     last = SystemTime::now();
@@ -232,9 +233,11 @@ impl Api {
         let request = self
             .http()
             .get(format!("{}/events", self.address()))
-            .header(AUTHORIZATION, format!("Bearer {token}"))
-            .timeout(Duration::MAX);
-        let opening = tokio::time::timeout(QUIET, request.send()).await;
+            .header(AUTHORIZATION, format!("Bearer {token}"));
+        // the client's whole time is for answers that end; a browser's has none
+        #[cfg(not(target_family = "wasm"))]
+        let request = request.timeout(Duration::MAX);
+        let opening = renar_platform_time::timeout(QUIET, request.send()).await;
         opening
             .map_err(|_| ApiError::Unreachable)?
             .map_err(ApiError::from)
@@ -256,7 +259,8 @@ fn is_dead(last: SystemTime, now: SystemTime) -> bool {
 #[cfg(test)]
 mod tests {
     use std::future::pending;
-    use std::time::{Duration, SystemTime};
+    use std::time::Duration;
+    use renar_platform_time::SystemTime;
 
     use futures_util::future::join;
     use tokio::sync::Notify;
@@ -291,7 +295,7 @@ mod tests {
         };
         let listening = api.listen_pausing(|event| heard.push(event), rest);
         // longer than any computer takes, and no part of what is tested
-        let ended = tokio::time::timeout(Duration::from_secs(20), join(listening, coming_back));
+        let ended = renar_platform_time::timeout(Duration::from_secs(20), join(listening, coming_back));
         assert!(ended.await.is_ok(), "it waited in spite of the return");
         heard
     }

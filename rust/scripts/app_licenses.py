@@ -9,7 +9,7 @@ licenses. The packages come from `cargo tree`, their texts from cargo's own copy
 libraries Gradle adds (gradle_licenses.py). The list stays out of the repository
 (other people's notices carry their email addresses): packaging the app writes it.
 
-    python scripts/app_licenses.py [--system android|windows] [--check] [--whole-lock]
+    python scripts/app_licenses.py [--system android|windows|web] [--check] [--whole-lock]
 
 `--system` is the one the app is packaged for (Android unless said): each has packages the other doesn't.
 `--check` writes nothing and fails when the list is out of date. `--whole-lock` lists every package of Cargo.lock
@@ -30,7 +30,11 @@ OUT = ROOT / "crates" / "ui" / "about" / "src" / "licenses.json"
 APP = "renar-rust"
 
 # the app's feature and the compiler's target for each system
-SYSTEMS = {"android": ("mobile", "aarch64-linux-android"), "windows": ("desktop", "x86_64-pc-windows-msvc")}
+SYSTEMS = {
+    "android": ("mobile", "aarch64-linux-android"),
+    "windows": ("desktop", "x86_64-pc-windows-msvc"),
+    "web": ("web", "wasm32-unknown-unknown"),
+}
 NAMES = ("license", "licence", "copying", "notice", "unlicense", "copyright")
 ICONS = "Material Symbols (icons)"
 FONT, FONT_LICENSE = "Poppins (font)", ROOT / "crates" / "platform" / "share" / "assets" / "fonts" / "OFL.txt"

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:30.130263
-+ Revised: 	2026/12/28 05:51:19.616054
++ Revised: 	2026/12/29 20:30:02.493741
 */
 
 //! What Home has loaded. It lives as long as its screen, which stays built while the reader is elsewhere.
@@ -153,7 +153,7 @@ impl Home {
             let Some(wait) = waits.next() else {
                 return self.problem.set(Some(error));
             };
-            tokio::time::sleep(wait).await;
+            renar_platform_time::sleep(wait).await;
             // whoever left finds a new load on their return
             if self.is_old(load) || !*self.open.peek() {
                 return;

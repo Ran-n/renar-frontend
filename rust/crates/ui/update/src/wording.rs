@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:29.146281
-+ Revised: 	2026/12/28 09:31:14.236331
++ Revised: 	2026/12/29 20:30:03.510922
 */
 
 //! The updater's words: the version row, the banner's line, and what each failure is called.

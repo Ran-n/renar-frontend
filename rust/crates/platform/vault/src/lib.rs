@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:32:07.970020
-+ Revised: 	2026/12/28 05:36:13.584022
++ Revised: 	2026/12/29 20:30:01.236630
 */
 
 //! The system's own store for secrets (Android's keystore, Windows Credential Manager), so the session never sits in a
@@ -9,25 +9,32 @@
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg_attr(target_family = "wasm", path = "queue_web.rs")]
 mod queue;
 pub mod rehearsal;
-#[cfg(not(any(windows, target_os = "android")))]
+#[cfg(not(any(windows, target_os = "android", target_family = "wasm")))]
 mod unsupported;
+#[cfg(target_family = "wasm")]
+mod web;
 #[cfg(windows)]
 mod windows;
 
+#[cfg(not(target_family = "wasm"))]
 use std::time::Duration;
 
 #[cfg(target_os = "android")]
 use android as store;
-#[cfg(not(any(windows, target_os = "android")))]
+#[cfg(not(any(windows, target_os = "android", target_family = "wasm")))]
 use unsupported as store;
+#[cfg(target_family = "wasm")]
+use web as store;
 #[cfg(windows)]
 use windows as store;
 
 pub use queue::{later, settle};
 
 /// Between two tries to delete a secret.
+#[cfg(not(target_family = "wasm"))]
 const PAUSE: Duration = Duration::from_millis(100);
 
 /// Whether this copy was built for a server on this computer, or a test gave it one. It keeps its session and its
@@ -108,6 +115,8 @@ fn erase(
 ) -> Result<(), VaultError> {
     forget()
         .or_else(|_| {
+            // a browser cannot wait, and has nothing to wait for
+            #[cfg(not(target_family = "wasm"))]
             std::thread::sleep(PAUSE);
             forget()
         })

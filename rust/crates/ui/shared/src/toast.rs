@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:11.676253
-+ Revised: 	2026/12/27 23:47:04.198103
++ Revised: 	2026/12/29 20:30:03.037691
 */
 
 //! Short news at the foot of the screen, gone after a few seconds.
@@ -101,7 +101,7 @@ fn OneToast(toast: Toast) -> Element {
     let toasts = use_context::<Toasts>();
     let (number, stays) = (toast.number, toast.stays);
     use_future(move || async move {
-        tokio::time::sleep(stays).await;
+        renar_platform_time::sleep(stays).await;
         toasts.end(number);
     });
     rsx! {

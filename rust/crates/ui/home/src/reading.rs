@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.663777
-+ Revised: 	2026/12/28 09:28:27.079867
++ Revised: 	2026/12/29 20:30:02.427449
 */
 
 //! The saves of one book card: the quick taps, the typed page, and "Mark as read".
@@ -202,7 +202,7 @@ impl Reading {
         self.pages.set(pages);
         self.repaint();
         self.run(async move {
-            tokio::time::sleep(REST).await;
+            renar_platform_time::sleep(REST).await;
             self.send_taps(tap).await;
         });
     }

@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 21:32:07.890950
-#+ Revised: 	2026/12/24 23:00:21.367073
+#+ Revised: 	2026/12/29 20:30:01.170551
 # ------------------------------------------------------------------------------
 
 [package]
@@ -23,6 +23,9 @@ windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Securit
 [target.'cfg(target_os = "android")'.dependencies]
 renar-platform-android.workspace = true
 jni.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+web-sys = { version = "0.3", features = ["Storage", "Window"] }
 
 [lints]
 workspace = true

@@ -67,7 +67,7 @@ class Proxy:
 
     def taken(self) -> set[str]:
         """The app's writes that went well: one the server refused was never tried for real."""
-        return {f"{one.method} {one.path}" for one in list(self.asked) if one.method != "GET" and one.went_well}
+        return {f"{one.method} {one.path}" for one in list(self.asked) if one.method not in {"GET", "OPTIONS"} and one.went_well}
 
     def seen(self, method: str, pattern: str, *, start: int = 0) -> bool:
         """Whether a request that went well has this method and a path that is `pattern`, `*` for one part of it."""
@@ -161,7 +161,7 @@ class _Handler(BaseHTTPRequestHandler):
             self.wfile.write(piece)
             self.wfile.flush()
 
-    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _answer
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = _answer
 
 
 def wait_until(is_so: Callable[[], bool], what: str, *, seconds: float = 30) -> None:

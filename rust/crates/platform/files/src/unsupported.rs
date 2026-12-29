@@ -1,14 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 21:55:24.858401
-+ Revised: 	2026/12/27 06:01:47.073873
++ Revised: 	2026/12/29 20:30:00.633697
 */
 
 //! Platforms without it yet: every call says so.
 
 use std::path::Path;
 
-use crate::{File, FileError, Saved};
+use crate::{File, FileError, Saved, Shared};
 
 #[expect(
     clippy::unused_async,

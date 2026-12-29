@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:09.542782
-+ Revised: 	2026/12/25 02:17:09.542782
++ Revised: 	2026/12/29 20:30:01.833794
 */
 
 //! The line under the username of a new account: whether the name is free, asked while it is typed. It never blocks
@@ -57,7 +57,7 @@ impl NameCheck {
             return;
         }
         let asking = spawn(async move {
-            tokio::time::sleep(PAUSE).await;
+            renar_platform_time::sleep(PAUSE).await;
             self.verdict.set(Verdict::Checking);
             let answer = consume_context::<Api>().username_available(&name).await;
             let answer =

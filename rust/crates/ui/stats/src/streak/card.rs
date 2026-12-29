@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 16:14:46.153460
-+ Revised: 	2026/12/27 17:12:55.281499
++ Revised: 	2026/12/29 15:35:26.120425
 */
 
 //! The card on Activity: how long the streak is, how far the next badge is and what today does for it.
@@ -32,14 +32,22 @@ pub fn StreakCard(streak: StreakNow) -> Element {
     };
     let today = (streak.today)();
     let road = Road::of(daily.current, daily.best);
+    let next = road
+        .next
+        .map(|badge| next_badge(badge - daily.current, badge, words));
+    let now = of_today(daily.current, today, words);
     rsx! {
         section { class: "stats-streak", aria_label: words.tr("Daily streak"),
             Heading { daily }
             Milestones { road, best: daily.best }
-            div { class: "stats-next",
-                p { {next_badge(road.next - daily.current, road.next, words)} }
-                if let Some(text) = of_today(daily.current, today, words) {
-                    p { {text} }
+            if next.is_some() || now.is_some() {
+                div { class: "stats-next",
+                    if let Some(text) = next {
+                        p { {text} }
+                    }
+                    if let Some(text) = now {
+                        p { {text} }
+                    }
                 }
             }
             if today != Today::Untold {

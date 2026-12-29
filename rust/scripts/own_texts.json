@@ -754,5 +754,152 @@
     "pt-BR": "Seu e-mail muda para {email} assim que você digitar o código que enviamos para lá.",
     "es": "Tu correo cambiará a {email} cuando introduzcas el código que te enviamos allí.",
     "eo": "Via retpoŝtadreso ŝanĝiĝos al {email}, kiam vi enigos la kodon, kiun ni sendis tien."
+  },
+  "Unranked": {
+    "gl": "Sen rango",
+    "pt": "Sem nível",
+    "pt-BR": "Sem nível",
+    "es": "Sin rango",
+    "eo": "Senranga"
+  },
+  "Wood": {
+    "gl": "Madeira",
+    "pt": "Madeira",
+    "pt-BR": "Madeira",
+    "es": "Madera",
+    "eo": "Ligno"
+  },
+  "Iron": {
+    "gl": "Ferro",
+    "pt": "Ferro",
+    "pt-BR": "Ferro",
+    "es": "Hierro",
+    "eo": "Fero"
+  },
+  "Platinum": {
+    "gl": "Platino",
+    "pt": "Platina",
+    "pt-BR": "Platina",
+    "es": "Platino",
+    "eo": "Plateno"
+  },
+  "Emerald": {
+    "gl": "Esmeralda",
+    "pt": "Esmeralda",
+    "pt-BR": "Esmeralda",
+    "es": "Esmeralda",
+    "eo": "Smeraldo"
+  },
+  "Ruby": {
+    "gl": "Rubí",
+    "pt": "Rubi",
+    "pt-BR": "Rubi",
+    "es": "Rubí",
+    "eo": "Rubeno"
+  },
+  "Diamond": {
+    "gl": "Diamante",
+    "pt": "Diamante",
+    "pt-BR": "Diamante",
+    "es": "Diamante",
+    "eo": "Diamanto"
+  },
+  "Eclipse": {
+    "gl": "Eclipse",
+    "pt": "Eclipse",
+    "pt-BR": "Eclipse",
+    "es": "Eclipse",
+    "eo": "Eklipso"
+  },
+  "Unranked, complete": {
+    "gl": "Sen rango, completa",
+    "pt": "Sem nível, completa",
+    "pt-BR": "Sem nível, completa",
+    "es": "Sin rango, completa",
+    "eo": "Senranga, kompleta"
+  },
+  "Wood complete": {
+    "gl": "Madeira completa",
+    "pt": "Madeira completa",
+    "pt-BR": "Madeira completa",
+    "es": "Madera completa",
+    "eo": "Ligno kompleta"
+  },
+  "Iron complete": {
+    "gl": "Ferro completo",
+    "pt": "Ferro completo",
+    "pt-BR": "Ferro completo",
+    "es": "Hierro completo",
+    "eo": "Fero kompleta"
+  },
+  "Bronze complete": {
+    "gl": "Bronce completo",
+    "pt": "Bronze completo",
+    "pt-BR": "Bronze completo",
+    "es": "Bronce completo",
+    "eo": "Bronzo kompleta"
+  },
+  "Silver complete": {
+    "gl": "Prata completa",
+    "pt": "Prata completa",
+    "pt-BR": "Prata completa",
+    "es": "Plata completa",
+    "eo": "Arĝento kompleta"
+  },
+  "Gold complete": {
+    "gl": "Ouro completo",
+    "pt": "Ouro completo",
+    "pt-BR": "Ouro completo",
+    "es": "Oro completo",
+    "eo": "Oro kompleta"
+  },
+  "Platinum complete": {
+    "gl": "Platino completo",
+    "pt": "Platina completa",
+    "pt-BR": "Platina completa",
+    "es": "Platino completo",
+    "eo": "Plateno kompleta"
+  },
+  "Emerald complete": {
+    "gl": "Esmeralda completa",
+    "pt": "Esmeralda completa",
+    "pt-BR": "Esmeralda completa",
+    "es": "Esmeralda completa",
+    "eo": "Smeraldo kompleta"
+  },
+  "Ruby complete": {
+    "gl": "Rubí completo",
+    "pt": "Rubi completo",
+    "pt-BR": "Rubi completo",
+    "es": "Rubí completo",
+    "eo": "Rubeno kompleta"
+  },
+  "Diamond complete": {
+    "gl": "Diamante completo",
+    "pt": "Diamante completo",
+    "pt-BR": "Diamante completo",
+    "es": "Diamante completo",
+    "eo": "Diamanto kompleta"
+  },
+  "Eclipse complete": {
+    "gl": "Eclipse completa",
+    "pt": "Eclipse completo",
+    "pt-BR": "Eclipse completo",
+    "es": "Eclipse completo",
+    "eo": "Eklipso kompleta"
+  },
+  "{n} episodes in {days} days": {
+    "gl": "{n} episodios en {days} días",
+    "pt": "{n} episódios em {days} dias",
+    "pt-BR": "{n} episódios em {days} dias",
+    "es": "{n} episodios en {days} días",
+    "eo": "{n} epizodoj en {days} tagoj"
+  },
+  "{level} is the top level for this show": {
+    "gl": "{level} é o nivel máximo desta serie",
+    "pt": "{level} é o nível máximo desta série",
+    "pt-BR": "{level} é o nível máximo desta série",
+    "es": "{level} es el nivel máximo de esta serie",
+    "eo": "{level} estas la plej alta nivelo de ĉi tiu serio"
   }
 }

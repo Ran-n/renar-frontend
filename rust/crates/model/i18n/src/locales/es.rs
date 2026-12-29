@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.481279
-+ Revised: 	2026/12/28 08:39:23.097665
++ Revised: 	2026/12/29 15:35:25.650594
 */
 
 //! Spanish. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -290,6 +290,7 @@ pub static ES: &[(&str, &str)] = &[
         "Los libros, sus ediciones y sus portadas vienen de Open Library, del Internet Archive.",
     ),
     ("Bronze", "Bronce"),
+    ("Bronze complete", "Bronce completo"),
     ("Brown", "Marrón"),
     (
         "Build your own theme with Premium",
@@ -662,6 +663,8 @@ pub static ES: &[(&str, &str)] = &[
     ("Delete your review?", "¿Eliminar tu reseña?"),
     ("Deleted comment", "Comentario eliminado"),
     ("Details", "Detalles"),
+    ("Diamond", "Diamante"),
+    ("Diamond complete", "Diamante completo"),
     ("Diary", "Diario"),
     ("Director", "Director"),
     ("Disc", "Disco"),
@@ -691,6 +694,8 @@ pub static ES: &[(&str, &str)] = &[
         "Cada uno de estos códigos te permite entrar una vez si pierdes el autenticador. Guárdalos en un lugar seguro: solo se muestran ahora.",
     ),
     ("Earned {date}", "Conseguida el {date}"),
+    ("Eclipse", "Eclipse"),
+    ("Eclipse complete", "Eclipse completo"),
     ("Edit", "Editar"),
     ("Edit email address", "Editar dirección de correo"),
     ("Edit profile", "Editar perfil"),
@@ -701,6 +706,8 @@ pub static ES: &[(&str, &str)] = &[
     ("Email already confirmed", "El correo ya está confirmado"),
     ("Email already taken", "Ese correo ya está en uso"),
     ("Email change cancelled", "Cambio de correo cancelado"),
+    ("Emerald", "Esmeralda"),
+    ("Emerald complete", "Esmeralda completa"),
     ("End of the list", "Fin de la lista"),
     ("Ended", "Finalizada"),
     (
@@ -826,6 +833,7 @@ pub static ES: &[(&str, &str)] = &[
     ("Get Started", "Empezar"),
     ("Go to library", "Ir a la biblioteca"),
     ("Gold", "Oro"),
+    ("Gold complete", "Oro completo"),
     ("Google Play", "Google Play"),
     ("Grades", "Notas"),
     (
@@ -890,6 +898,8 @@ pub static ES: &[(&str, &str)] = &[
         "Invite code has expired",
         "El código de invitación ha caducado",
     ),
+    ("Iron", "Hierro"),
+    ("Iron complete", "Hierro completo"),
     (
         "It doesn't count for the streak: only what you mark on the day, one at a time, does.",
         "No cuenta para la racha: solo cuenta lo que marcas en el mismo día y de uno en uno.",
@@ -1269,6 +1279,8 @@ pub static ES: &[(&str, &str)] = &[
     ("Pirated", "Pirata"),
     ("Planned", "Pendiente"),
     ("Platform", "Plataforma"),
+    ("Platinum", "Platino"),
+    ("Platinum complete", "Platino completo"),
     (
         "Please log in again to continue.",
         "Inicia sesión de nuevo para continuar.",
@@ -1490,6 +1502,8 @@ pub static ES: &[(&str, &str)] = &[
     ("Ring around your photo", "Anillo alrededor de tu foto"),
     ("Rings", "Anillos"),
     ("Romance", "Romance"),
+    ("Ruby", "Rubí"),
+    ("Ruby complete", "Rubí completo"),
     (
         "Sample text on this theme.",
         "Texto de ejemplo en este tema.",
@@ -1597,6 +1611,7 @@ pub static ES: &[(&str, &str)] = &[
     ("Sign in", "Entrar"),
     ("Sign out", "Cerrar sesión"),
     ("Silver", "Plata"),
+    ("Silver complete", "Plata completa"),
     ("Skip", "Omitir"),
     ("Skip this version", "Omitir esta versión"),
     ("Slate ink", "Tinta de pizarra"),
@@ -2117,6 +2132,8 @@ pub static ES: &[(&str, &str)] = &[
         "Unmark whole show as watched",
         "Desmarcar toda la serie como vista",
     ),
+    ("Unranked", "Sin rango"),
+    ("Unranked, complete", "Sin rango, completa"),
     ("Unrated", "Sin valorar"),
     (
         "Unrecognized export file",
@@ -2272,6 +2289,8 @@ pub static ES: &[(&str, &str)] = &[
     ("Whose grades", "Notas de quién"),
     ("With header", "Con cabecera"),
     ("Withdraw request", "Retirar solicitud"),
+    ("Wood", "Madera"),
+    ("Wood complete", "Madera completa"),
     ("Write a comment…", "Escribe un comentario…"),
     ("Write a reply…", "Escribe una respuesta…"),
     ("Write a review", "Escribir una reseña"),
@@ -2506,6 +2525,10 @@ pub static ES: &[(&str, &str)] = &[
         "{eps}/{total} episodios · {pct}%",
     ),
     ("{eps}/{total} eps", "{eps}/{total} ep."),
+    (
+        "{level} is the top level for this show",
+        "{level} es el nivel máximo de esta serie",
+    ),
     ("{name} · {n} ep", "{name} · {n} ep."),
     ("{name} · {n} eps", "{name} · {n} ep."),
     ("{n} DAYS", "{n} DÍAS"),
@@ -2535,6 +2558,10 @@ pub static ES: &[(&str, &str)] = &[
     ),
     ("{n} episodes", "{n} episodios"),
     ("{n} episodes in 24 hours", "{n} episodios en 24 horas"),
+    (
+        "{n} episodes in {days} days",
+        "{n} episodios en {days} días",
+    ),
     (
         "{n} episodes within a day of airing",
         "{n} episodios el día de su emisión o el siguiente",

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:39.865422
-+ Revised: 	2026/12/28 10:41:38.900719
++ Revised: 	2026/12/29 15:35:25.541767
 -->
 
 # User guide
@@ -93,11 +93,27 @@ shows and the **Diary**, which lists everything by day. The ranking against othe
 Badges are earned by watching: **On air** (an episode within a day of airing), **Binge**, **Premiere night**, **Finale**,
 the **Daily streak**, and **All year round** for watching something in every month of a year, which comes when the year
 is over. A card opens when you earn one. Your profile shows the best five, and **Show all** opens the rest, by
-kind and by metal.
+kind and by level.
+
+All of them but the one for a whole year have levels: Unranked, Wood, Iron, Bronze, Silver, Gold, Platinum, Emerald, Ruby and
+Diamond, each harder than the one before:
+
+- **On air** and **Binge** are about one show, and count its episodes. Up to Silver a binge is the episodes of 24 hours;
+  from Gold on, those of several days: 3 for Gold, up to 21 for Diamond.
+- **Premiere night** counts the shows whose season premieres you watched within a day, and **Finale** the series finales.
+- **Daily streak** counts days in a row, from 3 for the first level to 3 years for Diamond.
+
+What you bring from TV Time and the like counts for On air, Premiere night and Finale, with the times it brings. It
+doesn't count for Binge, the daily streak or the whole year.
+
+A show with few episodes stops at a lower level, and its badge says so once you're there. When you have everything the
+show allows, the badge is **complete**, as in "Bronze complete", and has a tick. New episodes can end that until you watch
+them the same way.
 
 **Stats › Activity** shows your daily streak: how many days in a row you've marked something, your longest run, how many
-days are left for the next badge (7, 30 and 100 days, then every year) and whether today counts already. A day counts when
-you mark an episode, a film or a book on it. A whole season marked at once, an import or a date you type don't count.
+days are left for the next badge (3, 7, 14, 30, 60, 100 and 200 days, then 1, 2 and 3 years) and
+whether today counts already. A day counts when you mark an episode, a film or a book on it. A whole season marked at
+once, an import or a date you type don't count.
 **See the calendar** opens your history month by month: the stronger the colour, the more you watched, and a flame marks
 the days that count. Press a day to see what you watched.
 

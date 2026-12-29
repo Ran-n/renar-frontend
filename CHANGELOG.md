@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/29 10:55:51.934648
++ Revised: 	2026/12/29 15:35:25.368307
 -->
 
 # Changelog
@@ -11,6 +11,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+- Badges go through ten levels instead of three: Unranked, Wood, Iron, Bronze, Silver, Gold, Platinum, Emerald, Ruby and Diamond, each with its own rim. It needs server 0.37.0
+- A badge with everything its show allows is called complete, as in "Bronze complete" or "Gold complete", and has a tick at its shoulder
+- The daily streak has the same levels, from 3 days in a row up. Its rim takes the colours of its level, around the same flame and number
+- A badge up close says when its level is the top one for the show
+- The level is written under each badge on a profile and on the Badges screen, and beside the badge up close. Badges about a show only told it by the colour of the rim
+
+### Changed
+- The Badges screen filters by level instead of by metal: the levels somebody has, the best first, in a row that scrolls sideways when they don't fit
+- Badges are ordered by the new levels, a complete one before another of the same level.
+- A profile shows the best streak alone among its five badges, as it does with the years
+- The streak's card counts towards badges at 3, 7, 14, 30, 60, 100, 200, 365, 730 and 1095 days. They were 7, 30, 100 and every year
+- The reason of a Binge from Gold up says the days it took, as in "21 episodes in 3 days"
 
 ## [0.33.0] - 2026-12-29
 

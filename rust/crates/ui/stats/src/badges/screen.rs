@@ -1,21 +1,23 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 14:58:09.767405
-+ Revised: 	2026/12/27 14:58:09.767405
++ Revised: 	2026/12/29 15:35:25.994295
 */
 
-//! Every badge somebody has: the last whole year, a row for each kind, and filters by kind and metal.
+//! Every badge somebody has: the last whole year, a row for each kind, and filters by kind and level.
 
 use dioxus::prelude::*;
 use renar_model_api::Badge;
+use renar_model_i18n::{Lang, fill};
 use renar_platform_settings::Settings;
 use renar_ui_shared::{Icon, Loading, Nav, Screen, Symbol, use_words};
 
 use super::BadgeQueue;
 use super::art::Art;
 use super::held::{Held, fill_in};
-use super::kinds::{Filter, Kind, Metal};
-use super::words::{STREAK, YEAR, about, name, reason, tier_name};
+use super::kinds::{Filter, Kind};
+use super::level::{Level, STREAK, YEAR};
+use super::words::{about, level_name, name, reason};
 use crate::fresh::use_fresh;
 use crate::pieces::{Failure, Page};
 
@@ -95,7 +97,8 @@ fn All(badges: Vec<Vec<Badge>>, filter: Filter, onpick: EventHandler<Filter>) ->
     }
 }
 
-/// The kinds and the metals there are, with how many badges each has.
+/// The kinds and the levels there are, the best first, with how many badges each has. A level without any isn't named:
+/// one of them is secret.
 #[component]
 fn Pickers(badges: Vec<Vec<Badge>>, filter: Filter, onpick: EventHandler<Filter>) -> Element {
     let words = use_words();
@@ -110,15 +113,15 @@ fn Pickers(badges: Vec<Vec<Badge>>, filter: Filter, onpick: EventHandler<Filter>
             kind,
             count(Filter {
                 kind: Some(kind),
-                metal: None,
+                level: None,
             }),
         )
     });
-    let metals = Metal::ALL.map(|metal| {
+    let levels = Level::LADDER.map(|level| {
         (
-            metal,
+            level,
             count(Filter {
-                metal: Some(metal),
+                level: Some(level),
                 ..filter
             }),
         )
@@ -139,21 +142,17 @@ fn Pickers(badges: Vec<Vec<Badge>>, filter: Filter, onpick: EventHandler<Filter>
                 }
             }
         }
-        div { class: "stats-metals",
-            for (metal, count) in metals {
+        div { class: "stats-metals sideways",
+            for (level, count) in levels.into_iter().rev() {
                 if count > 0 {
-                    button { key: "{metal.name()}", r#type: "button", class: if filter.metal == Some(metal) { "stats-on" },
-                        aria_pressed: filter.metal == Some(metal),
+                    button { key: "{level.name()}", r#type: "button", class: if filter.level == Some(level) { "stats-on" },
+                        aria_pressed: filter.level == Some(level),
                         onclick: move |_| {
-                            let other = Some(metal).filter(|_| filter.metal != Some(metal));
-                            onpick.call(Filter { metal: other, ..filter });
+                            let other = Some(level).filter(|_| filter.level != Some(level));
+                            onpick.call(Filter { level: other, ..filter });
                         },
-                        i { class: match metal {
-                            Metal::Gold => "stats-gold",
-                            Metal::Silver => "stats-silver",
-                            Metal::Bronze => "stats-bronze",
-                        } }
-                        {words.tr(metal.name())} " {count}"
+                        i { class: level.look() }
+                        {words.tr(level.name())} " {count}"
                     }
                 }
             }
@@ -207,17 +206,22 @@ fn Row(kind: Kind, badges: Vec<Vec<Badge>>, onpick: EventHandler) -> Element {
     }
 }
 
-/// One badge in its highest tier: the series it is about, or its name and what it took.
+/// "Bronze · 30 days".
+fn streak_line(badge: &Badge, lang: Lang) -> String {
+    let days = fill(lang.tr("{n} days"), &[("n", &badge.tier.to_string())]);
+    level_name(badge, lang).map_or_else(|| days.clone(), |level| format!("{level} · {days}"))
+}
+
+/// One badge in its highest tier: the series it is about or its name, and its level or what it took.
 #[component]
 fn Tile(tiers: Vec<Badge>) -> Element {
     let lang = use_words().lang();
     let badge = tiers[0].clone();
     let onclick = use_opener(tiers);
-    let is_named = badge.title.is_none();
     let below = match badge.code.as_str() {
-        STREAK => Some(reason(&badge, lang)),
-        _ if is_named => about(&badge).or_else(|| tier_name(&badge, lang)),
-        _ => None,
+        STREAK => Some(streak_line(&badge, lang)),
+        YEAR => about(&badge),
+        _ => level_name(&badge, lang),
     };
     let first = badge
         .title
@@ -225,7 +229,7 @@ fn Tile(tiers: Vec<Badge>) -> Element {
         .map_or_else(|| name(&badge, lang), |title| title.title.clone());
     let kind = name(&badge, lang);
     let said =
-        tier_name(&badge, lang).map_or_else(|| kind.clone(), |metal| format!("{kind}, {metal}"));
+        level_name(&badge, lang).map_or_else(|| kind.clone(), |level| format!("{kind}, {level}"));
     rsx! {
         button { class: "stats-tile", r#type: "button", title: said, onclick,
             Art { badge, size: 72 }

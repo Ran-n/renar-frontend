@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.639800
-+ Revised: 	2026/12/27 15:59:11.483024
++ Revised: 	2026/12/29 15:35:25.858382
 */
 
 //! The card that celebrates a badge just earned, over the whole screen.
@@ -13,7 +13,7 @@ use renar_ui_shared::use_words;
 use super::BadgeQueue;
 use super::art::Art;
 use super::queue::Next;
-use super::words::{about, name, reason, tier_name};
+use super::words::{about, level_name, name, reason};
 
 /// The card of the first badge that waits. Closing it shows the next one, or returns to where the reader was.
 #[component]
@@ -49,8 +49,8 @@ fn Celebration(badge: Badge) -> Element {
         p { class: "stats-earned", {words.tr("You earned a badge")} }
         Art { badge: badge.clone(), size: 168 }
         h1 { {name(&badge, lang)} }
-        if let Some(tier) = tier_name(&badge, lang) {
-            b { {tier} }
+        if let Some(level) = level_name(&badge, lang) {
+            b { {level} }
         }
         if let Some(title) = title {
             p { {title} }

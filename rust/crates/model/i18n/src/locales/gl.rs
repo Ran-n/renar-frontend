@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.580311
-+ Revised: 	2026/12/28 16:33:08.335459
++ Revised: 	2026/12/29 15:35:25.685032
 */
 
 //! Galician. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -284,6 +284,7 @@ pub static GL: &[(&str, &str)] = &[
         "Os libros, as súas edicións e as portadas veñen de Open Library, do Internet Archive.",
     ),
     ("Bronze", "Bronce"),
+    ("Bronze complete", "Bronce completo"),
     ("Brown", "Marrón"),
     (
         "Build your own theme with Premium",
@@ -656,6 +657,8 @@ pub static GL: &[(&str, &str)] = &[
     ("Delete your review?", "Eliminar a túa recensión?"),
     ("Deleted comment", "Comentario eliminado"),
     ("Details", "Detalles"),
+    ("Diamond", "Diamante"),
+    ("Diamond complete", "Diamante completo"),
     ("Diary", "Diario"),
     ("Director", "Director"),
     ("Disc", "Disco"),
@@ -685,6 +688,8 @@ pub static GL: &[(&str, &str)] = &[
         "Cada un destes códigos permíteche entrar unha vez se perdes o autenticador. Gárdaos nun lugar seguro: só se amosan agora.",
     ),
     ("Earned {date}", "Conseguida o {date}"),
+    ("Eclipse", "Eclipse"),
+    ("Eclipse complete", "Eclipse completa"),
     ("Edit", "Editar"),
     ("Edit email address", "Editar enderezo de correo"),
     ("Edit profile", "Editar o perfil"),
@@ -695,6 +700,8 @@ pub static GL: &[(&str, &str)] = &[
     ("Email already confirmed", "O correo xa está confirmado"),
     ("Email already taken", "Ese correo xa está en uso"),
     ("Email change cancelled", "Cambio de correo cancelado"),
+    ("Emerald", "Esmeralda"),
+    ("Emerald complete", "Esmeralda completa"),
     ("End of the list", "Fin da lista"),
     ("Ended", "Rematada"),
     (
@@ -817,6 +824,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Get Started", "Comezar"),
     ("Go to library", "Ir á biblioteca"),
     ("Gold", "Ouro"),
+    ("Gold complete", "Ouro completo"),
     ("Google Play", "Google Play"),
     ("Grades", "Notas"),
     (
@@ -875,6 +883,8 @@ pub static GL: &[(&str, &str)] = &[
         "O código de convite xa se usou todas as veces",
     ),
     ("Invite code has expired", "O código de convite caducou"),
+    ("Iron", "Ferro"),
+    ("Iron complete", "Ferro completo"),
     (
         "It doesn't count for the streak: only what you mark on the day, one at a time, does.",
         "Non conta para a racha: só conta o que marcas no mesmo día e dun en un.",
@@ -1245,6 +1255,8 @@ pub static GL: &[(&str, &str)] = &[
     ("Pirated", "Pirata"),
     ("Planned", "Pendente"),
     ("Platform", "Plataforma"),
+    ("Platinum", "Platino"),
+    ("Platinum complete", "Platino completo"),
     (
         "Please log in again to continue.",
         "Inicia sesión de novo para continuar.",
@@ -1466,6 +1478,8 @@ pub static GL: &[(&str, &str)] = &[
     ("Ring around your photo", "Anel arredor da túa foto"),
     ("Rings", "Aneis"),
     ("Romance", "Romance"),
+    ("Ruby", "Rubí"),
+    ("Ruby complete", "Rubí completo"),
     ("Sample text on this theme.", "Texto de exemplo neste tema."),
     ("Sat", "sáb"),
     ("Saturday", "sábado"),
@@ -1567,6 +1581,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Sign in", "Entrar"),
     ("Sign out", "Pechar sesión"),
     ("Silver", "Prata"),
+    ("Silver complete", "Prata completa"),
     ("Skip", "Omitir"),
     ("Skip this version", "Omitir esta versión"),
     ("Slate ink", "Tinta de lousa"),
@@ -2078,6 +2093,8 @@ pub static GL: &[(&str, &str)] = &[
         "Unmark whole show as watched",
         "Desmarcar toda a serie como vista",
     ),
+    ("Unranked", "Sen rango"),
+    ("Unranked, complete", "Sen rango, completa"),
     ("Unrated", "Sen valorar"),
     (
         "Unrecognized export file",
@@ -2230,6 +2247,8 @@ pub static GL: &[(&str, &str)] = &[
     ("Whose grades", "Notas de quen"),
     ("With header", "Con cabeceira"),
     ("Withdraw request", "Retirar solicitude"),
+    ("Wood", "Madeira"),
+    ("Wood complete", "Madeira completa"),
     ("Write a comment…", "Escribe un comentario…"),
     ("Write a reply…", "Escribe unha resposta…"),
     ("Write a review", "Escribir unha recensión"),
@@ -2470,6 +2489,10 @@ pub static GL: &[(&str, &str)] = &[
         "{eps}/{total} episodios · {pct}%",
     ),
     ("{eps}/{total} eps", "{eps}/{total} ep."),
+    (
+        "{level} is the top level for this show",
+        "{level} é o nivel máximo desta serie",
+    ),
     ("{name} · {n} ep", "{name} · {n} ep."),
     ("{name} · {n} eps", "{name} · {n} ep."),
     ("{n} DAYS", "{n} DÍAS"),
@@ -2499,6 +2522,10 @@ pub static GL: &[(&str, &str)] = &[
     ),
     ("{n} episodes", "{n} episodios"),
     ("{n} episodes in 24 hours", "{n} episodios en 24 horas"),
+    (
+        "{n} episodes in {days} days",
+        "{n} episodios en {days} días",
+    ),
     (
         "{n} episodes within a day of airing",
         "{n} episodios no día da súa emisión ou no seguinte",

@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:21.194427
-Revised: 2026/12/28 12:19:21.908758
+Revised: 2026/12/29 16:18:18.675483
 
 The screens a reader looks at: statistics, the diary, badges, what comes next, the feed, the pages about the app; and
 taking everything out of Renar and bringing it back.
@@ -58,10 +58,11 @@ def _add(me: Account, name: str) -> int:
 
 
 def _follow(stage: Stage, me: Account) -> None:
-    """One series an episode short of the silver badge for ten of them in a day, and one that goes on in three days."""
+    """One series an episode short of the silver badge for 13 of them in a day, and one that goes on in three days."""
     seen = _add(me, SERIES)
-    for episode in range(1, 10):
-        me.send("PUT", f"/media/{seen}/episodes/1/{episode}", {"watched": True})
+    for season, episodes in ((1, 10), (2, 2)):
+        for episode in range(1, episodes + 1):
+            me.send("PUT", f"/media/{seen}/episodes/{season}/{episode}", {"watched": True})
     stage.backend.hook(f"/_itest/set_next_episode/{_add(me, NEXT)}", days_until=3)
 
 

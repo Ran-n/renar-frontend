@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/26 00:27:49.137090
-+ Revised: 	2026/12/28 08:39:23.377500
++ Revised: 	2026/12/29 15:35:25.753068
 */
 
 //! Brazilian Portuguese. Written by `scripts/texts.py`: change `scripts/brazilian.json` and run it again.
@@ -284,6 +284,7 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Os livros, suas edições e as capas vêm da Open Library, do Internet Archive.",
     ),
     ("Bronze", "Bronze"),
+    ("Bronze complete", "Bronze completo"),
     ("Brown", "Marrom"),
     (
         "Build your own theme with Premium",
@@ -683,6 +684,8 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Delete your review?", "Excluir sua crítica?"),
     ("Deleted comment", "Comentário excluído"),
     ("Details", "Detalhes"),
+    ("Diamond", "Diamante"),
+    ("Diamond complete", "Diamante completo"),
     ("Diary", "Diário"),
     ("Director", "Diretor"),
     ("Disc", "Disco"),
@@ -712,6 +715,8 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Cada um destes códigos permite que você entre uma vez se perder o autenticador. Guarde-os em um lugar seguro: eles só são mostrados agora.",
     ),
     ("Earned {date}", "Conquistada em {date}"),
+    ("Eclipse", "Eclipse"),
+    ("Eclipse complete", "Eclipse completo"),
     ("Edit", "Editar"),
     ("Edit email address", "Editar endereço de e-mail"),
     ("Edit profile", "Editar perfil"),
@@ -722,6 +727,8 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Email already confirmed", "O e-mail já está confirmado"),
     ("Email already taken", "Esse e-mail já está em uso"),
     ("Email change cancelled", "Alteração de e-mail cancelada"),
+    ("Emerald", "Esmeralda"),
+    ("Emerald complete", "Esmeralda completa"),
     ("End of the list", "Fim da lista"),
     ("Ended", "Encerrada"),
     (
@@ -841,6 +848,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Get Started", "Começar"),
     ("Go to library", "Ir para a biblioteca"),
     ("Gold", "Ouro"),
+    ("Gold complete", "Ouro completo"),
     ("Google Play", "Google Play"),
     ("Grades", "Notas"),
     (
@@ -899,6 +907,8 @@ pub static PT_BR: &[(&str, &str)] = &[
         "O código de convite já atingiu o limite de usos",
     ),
     ("Invite code has expired", "O código de convite expirou"),
+    ("Iron", "Ferro"),
+    ("Iron complete", "Ferro completo"),
     (
         "It doesn't count for the streak: only what you mark on the day, one at a time, does.",
         "Não conta para a sequência: só conta o que você marca no próprio dia e um de cada vez.",
@@ -1266,6 +1276,8 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Pirated", "Pirata"),
     ("Planned", "Planejado"),
     ("Platform", "Plataforma"),
+    ("Platinum", "Platina"),
+    ("Platinum complete", "Platina completa"),
     (
         "Please log in again to continue.",
         "Entre novamente para continuar.",
@@ -1490,6 +1502,8 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Ring around your photo", "Anel em volta da sua foto"),
     ("Rings", "Anéis"),
     ("Romance", "Romance"),
+    ("Ruby", "Rubi"),
+    ("Ruby complete", "Rubi completo"),
     ("Sample text on this theme.", "Texto de exemplo neste tema."),
     ("Sat", "sáb"),
     ("Saturday", "sábado"),
@@ -1594,6 +1608,7 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Sign in", "Entrar"),
     ("Sign out", "Sair"),
     ("Silver", "Prata"),
+    ("Silver complete", "Prata completa"),
     ("Skip", "Pular"),
     ("Skip this version", "Ignorar esta versão"),
     ("Slate ink", "Tinta de ardósia"),
@@ -2108,6 +2123,8 @@ pub static PT_BR: &[(&str, &str)] = &[
         "Unmark whole show as watched",
         "Desmarcar a série inteira como assistida",
     ),
+    ("Unranked", "Sem nível"),
+    ("Unranked, complete", "Sem nível, completa"),
     ("Unrated", "Sem avaliação"),
     (
         "Unrecognized export file",
@@ -2260,6 +2277,8 @@ pub static PT_BR: &[(&str, &str)] = &[
     ("Whose grades", "Notas de quem"),
     ("With header", "Com cabeçalho"),
     ("Withdraw request", "Cancelar solicitação"),
+    ("Wood", "Madeira"),
+    ("Wood complete", "Madeira completa"),
     ("Write a comment…", "Escreva um comentário…"),
     ("Write a reply…", "Escreva uma resposta…"),
     ("Write a review", "Escrever uma crítica"),
@@ -2497,6 +2516,10 @@ pub static PT_BR: &[(&str, &str)] = &[
         "{eps}/{total} episódios · {pct}%",
     ),
     ("{eps}/{total} eps", "{eps}/{total} ep."),
+    (
+        "{level} is the top level for this show",
+        "{level} é o nível máximo desta série",
+    ),
     ("{name} · {n} ep", "{name} · {n} ep."),
     ("{name} · {n} eps", "{name} · {n} ep."),
     ("{n} DAYS", "{n} DIAS"),
@@ -2529,6 +2552,10 @@ pub static PT_BR: &[(&str, &str)] = &[
     ),
     ("{n} episodes", "{n} episódios"),
     ("{n} episodes in 24 hours", "{n} episódios em 24 horas"),
+    (
+        "{n} episodes in {days} days",
+        "{n} episódios em {days} dias",
+    ),
     (
         "{n} episodes within a day of airing",
         "{n} episódios em até um dia após a exibição",

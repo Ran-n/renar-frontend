@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/29 10:17:06.649379
++ Revised: 	2026/12/29 15:35:25.470088
 -->
 
 # Design decisions
@@ -3362,14 +3362,14 @@ The rules are renar-backend's; in the Rust app all of it is in `rust/crates/ui/s
 - **The shelf shows the best tier once**, and the badge screen lists the day of every tier. A tile per tier would show
   the same drawing three times. Streak milestones are a tile each: they are different feats, not levels of one.
 - **A badge is a hexagon with a picture in it** (chosen by the owner on 2026-12-27 over a round medal and a card): the
-  poster of the series it was earned with, or a drawing when it isn't about one. The rim is the metal of the tier, and the
+  poster of the series it was earned with, or a drawing when it isn't about one. The rim is the colour of the level, and the
   small sign says which badge it is. The first drawings were the same for every series, so a shelf of sixty said nothing.
 - **The badge of a year is made of the posters of what was watched most in it**, so each person's is their own. The
   server names the titles (`most_watched`). It needs all 12 months.
 - **Wrapped is not a badge** (the owner, 2026-12-27): it comes with 10 months of the year and opens from Stats, so one missed
   month costs the badge and not the year in numbers. The badge opens it too, since 12 months include the 10.
 - **The profile shows the best five, and the Badges screen has them all**: the last year on top, a row for each kind, and
-  filters by kind and by metal, which are remembered. Sixty tiles in the profile pushed the rest of it out of sight. A
+  filters by kind and by level, which are remembered. Sixty tiles in the profile pushed the rest of it out of sight. A
   filter that would show nothing, as on somebody else's profile, lets go of what doesn't fit.
 - **The shelf loads by itself** (`BadgeShelf`), so a failure leaves a retry inside it and the profile stays.
 - **The app never decides who sees a shelf or which badge has a card.** A 404 or 410 hides the shelf, and
@@ -3380,7 +3380,24 @@ The rules are renar-backend's; in the Rust app all of it is in `rust/crates/ui/s
   (`badge_queue.py`). If marking it seen fails, the next start shows it again.
 - **The screen under a card is kept, not rebuilt**, so nothing being typed is lost. Leaving a card with Back counts as
   closing it. The card's address without a badge (the browser's Back) shows the screen before it.
-- **The drawings and the metals are the same in every theme**, as the posters beside them are. A drawing has no words: they
+- **Eleven levels, and the last one is secret** (the owner, 2026-12-29): Unranked, Wood, Iron, Bronze, Silver, Gold, Platinum,
+  Emerald, Ruby, Diamond and Eclipse (`badges/level.rs`). Nothing on screen names Eclipse until one is there to look at: the
+  filter lists only levels somebody has, and a badge up close names its own level and never a higher one. The user guide
+  and the changelog leave it out too.
+- **"Complete" goes with any level**, because a short show stops at a low one: five episodes make Bronze the top, and whoever
+  has them all has "Bronze complete". Only the server knows (`is_complete`, `top_tier`). The app says it of the best
+  level alone, since a lower one can't be complete once it was passed. Each level has a text of its own for it, because
+  the word agrees with the level's gender.
+- **The level is always written**, under a tile and on the profile too: eleven rims can't be told apart by colour alone.
+- **The streak has levels too** (the owner, 2026-12-29): the server says which (`rank`), since its tier is the days. The rim
+  and the sign are the level's; the flame and the number stay, so it is still known at a glance. It used to have an ember
+  rim of its own.
+- **The counts and the days of a Binge come with each badge.** Only the streak's milestones are repeated here (`streak/road.rs`), for
+  the card to draw the way ahead; they change together with the server's. The card ends at 1095 days, and names no next badge after
+  them, until somebody has the last level: from then on it shows every full year.
+- **A profile shows one streak and one year.** Every milestone of the streak is a badge of its own, and with eleven of them
+  the few on a profile would be the same flame five times.
+- **The drawings and the levels are the same in every theme**, as the posters beside them are. A drawing has no words: they
   would be in one language.
 
 ### Rating badges are source-keyed and extensible
@@ -3854,11 +3871,11 @@ chose, from drawings, a card about the next badge with the history as a calendar
   (`GET /badges/mine`). `Stats.current_streak_days` and `longest_streak_days` are still sent and no screen shows them.
   Somebody who mostly imports or types dates sees a lower number than before.
 - **The next badge is the first one never earned**, not the first above the current run, since each is given once: with
-  11 days now and 34 as the longest, the 30-day badge is there already and the card aims at 100, as the server's
+  11 days now and 34 as the longest, the 30-day badge is there already and the card aims at 60, as the server's
   `/badges/progress` does. The milestones are a rule repeated from the server (`streak/road.rs`), because the only route
   that tells the next one is a premium one.
-- **Three milestones on the line:** 7, 30 and 100, and after those the last one reached and the next two years. Each
-  stretch has a scale of its own; on one scale the first week would be invisible beside a year.
+- **Three milestones on the line:** 3, 7 and 14, and after those the last one reached and the next two. Each stretch has a
+  scale of its own; on one scale the first days would be invisible beside a year.
 - **What to do today is said only when it is known.** Whether today counts comes from `GET /badges/streak/days`, which
   only the Rust server has. An older one answers 404: the card then leaves out that line and the calendar's button.
 - **A month in which the clocks change takes two requests** (`stretches`, `ui/stats/src/clock.rs`): the server counts the

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/23 17:53:40.091221
-+ Revised: 	2026/12/28 09:03:21.026685
++ Revised: 	2026/12/29 15:35:25.506225
 -->
 
 # Development guide
@@ -384,9 +384,10 @@ show its old text for a few seconds.
 
 `landing/.well-known/assetlinks.json` names the app and the certificate its APKs are signed with
 (`apksigner verify --print-certs <apk>`). `python rust/packaging/android/links.py <sha256>...` prints
-it: give it every certificate. Google Play
-signs with a certificate of its own, which has to be added too, or links open the browser for whoever installed from
-Play: `TODO.md`, item 25, says where it is shown. Android reads the file when the app is installed or updated; on
+it: give it every certificate, that of the downloaded APKs first. Google Play
+signs with certificates of its own, and without them links open the browser for whoever installed from Play. The file has
+the three that Play Console showed on 2026-12-29 (the present one, its post-quantum one and the one before); if Google
+changes its key, `TODO.md`, item 25, says where they are shown. Android reads the file when the app is installed or updated; on
 a phone, `adb shell pm get-app-links app.renar` says whether it accepted it (`verified`).
 
 ### What the home page waits for

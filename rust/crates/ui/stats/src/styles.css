@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:43.284590
-+ Revised: 	2026/12/29 00:26:37.968893
++ Revised: 	2026/12/29 15:35:26.182335
 */
 
 /* numbers: the statistics, the diary, the ranking and the badges */
@@ -178,7 +178,7 @@ button.stats-tail { color: var(--text-primary); font-size: 14px; }
 .stats-arc b { position: absolute; top: 19px; left: 0; right: 0; font-size: 13px; line-height: 1.2; text-align: center;
   color: var(--text-primary); }
 
-/* badges: hexagons whose rims are the metals themselves, the same in every theme. The sign hangs over the lower point */
+/* badges: hexagons whose rims are the levels themselves, the same in every theme. The sign hangs over the lower point */
 .stats-badge { --sign: #57606a; --ground: var(--surface-container-highest); position: relative; display: block; flex: none;
   width: var(--size); height: var(--size); margin-bottom: calc(var(--size) * .1); }
 .stats-rim, .stats-face { display: block; width: 100%; height: 100%;
@@ -197,14 +197,50 @@ button.stats-tail { color: var(--text-primary); font-size: 14px; }
   width: calc(var(--size) * .32); height: calc(var(--size) * .32); margin-left: calc(var(--size) * -.16);
   border-radius: 50%; background: var(--sign); box-shadow: 0 0 0 calc(var(--size) * .025) var(--ground); }
 .stats-sign svg { width: 62%; height: 62%; fill: #fff; }
+/* the tick of a badge that has everything its show allows */
+.stats-whole { position: absolute; right: calc(var(--size) * -.06); top: calc(var(--size) * .04); display: grid; place-items: center;
+  width: calc(var(--size) * .3); height: calc(var(--size) * .3); border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 calc(var(--size) * .025) var(--ground), inset 0 0 0 calc(var(--size) * .022) var(--tick, var(--sign)); }
+.stats-whole svg { width: 70%; height: 70%; fill: var(--tick, var(--sign)); }
+/* the first level has no rank, so nothing on it shines */
+.stats-unranked { --sign: #60666d; --metal: #8d949b; }
+.stats-unranked .stats-face::after { display: none; }
+.stats-wood { --sign: #5c4029;
+  --metal: conic-gradient(from 20deg, #4e3420, #a9825a, #6b4a2e, #3d2817, #8f6a45, #4e3420); }
+.stats-iron { --sign: #343a41;
+  --metal: conic-gradient(from 20deg, #3b4046, #8b939b, #555c64, #2c3035, #737b84, #3b4046); }
 .stats-bronze { --sign: #8c4d27;
   --metal: conic-gradient(from 20deg, #7a4322, #f0b48a, #a65f33, #6b3819, #e39a68, #8c4d27, #f3c09b, #7a4322); }
 .stats-silver { --sign: #69727a;
   --metal: conic-gradient(from 20deg, #7d858c, #fbfdff, #a9b2b9, #6d757c, #eef3f6, #8f989f, #fff, #7d858c); }
 .stats-gold { --sign: #966400;
   --metal: conic-gradient(from 20deg, #9a6a08, #fff0a8, #d9a21b, #8a5c04, #ffe27a, #b8820f, #fff6c9, #9a6a08); }
-.stats-ember { --sign: #b83a0c;
-  --metal: conic-gradient(from 20deg, #8a1f06, #ffcf8a, #e2571a, #7a1a04, #ffb35c, #b83a0c, #ffe0b0, #8a1f06); }
+.stats-platinum { --sign: #35707f;
+  --metal: conic-gradient(from 20deg, #4f7f8c, #f2ffff, #9fd0d8, #3f6b78, #e0fbff, #79aebb, #fff, #4f7f8c); }
+.stats-emerald { --sign: #04693f;
+  --metal: conic-gradient(from 20deg, #04573a, #8dffce, #10a36c, #033d29, #4be3a4, #077a50, #c4ffe6, #04573a); }
+.stats-ruby { --sign: #a30a2e;
+  --metal: conic-gradient(from 20deg, #7a0520, #ff9db0, #d3163f, #560315, #ff5c7c, #a30a2e, #ffd0d9, #7a0520); }
+/* the showiest: every colour of the light it breaks, and a glint on two of its corners */
+.stats-diamond { --sign: linear-gradient(135deg, #1f7fe0, #7a4dff 60%, #c13fb0); --tick: #4a55e8;
+  --metal: conic-gradient(from 20deg, #4a9dff, #fff, #b48cff, #3f74ff, #fff, #4fdcff, #ff94dc, #4a9dff); }
+.stats-diamond .stats-rim { padding: calc(var(--size) * .085); }
+.stats-badge.stats-diamond::before, .stats-badge.stats-diamond::after { content: ""; position: absolute; z-index: 1;
+  background: radial-gradient(circle, #fff 14%, #6cc0ff 34%, #4a7dff 60%);
+  clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%); }
+.stats-badge.stats-diamond::before { left: calc(var(--size) * -.1); top: calc(var(--size) * .09);
+  width: calc(var(--size) * .32); height: calc(var(--size) * .32); }
+.stats-badge.stats-diamond::after { left: calc(var(--size) * .84); top: calc(var(--size) * .64);
+  width: calc(var(--size) * .22); height: calc(var(--size) * .22); }
+/* the secret one: a black rim with a thin ring of fire inside it, and its light around it */
+.stats-eclipse { --sign: #0a0612; --tick: #b34a00;
+  --metal: radial-gradient(circle, #0a0612 45%, #ffb14a 55%, #ff6a1f 68%, #0a0612 78%); }
+.stats-badge.stats-eclipse { filter: drop-shadow(0 0 calc(var(--size) * .045) #ff8a2f); }
+.stats-eclipse .stats-rim { position: relative; padding: calc(var(--size) * .1); background: #0a0612; }
+.stats-eclipse .stats-rim::before { content: ""; position: absolute; top: calc(var(--size) * .06); right: calc(var(--size) * .06);
+  bottom: calc(var(--size) * .06); left: calc(var(--size) * .06); clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+  background: conic-gradient(from 20deg, #ff7a1f, #fff2c9, #ffb14a, #a04dff, #ff5a2a, #ffb14a, #fff2c9, #ff7a1f); }
+.stats-eclipse .stats-sign svg { fill: #ffc46b; }
 .stats-rainbow { --sign: #6a2fb5;
   --metal: conic-gradient(from 20deg, #6a2fb5, #ff9ad5, #ffb86b, #fff0a8, #5fe0c8, #4d8dff, #b57bff, #6a2fb5); }
 .stats-posters { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: grid;
@@ -220,12 +256,15 @@ button.stats-tail { color: var(--text-primary); font-size: 14px; }
 .stats-shelf .loading { min-height: 60px; }
 .stats-shelf .dim:last-child { margin-bottom: 0; }
 .stats-few { display: flex; justify-content: space-between; max-width: 420px; }
-.stats-few button { padding: 2px; border-radius: 12px; }
+.stats-few button { flex: 0 1 76px; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 2px 0;
+  border-radius: 12px; }
+.stats-few small { max-width: 100%; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 1.25;
+  color: var(--on-surface-variant); text-align: center; }
 /* the screen with all of them */
 .page.stats-badges { padding-top: 4px; }
 .stats-badges .stats-badge { --ground: var(--page); }
-.stats-metals { display: flex; flex: none; padding: 0 8px 6px; }
-.stats-metals button { position: relative; display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: 18px;
+.stats-metals { display: flex; flex: none; padding: 4px 8px 6px; overflow-x: auto; }
+.stats-metals button { position: relative; flex: none; display: flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: 18px;
   font-size: 13px; color: var(--on-surface-variant); }
 .stats-metals button::after { content: ""; position: absolute; top: -4px; right: 0; bottom: -4px; left: 0; }
 .stats-metals i { flex: none; width: 12px; height: 12px; margin-right: 7px; border-radius: 50%; background: var(--metal); }
@@ -253,6 +292,7 @@ button.stats-tail { color: var(--text-primary); font-size: 14px; }
 .stats-best { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .stats-best > * { flex: none; }
 .stats-best > * + * { margin-top: 8px; margin-bottom: 0; }
+.stats-best > b { font-size: 16px; }
 .stats-best strong { font-size: 24px; line-height: 1.25; }
 .stats-best p { font-size: 16px; }
 .stats-best .dim { font-size: 14px; }

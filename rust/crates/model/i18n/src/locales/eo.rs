@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:48.405356
-+ Revised: 	2026/12/28 08:39:23.005101
++ Revised: 	2026/12/29 15:35:25.613247
 */
 
 //! Esperanto. Written by `scripts/texts.py`: change the Flet app's table and run it again.
@@ -281,6 +281,7 @@ pub static EO: &[(&str, &str)] = &[
         "Libroj, iliaj eldonoj kaj kovriloj venas de Open Library, de Internet Archive.",
     ),
     ("Bronze", "Bronzo"),
+    ("Bronze complete", "Bronzo kompleta"),
     ("Brown", "Bruna"),
     (
         "Build your own theme with Premium",
@@ -611,6 +612,8 @@ pub static EO: &[(&str, &str)] = &[
     ("Delete your review?", "Ĉu forigi vian recenzon?"),
     ("Deleted comment", "Forigita komento"),
     ("Details", "Detaloj"),
+    ("Diamond", "Diamanto"),
+    ("Diamond complete", "Diamanto kompleta"),
     ("Diary", "Taglibro"),
     ("Director", "Reĝisoro"),
     ("Disc", "Disko"),
@@ -640,6 +643,8 @@ pub static EO: &[(&str, &str)] = &[
         "Ĉiu el ĉi tiuj kodoj ensalutigas vin unufoje, se vi perdas vian aŭtentigilon. Konservu ilin sekure: ili montriĝas nur nun.",
     ),
     ("Earned {date}", "Gajnita je {date}"),
+    ("Eclipse", "Eklipso"),
+    ("Eclipse complete", "Eklipso kompleta"),
     ("Edit", "Redakti"),
     ("Edit email address", "Redakti retpoŝtadreson"),
     ("Edit profile", "Redakti profilon"),
@@ -653,6 +658,8 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("Email already taken", "Tiu retpoŝto jam estas uzata"),
     ("Email change cancelled", "Ŝanĝo de retpoŝto nuligita"),
+    ("Emerald", "Smeraldo"),
+    ("Emerald complete", "Smeraldo kompleta"),
     ("End of the list", "Fino de la listo"),
     ("Ended", "Finiĝinta"),
     (
@@ -772,6 +779,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Get Started", "Ekkomenci"),
     ("Go to library", "Iri al la biblioteko"),
     ("Gold", "Oro"),
+    ("Gold complete", "Oro kompleta"),
     ("Google Play", "Google Play"),
     ("Grades", "Notoj"),
     (
@@ -830,6 +838,8 @@ pub static EO: &[(&str, &str)] = &[
         "La invitkodo jam estas tute uzita",
     ),
     ("Invite code has expired", "La invitkodo eksvalidiĝis"),
+    ("Iron", "Fero"),
+    ("Iron complete", "Fero kompleta"),
     (
         "It doesn't count for the streak: only what you mark on the day, one at a time, does.",
         "Ĝi ne kalkuliĝas por la sinsekvo: kalkuliĝas nur tio, kion vi markas en la sama tago kaj unuope.",
@@ -1191,6 +1201,8 @@ pub static EO: &[(&str, &str)] = &[
     ("Pirated", "Pirata"),
     ("Planned", "Planita"),
     ("Platform", "Platformo"),
+    ("Platinum", "Plateno"),
+    ("Platinum complete", "Plateno kompleta"),
     (
         "Please log in again to continue.",
         "Bonvolu ensaluti denove por daŭrigi.",
@@ -1409,6 +1421,8 @@ pub static EO: &[(&str, &str)] = &[
     ("Ring around your photo", "Ringo ĉirkaŭ via foto"),
     ("Rings", "Ringoj"),
     ("Romance", "Romantika"),
+    ("Ruby", "Rubeno"),
+    ("Ruby complete", "Rubeno kompleta"),
     (
         "Sample text on this theme.",
         "Ekzempla teksto en ĉi tiu etoso.",
@@ -1510,6 +1524,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Sign in", "Ensaluti"),
     ("Sign out", "Elsaluti"),
     ("Silver", "Arĝento"),
+    ("Silver complete", "Arĝento kompleta"),
     ("Skip", "Preterpasi"),
     ("Skip this version", "Preterpasi ĉi tiun version"),
     ("Slate ink", "Ardeza inko"),
@@ -2027,6 +2042,8 @@ pub static EO: &[(&str, &str)] = &[
         "Unmark whole show as watched",
         "Malmarki la tutan serion kiel spektita",
     ),
+    ("Unranked", "Senranga"),
+    ("Unranked, complete", "Senranga, kompleta"),
     ("Unrated", "Netaksita"),
     ("Unrecognized export file", "Nerekonata eksportdosiero"),
     ("Unreport", "Retiri raporton"),
@@ -2164,6 +2181,8 @@ pub static EO: &[(&str, &str)] = &[
     ("Whose grades", "Kies notoj"),
     ("With header", "Kun kapbildo"),
     ("Withdraw request", "Retiri peton"),
+    ("Wood", "Ligno"),
+    ("Wood complete", "Ligno kompleta"),
     ("Write a comment…", "Skribu komenton…"),
     ("Write a reply…", "Skribu respondon…"),
     ("Write a review", "Skribi recenzon"),
@@ -2392,6 +2411,10 @@ pub static EO: &[(&str, &str)] = &[
         "{eps}/{total} epizodoj · {pct}%",
     ),
     ("{eps}/{total} eps", "{eps}/{total} ep."),
+    (
+        "{level} is the top level for this show",
+        "{level} estas la plej alta nivelo de ĉi tiu serio",
+    ),
     ("{name} · {n} ep", "{name} · {n} ep."),
     ("{name} · {n} eps", "{name} · {n} ep."),
     ("{n} DAYS", "{n} TAGOJ"),
@@ -2421,6 +2444,10 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("{n} episodes", "{n} epizodoj"),
     ("{n} episodes in 24 hours", "{n} epizodoj en 24 horoj"),
+    (
+        "{n} episodes in {days} days",
+        "{n} epizodoj en {days} tagoj",
+    ),
     (
         "{n} episodes within a day of airing",
         "{n} epizodoj en la tago de sia elsendo aŭ la sekva",

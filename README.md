@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/07 13:28:52.220753
-+ Revised: 	2026/12/28 09:03:20.969878
++ Revised: 	2026/12/29 15:35:25.399230
 -->
 
 <div align="center">
@@ -82,7 +82,7 @@ Five tabs along the bottom, and Home behind the logo:
     <td width="25%" valign="top"><img src="assets/screenshots/upcoming.svg" alt="Upcoming: series with a countdown to each next episode" width="100%"><br><b>Upcoming</b><br>How long until the next episode.</td>
     <td width="25%" valign="top"><img src="assets/screenshots/stats.svg" alt="Stats: total watch time, films and episodes watched, and books read" width="100%"><br><b>Stats</b><br>What all those evenings add up to.</td>
     <td width="25%" valign="top"><img src="assets/screenshots/diary.svg" alt="The diary: each film, episode and book on its day, with its poster" width="100%"><br><b>Diary</b><br>Every film and episode, on its day.</td>
-    <td width="25%" valign="top"><img src="assets/screenshots/badge.svg" alt="A badge just earned: Binge, silver, for ten episodes in 24 hours" width="100%"><br><b>Badges</b><br>Earned by watching: binges, premieres, finales and a daily streak.</td>
+    <td width="25%" valign="top"><img src="assets/screenshots/badge.svg" alt="A badge just earned: Binge, silver, for thirteen episodes in 24 hours" width="100%"><br><b>Badges</b><br>Earned by watching: binges, premieres, finales and a daily streak.</td>
   </tr>
 </table>
 

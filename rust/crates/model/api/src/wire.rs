@@ -151,6 +151,11 @@ pub struct Badge {
     pub count: i32,
     pub earned_at: Timestamp,
     pub title: Option<BadgeTitle>,
+    pub rank: Option<i32>,
+    pub days: Option<i32>,
+    pub top_tier: Option<i32>,
+    #[serde(default)]
+    pub is_complete: bool,
     #[serde(default)]
     pub most_watched: Vec<i32>,
 }
@@ -161,6 +166,8 @@ pub struct BadgeKind {
     pub code: String,
     pub subject: Subject,
     pub thresholds: Vec<i32>,
+    #[serde(default)]
+    pub days: Vec<i32>,
 }
 
 /// The server's `BadgeProgressOut`.
@@ -169,6 +176,7 @@ pub struct BadgeProgress {
     pub code: String,
     pub count: i32,
     pub next_threshold: Option<i32>,
+    pub next_days: Option<i32>,
     pub title: Option<BadgeTitle>,
 }
 
@@ -966,6 +974,11 @@ pub struct MyBadge {
     pub count: i32,
     pub earned_at: Timestamp,
     pub title: Option<BadgeTitle>,
+    pub rank: Option<i32>,
+    pub days: Option<i32>,
+    pub top_tier: Option<i32>,
+    #[serde(default)]
+    pub is_complete: bool,
     pub seen: bool,
     #[serde(default)]
     pub most_watched: Vec<i32>,

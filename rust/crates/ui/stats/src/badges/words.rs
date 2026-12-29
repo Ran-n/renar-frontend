@@ -1,19 +1,18 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.853240
-+ Revised: 	2026/12/27 16:14:53.017646
++ Revised: 	2026/12/29 15:35:26.058834
 */
 
-//! What each badge is called, its tier and why it was earned, and one place on the shelf for each however many of its
+//! What each badge is called, its level and why it was earned, and one place on the shelf for each however many of its
 //! tiers somebody has.
 
 use renar_model_api::{Badge, MyBadge};
 use renar_model_i18n::{Lang, fill};
 
-/// Its tiers are days in a row.
-pub const STREAK: &str = "daily_streak";
-/// Its tier is the year.
-pub const YEAR: &str = "year";
+use super::level::{Level, STREAK, YEAR, tier_of};
+
+const BINGE: &str = "binge";
 
 /// `mine` as everybody sees it.
 pub fn public(mine: MyBadge) -> Badge {
@@ -24,6 +23,10 @@ pub fn public(mine: MyBadge) -> Badge {
         count: mine.count,
         earned_at: mine.earned_at,
         title: mine.title,
+        rank: mine.rank,
+        days: mine.days,
+        top_tier: mine.top_tier,
+        is_complete: mine.is_complete,
         most_watched: mine.most_watched,
     }
 }
@@ -32,7 +35,7 @@ pub fn public(mine: MyBadge) -> Badge {
 pub fn name(badge: &Badge, lang: Lang) -> String {
     let known = match badge.code.as_str() {
         "on_air" => "On air",
-        "binge" => "Binge",
+        BINGE => "Binge",
         "premiere_night" => "Premiere night",
         "finale" => "Finale",
         STREAK => "Daily streak",
@@ -49,21 +52,24 @@ fn capitalized(text: &str) -> String {
     first.into_iter().flatten().chain(rest.chars()).collect()
 }
 
-/// Its tier; `None` for a streak and a year, whose number says something else.
-pub fn tier_of(badge: &Badge) -> Option<i32> {
-    let counts_something_else = [STREAK, YEAR].contains(&badge.code.as_str());
-    (!counts_something_else).then_some(badge.tier)
-}
-
-/// Bronze, silver or gold; `None` for a badge without tiers.
-pub fn tier_name(badge: &Badge, lang: Lang) -> Option<String> {
-    let name = match tier_of(badge)? {
-        1 => "Bronze",
-        2 => "Silver",
-        3 => "Gold",
-        _ => return None,
+/// "Gold", or "Gold complete" with everything its show allows; `None` for a badge without levels.
+pub fn level_name(badge: &Badge, lang: Lang) -> Option<String> {
+    let level = Level::of(badge)?;
+    let name = if badge.is_complete {
+        level.complete()
+    } else {
+        level.name()
     };
     Some(lang.tr(name).to_owned())
+}
+
+/// That its show goes no higher; `None` while it does. It never names a level that isn't there yet, which may be the
+/// secret one.
+pub fn top_reached(badge: &Badge, lang: Lang) -> Option<String> {
+    let level = Level::of(badge)?;
+    let is_top = badge.top_tier.is_some_and(|top| badge.tier >= top);
+    let text = lang.tr("{level} is the top level for this show");
+    is_top.then(|| fill(text, &[("level", lang.tr(level.name()))]))
 }
 
 /// The sentence for one, and for more.
@@ -73,7 +79,7 @@ fn sentences(code: &str) -> Option<[&'static str; 2]> {
             "An episode within a day of airing",
             "{n} episodes within a day of airing",
         ],
-        "binge" => ["An episode in 24 hours", "{n} episodes in 24 hours"],
+        BINGE => ["An episode in 24 hours", "{n} episodes in 24 hours"],
         "premiere_night" => [
             "A season premiere within a day of airing",
             "Season premieres of {n} shows within a day of airing",
@@ -93,8 +99,14 @@ pub fn reason(badge: &Badge, lang: Lang) -> String {
     let Some([one, more]) = sentences(&badge.code) else {
         return String::new();
     };
-    let text = if badge.count == 1 { one } else { more };
-    fill(lang.tr(text), &[("n", &badge.count.to_string())])
+    let days = badge.days.unwrap_or(1);
+    let text = match badge.count {
+        1 => one,
+        _ if badge.code == BINGE && days > 1 => "{n} episodes in {days} days",
+        _ => more,
+    };
+    let (count, days) = (badge.count.to_string(), days.to_string());
+    fill(lang.tr(text), &[("n", &count), ("days", &days)])
 }
 
 /// The title or the year it was earned with, if it is about one.
@@ -111,7 +123,7 @@ pub fn caption(badge: &Badge, lang: Lang) -> String {
 }
 
 /// The badges as the shelf shows them, in the server's order: the tiers of one badge about one title together, the highest
-/// first. Every milestone of the streak and every year stands on its own.
+/// first and the only one that can be complete. Every milestone of the streak and every year stands on its own.
 pub fn grouped(badges: Vec<Badge>) -> Vec<Vec<Badge>> {
     let subject = |badge: &Badge| match tier_of(badge) {
         None => Some(i64::from(badge.tier)),
@@ -130,6 +142,9 @@ pub fn grouped(badges: Vec<Badge>) -> Vec<Vec<Badge>> {
     }
     for group in &mut groups {
         group.sort_by_key(|badge| std::cmp::Reverse(badge.tier));
+        for lower in group.iter_mut().skip(1) {
+            lower.is_complete = false;
+        }
     }
     groups
 }
@@ -139,11 +154,11 @@ mod tests {
     use renar_model_api::Badge;
     use renar_model_i18n::Lang;
 
-    use super::{caption, grouped, name, reason, tier_name};
+    use super::{caption, grouped, level_name, name, reason, top_reached};
 
     fn badge(code: &str, tier: i32, title: Option<i64>) -> Badge {
         serde_json::from_value(serde_json::json!({
-            "id": 1, "code": code, "tier": tier, "count": tier, "earned_at": "2026-12-24T20:00:00Z",
+            "id": 1, "code": code, "tier": tier, "count": tier, "earned_at": "2026-12-24T20:00:00Z", "is_complete": false,
             "title": title.map(|id| serde_json::json!({"id": id, "title": "Winter Meridian"}))
         }))
         .expect("a badge")
@@ -171,14 +186,25 @@ mod tests {
             badge("daily_streak", 30, None),
         ]);
         assert_eq!(groups.len(), 2);
-        assert_eq!(tier_name(&groups[0][0], Lang::English), None);
+        let ranked = Badge {
+            rank: Some(4),
+            ..groups[1][0].clone()
+        };
+        let said = [
+            level_name(&ranked, Lang::English),
+            Some(caption(&ranked, Lang::English)),
+        ];
+        assert_eq!(
+            said.map(Option::unwrap_or_default),
+            ["Bronze", "30 days in a row"]
+        );
     }
 
     #[test]
     fn a_year_is_no_tier_and_stands_alone() {
         let years = [2026, 2027].map(|year| badge("year", year, None));
         let last = &years[1];
-        assert_eq!(tier_name(last, Lang::English), None);
+        assert_eq!(level_name(last, Lang::English), None);
         assert_eq!(caption(last, Lang::English), "2027");
         assert_eq!(grouped(years.to_vec()).len(), 2);
     }
@@ -195,11 +221,54 @@ mod tests {
         let unknown = badge("night_owl", 2, None);
         assert_eq!(name(&unknown, Lang::Galician), "Night owl");
         assert_eq!(reason(&unknown, Lang::English), "");
-        assert_eq!(
-            tier_name(&unknown, Lang::English).as_deref(),
-            Some("Silver")
-        );
+        assert_eq!(level_name(&unknown, Lang::English).as_deref(), Some("Wood"));
         let titled = badge("binge", 1, Some(7));
         assert_eq!(caption(&titled, Lang::English), "Winter Meridian");
+    }
+
+    #[test]
+    fn complete_is_said_of_the_highest_level_alone() {
+        let whole = |tier| Badge {
+            is_complete: true,
+            ..badge("on_air", tier, Some(7))
+        };
+        let group = grouped(vec![whole(4), whole(5)]).remove(0);
+        let said = |lang| -> Vec<_> {
+            let names = group.iter().map(|badge| level_name(badge, lang));
+            names.map(Option::unwrap_or_default).collect()
+        };
+        assert_eq!(said(Lang::English), ["Silver complete", "Bronze"]);
+        assert_eq!(said(Lang::Galician), ["Prata completa", "Bronce"]);
+    }
+
+    #[test]
+    fn the_top_of_a_show_is_told_once_reached() {
+        let of = |tier, top_tier| {
+            let badge = Badge {
+                top_tier,
+                ..badge("on_air", tier, Some(7))
+            };
+            top_reached(&badge, Lang::English)
+        };
+        let bronze = "Bronze is the top level for this show";
+        assert_eq!(of(4, Some(4)).as_deref(), Some(bronze));
+        assert_eq!(of(3, Some(4)), None);
+        assert_eq!(of(10, Some(11)), None, "the secret one stays one");
+        assert_eq!(of(4, None), None);
+    }
+
+    #[test]
+    fn a_binge_says_its_days_once_they_are_more_than_one() {
+        let said = |tier, count, days| {
+            let badge = Badge {
+                count,
+                days: Some(days),
+                ..badge("binge", tier, Some(7))
+            };
+            reason(&badge, Lang::English)
+        };
+        assert_eq!(said(5, 13, 1), "13 episodes in 24 hours");
+        assert_eq!(said(6, 21, 3), "21 episodes in 3 days");
+        assert_eq!(said(10, 144, 21), "144 episodes in 21 days");
     }
 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.800332
-+ Revised: 	2026/12/27 15:59:11.555216
++ Revised: 	2026/12/29 15:35:26.027571
 */
 
 //! The badges on a profile: the best few, and the way to all of them.
@@ -17,7 +17,7 @@ use super::BadgeQueue;
 use super::art::Art;
 use super::held::{Held, fill_in};
 use super::kinds::few;
-use super::words::{caption, name};
+use super::words::{caption, level_name, name};
 use crate::fresh::use_fresh;
 use crate::pieces::Failure;
 
@@ -74,17 +74,26 @@ pub fn BadgeShelf(user: Option<i64>) -> Element {
     }
 }
 
-/// One badge without its name; a press opens it up close.
+/// One badge with its level and without its name; a press opens it up close.
 #[component]
 fn One(tiers: Vec<Badge>) -> Element {
     let lang = use_words().lang();
     let nav = use_context::<Nav>();
     let queue = use_context::<BadgeQueue>();
     let best = tiers[0].clone();
-    let said = format!("{}, {}", name(&best, lang), caption(&best, lang));
+    let level = level_name(&best, lang);
+    let parts = [
+        Some(name(&best, lang)),
+        level.clone(),
+        Some(caption(&best, lang)),
+    ];
+    let said = parts.into_iter().flatten().collect::<Vec<_>>().join(", ");
     rsx! {
         button { r#type: "button", title: said.clone(), aria_label: said, onclick: move |_| nav.go(queue.up_close(tiers.clone())),
             Art { badge: best, size: 56 }
+            if let Some(level) = level {
+                small { {level} }
+            }
         }
     }
 }

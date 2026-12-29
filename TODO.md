@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/29 10:55:51.901401
++ Revised: 	2026/12/29 15:35:25.431851
 -->
 
 # TODO
@@ -122,8 +122,8 @@ for life; credentials kept by the owner, never in a repository), ads, content ra
 target audience, data safety, government/financial/health, category and
 contact, and the store listing (text from `docs/play-store-listing.md`,
 images from `branding-tools/logo_out/`, icon and feature graphic labelled as
-AI-made). None of it is under review yet: it waits in "Resumen de
-publicación". Still needed, in this order:
+AI-made). Google approved the first review on 2026-12-22, and 0.29.1 has been
+available to the closed test since that day; nobody has opted in yet. Still needed, in this order:
 
 1. Done 2026-12-22: the developer name `Breren` is approved (shown on the
    account home).
@@ -157,17 +157,25 @@ publicación". Still needed, in this order:
    with its own key, so a Play install and a sideloaded GitHub/updater
    install can't update each other: a tester uninstalls the sideloaded copy
    first.
-   The track still holds 0.29.1, the older app. Once this review is over, not
-   during it (a new upload restarts it), upload `renar-<version>.aab` of the
-   newest release. `rust/packaging/android/release.py` writes it to
-   `rust/dist/` beside the APKs; it isn't on the forges.
+   The track still holds 0.29.1, the older app. Its successor is a draft since
+   2026-12-29: release `3301 (0.33.0)` with its name and en-US notes, saved and
+   not sent. Left, in this order:
+   - **Owner:** in Play Console, open the draft (Prueba cerrada - Alpha → the
+     draft → edit), press "Subir" and pick `rust/dist/renar-0.33.0.aab`
+     (21.6 MB, signed with the upload key). `rust/packaging/android/release.py`
+     writes that file beside the APKs; it isn't on the forges. If a newer
+     version is out by then, upload that one and correct the name and notes.
+   - Update the store description from `docs/play-store-listing.md`, and its
+     screenshots, which still show the older app.
+   - Ask the owner before "Enviar a revisión". It sends the release together
+     with the two changes that wait, the tester list and the feedback address.
 5. **Owner:** let renar.app links open the copy installed from Play. Google
    signs that copy with a certificate of its own, and
    `landing/.well-known/assetlinks.json` has to name them too.
    - Done 2026-12-29: the three SHA-256 of **App signing key** (Google's present one, its post-quantum one and the one before;
      **Protected with Play** → app signing → "Copy all the certificate fingerprints") are in
      `landing/.well-known/assetlinks.json` beside the downloaded APKs'.
-   - Publish the website again (`docs/development.md`, "Publish the website").
+   - Done 2026-12-29: the website was published with them.
    - Install or update Renar from Play on a phone:
      `adb shell pm get-app-links app.renar` says `verified` for renar.app.
 6. Keep 12 or more opted-in testers for 14 days in a row, then apply for

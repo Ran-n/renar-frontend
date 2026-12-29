@@ -1,10 +1,11 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.672891
-+ Revised: 	2026/12/27 15:59:11.520337
++ Revised: 	2026/12/29 15:35:25.897188
 */
 
-//! One badge up close: its drawing, why it was earned, and the day of each tier.
+//! One badge up close: its drawing, why it was earned, whether its show goes higher, and the day of each
+//! tier.
 
 use dioxus::prelude::*;
 use renar_model_api::Badge;
@@ -14,7 +15,7 @@ use renar_ui_watch::day_text;
 
 use super::BadgeQueue;
 use super::art::Art;
-use super::words::{about, name, reason, tier_name};
+use super::words::{about, level_name, name, reason, top_reached};
 use crate::day_of;
 use crate::pieces::Page;
 
@@ -48,10 +49,16 @@ fn Best(badge: Badge) -> Element {
     rsx! {
         Art { badge: badge.clone(), size: 128 }
         strong { {name(&badge, lang)} }
+        if let Some(level) = level_name(&badge, lang) {
+            b { {level} }
+        }
         if let Some(title) = title {
             p { {title} }
         }
         p { class: "dim", {reason(&badge, lang)} }
+        if let Some(top) = top_reached(&badge, lang) {
+            p { class: "dim", {top} }
+        }
     }
 }
 
@@ -62,7 +69,7 @@ fn Tier(badge: Badge) -> Element {
     let lang = words.lang();
     let day = day_text(day_of(badge.earned_at, None), words);
     let earned = fill(words.tr("Earned {date}"), &[("date", &day)]);
-    let what = tier_name(&badge, lang)
+    let what = level_name(&badge, lang)
         .or_else(|| Some(reason(&badge, lang)).filter(|reason| !reason.is_empty()))
         .unwrap_or_else(|| name(&badge, lang));
     rsx! {

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/27 16:14:46.008734
-+ Revised: 	2026/12/27 17:12:55.244717
++ Revised: 	2026/12/29 15:35:26.089866
 */
 
 //! The daily streak: the one its badges are given for, which counts the days something was marked as it was watched.
@@ -154,7 +154,7 @@ mod tests {
     fn a_badge_stays_behind_when_its_run_is_forgotten() {
         let badge = |code, tier| {
             json!({"id": 1, "code": code, "tier": tier, "count": tier, "seen": true, "title": null,
-                "earned_at": "2026-12-24T20:00:00Z"})
+                "earned_at": "2026-12-24T20:00:00Z", "is_complete": false})
         };
         let shelf = json!({"badges": [badge("daily_streak", 30), badge("on_air", 90)],
             "streak": {"current": 2, "longest": 12}});

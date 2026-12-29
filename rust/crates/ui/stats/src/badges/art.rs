@@ -1,18 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.543778
-+ Revised: 	2026/12/27 15:59:11.448853
++ Revised: 	2026/12/29 15:35:25.824253
 */
 
-//! What each badge looks like: a hexagon in the metal of its tier, with the poster of its series or a drawing in it, and
+//! What each badge looks like: a hexagon in the colours of its level, with the poster of its series or a drawing in it, and
 //! a small sign that says which badge it is.
 
 use dioxus::prelude::*;
 use renar_model_api::Badge;
 use renar_ui_shared::{Icon, Picture, Symbol};
 
-use super::kinds::Metal;
-use super::words::{STREAK, YEAR};
+use super::level::{Level, STREAK, YEAR};
 
 /// The posters in the picture of a year.
 const IN_A_YEAR: usize = 6;
@@ -26,6 +25,9 @@ const PREMIERE: &str = "M12 2l3 6.6 7 .8-5.2 4.8 1.4 7L12 17.7 5.8 21.2l1.4-7L2 
 const FINALE: &str = "M3 3h18v3H3zM4 7h7c0 6-2 9-5 10v4H4zM20 7h-7c0 6 2 9 5 10v4h2z";
 const FLAME: &str = "M13.5.7s.700 2.6.7 4.8c0 2-1.3 3.7-3.4 3.7S7.2 7.5 7.2 5.5C5.2 7.5 4 10.6 4 14a8 8 0 0 0 16 0c0-5.4-2.6-10.2-6.5-13.3z";
 const CUP: &str = "M5 4h14v3h3c0 4-1.5 6-4.3 6.3A6 6 0 0 1 13.3 16v2.5H17V21H7v-2.5h3.7V16a6 6 0 0 1-4.4-2.7C3.5 13 2 11 2 7h3z";
+
+/// On a badge that has everything its show allows.
+const TICK: &str = "M9.6 18.6 3.4 12.4l2.5-2.5 3.7 3.7 8.5-8.5 2.5 2.5z";
 
 fn sign(code: &str) -> Option<&'static str> {
     Some(match code {
@@ -63,27 +65,27 @@ fn poster(title: i64, size: u32) -> String {
     format!("/images/titles/{title}/poster?size={width}")
 }
 
-fn metal(badge: &Badge) -> &'static str {
-    match (badge.code.as_str(), Metal::of(badge)) {
-        (STREAK, _) => "stats-badge stats-ember",
-        (YEAR, _) => "stats-badge stats-rainbow",
-        (_, Some(Metal::Bronze)) => "stats-badge stats-bronze",
-        (_, Some(Metal::Silver)) => "stats-badge stats-silver",
-        (_, Some(Metal::Gold)) => "stats-badge stats-gold",
-        _ => "stats-badge",
+/// The class with the colours of `badge`; empty for a level newer than this version.
+fn look(badge: &Badge) -> &'static str {
+    if badge.code == YEAR {
+        return "stats-rainbow";
     }
+    Level::of(badge).map_or("", Level::look)
 }
 
-/// `badge`, `size` pixels across.
+/// `badge`, `size` pixels across. One that has everything its show allows has a tick at its shoulder.
 #[component]
 pub fn Art(badge: Badge, size: u32) -> Element {
     rsx! {
-        span { class: metal(&badge), style: "--size: {size}px", aria_hidden: true,
+        span { class: "stats-badge {look(&badge)}", style: "--size: {size}px", aria_hidden: true,
             span { class: "stats-rim",
                 span { class: "stats-face", Face { badge: badge.clone(), size } }
             }
             if let Some(sign) = sign(&badge.code) {
                 span { class: "stats-sign", svg { view_box: "0 0 24 24", path { d: sign } } }
+            }
+            if badge.is_complete {
+                span { class: "stats-whole", svg { view_box: "0 0 24 24", path { d: TICK } } }
             }
         }
     }

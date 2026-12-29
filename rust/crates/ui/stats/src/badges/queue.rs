@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:36.722051
-+ Revised: 	2026/12/28 07:30:15.903343
++ Revised: 	2026/12/29 15:35:25.962105
 */
 
 //! The badges whose card is still to be shown. The server says which: after signing in, and when it tells that one was
@@ -279,7 +279,8 @@ mod tests {
             })
         };
         let badge = serde_json::from_value(serde_json::json!({
-            "id": 7, "code": "streak", "tier": 1, "count": 7, "earned_at": "2026-12-24T20:00:00Z", "title": null
+            "id": 7, "code": "streak", "tier": 1, "count": 7, "earned_at": "2026-12-24T20:00:00Z", "title": null,
+            "is_complete": false
         }));
         dom.in_scope(ScopeId::APP, || {
             consume_context::<BadgeQueue>().add(vec![badge.expect("a badge")]);

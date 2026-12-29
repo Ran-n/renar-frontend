@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/29 10:17:06.617950
++ Revised: 	2026/12/29 10:32:08.275757
 -->
 
 # Changelog
@@ -11,6 +11,8 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+## [0.33.0] - 2026-12-29
 
 ### Changed
 - Changing the email asks for the password every time, and for the authenticator's code when it is on. It needs server 0.36.0

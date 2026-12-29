@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.682342
-+ Revised: 	2026/12/28 12:03:41.377955
++ Revised: 	2026/12/29 21:51:38.312497
 */
 
 //! The authenticator's part of signing in, after a right password: its code, or setting one up for an account that must
@@ -10,7 +10,7 @@
 use dioxus::prelude::*;
 use renar_platform_api::{Api, ApiError, Challenge};
 use renar_ui_shared::{
-    Account, Field, Holds, IconButton, MARK, Nav, Problem, Symbol, Toasts, Words, use_unsent,
+    Account, Field, Holds, IconButton, MARK, Nav, Problem, Symbol, Toasts, Words, use_at_the_end,
     use_words,
 };
 
@@ -106,7 +106,7 @@ fn use_no_half_session(entry: Entry) {
         }
     };
     let closing = leave.clone();
-    use_unsent(move |()| {
+    use_at_the_end(move |()| {
         let shows_codes = entry.challenge.peek().must_set_up && !*entry.busy.peek();
         if shows_codes {
             closing();

@@ -1,17 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.786595
-+ Revised: 	2026/12/29 20:30:00.301442
++ Revised: 	2026/12/29 21:51:38.087444
 */
 
 //! The server's news: one open stream a session, which names what changed on any of the reader's devices.
 
 mod lines;
 
+use renar_platform_time::{Instant, SystemTime};
 use std::hash::{BuildHasher, RandomState};
 use std::pin::pin;
 use std::time::Duration;
-use renar_platform_time::{Instant, SystemTime};
 
 use futures_util::StreamExt;
 use futures_util::future::{Either, select};
@@ -258,9 +258,9 @@ fn is_dead(last: SystemTime, now: SystemTime) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use renar_platform_time::SystemTime;
     use std::future::pending;
     use std::time::Duration;
-    use renar_platform_time::SystemTime;
 
     use futures_util::future::join;
     use tokio::sync::Notify;
@@ -295,7 +295,8 @@ mod tests {
         };
         let listening = api.listen_pausing(|event| heard.push(event), rest);
         // longer than any computer takes, and no part of what is tested
-        let ended = renar_platform_time::timeout(Duration::from_secs(20), join(listening, coming_back));
+        let ended =
+            renar_platform_time::timeout(Duration::from_secs(20), join(listening, coming_back));
         assert!(ended.await.is_ok(), "it waited in spite of the return");
         heard
     }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:10.989073
-+ Revised: 	2026/12/29 20:30:00.034799
++ Revised: 	2026/12/29 21:51:37.974034
 */
 
 //! Opening the app on each platform. The stylesheet and the theme are in the page itself, so its first frame already
@@ -66,7 +66,8 @@ fn dress(colours: &str) {
     let styles = format!("{} {colours}", renar_ui_workspace::styles());
     let added = page.create_element("style").and_then(|style| {
         style.set_text_content(Some(&styles));
-        page.head().map_or(Ok(()), |head| head.append_child(&style).map(drop))
+        page.head()
+            .map_or(Ok(()), |head| head.append_child(&style).map(drop))
     });
     if added.is_err() {
         tracing::error!("the styles couldn't be put in the page");

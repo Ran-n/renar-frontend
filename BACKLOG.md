@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/14 16:40:50.486066
-+ Revised: 	2026/12/29 02:12:10.701292
++ Revised: 	2026/12/29 21:59:46.626145
 -->
 
 # Backlog
@@ -448,25 +448,17 @@ App Store release is scoped the same as the Android one.
 ## B19. Web build isn't hosted anywhere yet
 
 **Added:** 2026-11-14 · Area: Publishing (app stores, web, going public)
-**Why / Goal:** free-form text carried over from `TODO.md`, kept whole under Notes; split it into
-Why and Goal when the item is promoted.
+**Why:** the web version is built (`rust/packaging/web/build.py`) and not published.
+**Goal:** `https://renar.app` opens it.
 
 ### Notes
-
-`flet-web` is already wired for
-local `flet run --web`/`serve_web.py` (see the dependency-group comment
-in `pyproject.toml:24-32`), but `flet build web` output has never been
-deployed. Domain split decided 2026-09-03 (see `docs/design-decisions.md`):
-`renar.app` root serves the static marketing landing page (`landing/`),
-`app.renar.app` serves this build, pointed at the production backend, not
-localhost — blocked on the HTTPS item in the backend backlog.
-
-`serve_web.py` forces CanvasKit because skwasm locks the page up in Chrome and
-Edge (0.25.1, `docs/design-decisions.md`): pass the same choice to
-`flet build web`. Both engines load from Google's CDN (`www.gstatic.com`)
-unless `no_cdn` is set, which tells Google each visitor's address: serve the
-copy in `flet_web` instead before this goes public, or name Google in the
-privacy policy.
+- Decided 2026-12-29: Cloudflare Pages (project `renar-site`), at the root of `renar.app`, which replaces the earlier
+  plan of the landing page there and the app at `app.renar.app`.
+- Before publishing: the production server runs the version the app needs, and `CORS_ORIGINS` lists
+  `https://renar.app`. The steps are in `docs/development.md`, "Publish the website".
+- The server doesn't expose `Content-Disposition` to the page, so a copy of the reader's data is always saved as
+  `renar-export.7z`.
+- Only Chromium was tried.
 
 ## B20. Publish the home page of renar.app
 

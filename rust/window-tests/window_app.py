@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:26.875575
-Revised: 2026/12/28 09:55:53.589014
+Revised: 2026/12/29 21:51:38.687713
 
 The real program, started as a person starts it but out of their sight (`renar_platform_vault::rehearsal`), and closed
 as they close it.
@@ -43,6 +43,8 @@ def with_stack(program: Path, copy: Path, *, part: int) -> None:
 
 class App:
     """One run of the program in `folder`, which holds all it keeps; its name tells it from every other copy."""
+
+    closes_by_itself = True
 
     def __init__(self, program: Path, folder: Path) -> None:
         self.program, self.folder, self._leash = program, folder, Leash()

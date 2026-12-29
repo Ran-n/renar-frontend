@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:31.132958
-+ Revised: 	2026/12/28 07:30:14.056549
++ Revised: 	2026/12/29 21:51:38.423267
 */
 
 /* Runs on Chrome 83 and takes its colours from the theme, as the shared sheet does. */
@@ -38,6 +38,18 @@
 .library-block { height: calc((100vw - 36px) * 20 + 312px); margin-bottom: 8px; contain: strict; content-visibility: auto; }
 .library-tile, .library-elsewhere { height: calc((100vw - 36px) / 2); border-radius: 10px; overflow: hidden; }
 .library-tile { position: relative; contain: strict; content-visibility: auto; }
+/* A wide window has room for more posters, not for bigger ones. The columns divide `BLOCK` (120), so the heights
+   stay the ones above with other numbers: a tile's is 1.5 of its width, a block's its rows' and gaps'. */
+@media (min-width: 640px) {
+    .library-grid { grid-template-columns: repeat(5, 1fr); }
+    .library-tile, .library-elsewhere { height: calc((100vw - 52px) * 0.3); }
+    .library-block { height: calc((100vw - 52px) * 7.2 + 184px); }
+}
+@media (min-width: 1000px) {
+    .library-grid { grid-template-columns: repeat(8, 1fr); }
+    .library-tile, .library-elsewhere { height: calc((100vw - 76px) * 0.1875); }
+    .library-block { height: calc((100vw - 76px) * 2.8125 + 112px); }
+}
 .library-open { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 7px; display: flex;
   flex-direction: column; justify-content: flex-end; text-align: left; color: #fff;
   background: linear-gradient(transparent 50%, rgb(0 0 0 / .85)); }

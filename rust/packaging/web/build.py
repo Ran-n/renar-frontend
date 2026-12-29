@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/29 20:32:59.653204
-Revised: 2026/12/29 20:32:59.653204
+Revised: 2026/12/29 21:51:38.602144
 
 Builds the web version and puts it beside the pages of renar.app, ready for Cloudflare Pages: a deploy replaces the
 whole site, so the app and the pages always go out together.
@@ -37,6 +37,14 @@ CHANNEL = "web"
 # the website's files that stay beside the app; its home page isn't published (BACKLOG B20)
 KEPT = ("privacy", "terms", "es/privacy", "es/terms", ".well-known")
 KEPT_FILES = ("assets/favicon.png", "assets/apple-touch-icon.png")
+NOT_FOUND = """<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Renar</title>
+<h1>404</h1>
+<p><a href="/">Renar</a></p>
+"""
 _log = logging.getLogger("packaging.web")
 
 
@@ -45,20 +53,18 @@ def policy(server: str) -> str:
     parts = urlsplit(server)
     # a trial also asks whatever port of this computer a test stands on
     remote = "https:" if parts.scheme == "https" else "http://127.0.0.1:* https:"
-    return "; ".join(
-        (
-            "default-src 'none'",
-            # Dioxus runs the app's small scripts with `eval`
-            "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'",
-            "style-src 'self' 'unsafe-inline'",
-            f"img-src 'self' data: blob: {remote}",
-            f"connect-src 'self' {remote}",
-            f"frame-src {remote}",
-            "base-uri 'none'",
-            "form-action 'none'",
-            "frame-ancestors 'none'",
-        )
-    )
+    return "; ".join((
+        "default-src 'none'",
+        # Dioxus runs the app's small scripts with `eval`
+        "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'",
+        "style-src 'self' 'unsafe-inline'",
+        f"img-src 'self' data: blob: {remote}",
+        f"connect-src 'self' {remote}",
+        f"frame-src {remote}",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+    ))
 
 
 def headers(server: str) -> str:
@@ -68,6 +74,7 @@ def headers(server: str) -> str:
         f"  Content-Security-Policy: {policy(server)}\n"
         "/*\n"
         "  X-Content-Type-Options: nosniff\n"
+        "  X-Frame-Options: DENY\n"
         "  Referrer-Policy: no-referrer\n"
         "  Strict-Transport-Security: max-age=31536000; includeSubDomains\n"
     )
@@ -87,6 +94,8 @@ def assemble(built: Path, out: Path, server: str) -> None:
     redirects = (LANDING / "_redirects").read_text(encoding="utf-8").splitlines()
     kept = [line for line in redirects if line.split()[:1] != ["/"]]
     (out / "_redirects").write_text("\n".join(kept) + "\n", encoding="utf-8", newline="\n")
+    # without it Cloudflare answers every unknown address with the app, and without the app's headers
+    (out / "404.html").write_text(NOT_FOUND, encoding="utf-8", newline="\n")
     (out / "_headers").write_text(headers(server), encoding="utf-8", newline="\n")
 
 

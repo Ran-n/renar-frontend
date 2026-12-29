@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 13:57:07.845970
-+ Revised: 	2026/12/28 19:22:32.376368
++ Revised: 	2026/12/29 21:51:38.031600
 */
 
 //! The window's size and place, remembered between runs under the Flet app's key. It opens where it was as long as a
@@ -230,7 +230,7 @@ pub fn use_remembered() {
 /// first, because it can change what is saved: a sign-in nobody saw the recovery codes of ends with it, and its session
 /// left in the system's store would open the account at the next start.
 fn send_and_save(unsent: &Unsent, settings: &Settings) {
-    unsent.send();
+    unsent.end();
     settings.flush();
 }
 

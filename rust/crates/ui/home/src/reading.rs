@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:29.663777
-+ Revised: 	2026/12/29 20:30:02.427449
++ Revised: 	2026/12/29 21:51:38.395395
 */
 
 //! The saves of one book card: the quick taps, the typed page, and "Mark as read".
@@ -152,6 +152,10 @@ impl Reading {
 
     /// The app or the session is about to end: what the taps and the field still keep back goes out now.
     fn send_now(self) {
+        // nothing is held for nothing: a browser asks before the tab goes while anything is
+        if self.kept_back().is_none() {
+            return;
+        }
         let (held, tap) = (unsent().hold(), self.pages.peek().newest_tap());
         self.run(async move {
             let _held = held;

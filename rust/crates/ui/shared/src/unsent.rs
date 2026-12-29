@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 05:51:10.597242
-+ Revised: 	2026/12/29 20:30:03.102519
++ Revised: 	2026/12/29 21:51:38.518259
 */
 
 //! What the reader did that isn't on the server yet: work that has to end before the app closes, updates itself or signs
@@ -23,11 +23,20 @@ const LOOK: Duration = Duration::from_millis(50);
 /// failing would never end.
 const ROUNDS: u32 = 2;
 
+/// When a sender is called.
+#[derive(Clone, Copy, PartialEq)]
+enum Due {
+    /// Whenever what is kept back should go: it may go on being used afterwards.
+    Now,
+    /// Only when the app or the session ends.
+    AtTheEnd,
+}
+
 #[derive(Default)]
 struct Inner {
     held: Cell<u32>,
     /// What sends at once the work each part of the screens still keeps back, by its number.
-    senders: RefCell<Vec<(u32, Callback)>>,
+    senders: RefCell<Vec<(u32, Due, Callback)>>,
     next: Cell<u32>,
 }
 
@@ -50,23 +59,33 @@ pub fn unsent() -> Unsent {
     try_consume_context().unwrap_or_else(|| provide_root_context(Unsent::default()))
 }
 
-/// Has `send` called when the app or the session is about to end, for as long as the caller is drawn. It starts what it
-/// has to send, and [holds](Unsent::hold) it until it is there.
+/// Has `send` called when what is kept back should go: the app or the session is about to end, or the page is hidden,
+/// for as long as the caller is drawn. It starts what it has to send, and [holds](Unsent::hold) it until it is there.
 pub fn use_unsent(send: impl FnMut(()) + 'static) {
+    use_sender(Due::Now, send);
+}
+
+/// Has `end` called only when the app or the session is about to end, for work that would be wrong while the reader
+/// stays: a page that is only hidden comes back.
+pub fn use_at_the_end(end: impl FnMut(()) + 'static) {
+    use_sender(Due::AtTheEnd, end);
+}
+
+fn use_sender(due: Due, send: impl FnMut(()) + 'static) {
     let send = use_callback(send);
     let mine = use_hook(|| {
         let unsent = unsent();
-        let number = unsent.add(send);
+        let number = unsent.add(due, send);
         (unsent, number)
     });
     use_drop(move || mine.0.remove(mine.1));
 }
 
 impl Unsent {
-    fn add(&self, send: Callback) -> u32 {
+    fn add(&self, due: Due, send: Callback) -> u32 {
         let number = self.0.next.get();
         self.0.next.set(number + 1);
-        self.0.senders.borrow_mut().push((number, send));
+        self.0.senders.borrow_mut().push((number, due, send));
         number
     }
 
@@ -74,7 +93,7 @@ impl Unsent {
         self.0
             .senders
             .borrow_mut()
-            .retain(|(other, _)| *other != number);
+            .retain(|(other, ..)| *other != number);
     }
 
     /// Counts a piece of work as unsent until the answer is dropped.
@@ -84,9 +103,24 @@ impl Unsent {
         Held(self.0.clone())
     }
 
-    /// Sends now what the screens keep back.
+    /// Sends now what the screens keep back, leaving them as they are.
     pub fn send(&self) {
-        let senders: Vec<_> = self.0.senders.borrow().iter().map(|one| one.1).collect();
+        self.call(|due| due == Due::Now);
+    }
+
+    /// The app or the session ends: sends what is kept back and does what is only done then.
+    pub fn end(&self) {
+        self.call(|_| true);
+    }
+
+    fn call(&self, asked: impl Fn(Due) -> bool) {
+        let senders: Vec<_> = {
+            let all = self.0.senders.borrow();
+            all.iter()
+                .filter(|one| asked(one.1))
+                .map(|one| one.2)
+                .collect()
+        };
         for send in senders {
             send.call(());
         }
@@ -102,7 +136,7 @@ impl Unsent {
     pub async fn settle(&self, api: &Api, limit: Duration) {
         let end = Instant::now() + limit;
         for _ in 0..ROUNDS {
-            self.send();
+            self.end();
             self.quiet(api, end).await;
         }
     }
@@ -126,7 +160,7 @@ mod tests {
     use dioxus::prelude::*;
     use renar_platform_api::Api;
 
-    use super::{Unsent, unsent, use_unsent};
+    use super::{Unsent, unsent, use_at_the_end, use_unsent};
     use crate::testing::{settle, use_app};
     use crate::{Turns, outlive};
 
@@ -178,6 +212,29 @@ mod tests {
         assert!(!unsent.is_waiting(&api));
         dom.in_scope(ScopeId::APP, || unsent.send());
         settle(&mut dom);
+        assert_eq!(sent(&dom), 1);
+    }
+
+    /// A tab that is only hidden must not be treated as closed.
+    #[test]
+    fn what_is_for_the_end_waits_for_it() {
+        #[component]
+        fn Ends() -> Element {
+            let mut ended = use_context::<Signal<u32>>();
+            use_at_the_end(move |()| ended += 1);
+            rsx! {}
+        }
+        fn app() -> Element {
+            use_app();
+            use_context_provider(|| Signal::new(0_u32));
+            rsx! { Ends {} }
+        }
+        let mut dom = VirtualDom::new(app);
+        dom.rebuild_in_place();
+        let unsent = dom.in_scope(ScopeId::APP, unsent);
+        dom.in_scope(ScopeId::APP, || unsent.send());
+        assert_eq!(sent(&dom), 0);
+        dom.in_scope(ScopeId::APP, || unsent.end());
         assert_eq!(sent(&dom), 1);
     }
 

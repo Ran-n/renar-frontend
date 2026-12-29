@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.000616
-+ Revised: 	2026/12/29 20:30:00.233354
++ Revised: 	2026/12/29 21:51:38.059547
 */
 
 //! The one client every request goes through: its session, its retries, and what the last writes were.
@@ -9,9 +9,9 @@
 use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 use std::time::Duration;
 
+use futures_util::StreamExt;
 use renar_platform_vault::rehearsal;
 use reqwest::header::{AUTHORIZATION, HeaderValue};
-use futures_util::StreamExt;
 use reqwest::{Client, Method, Request, Response, StatusCode};
 use tokio::sync::Notify;
 

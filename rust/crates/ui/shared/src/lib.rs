@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 09:41:13.635966
-+ Revised: 	2026/12/29 20:30:02.904821
++ Revised: 	2026/12/29 21:51:38.488400
 */
 
 //! What every screen shares: the look, the icons, pictures, and where the reader is.
@@ -63,7 +63,7 @@ pub use spoken::{
 pub use tabs::{TABS, TabBar};
 pub use theme::{Theme, colour_name, painted, painted_as_the_system};
 pub use toast::{ToastLayer, Toasts};
-pub use unsent::{Held, Unsent, unsent, use_unsent};
+pub use unsent::{Held, Unsent, unsent, use_at_the_end, use_unsent};
 pub use words::{Words, said_of, use_words};
 
 /// The one stylesheet, put into the page before its first frame.

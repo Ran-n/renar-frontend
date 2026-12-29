@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.727043
-+ Revised: 	2026/12/29 20:30:02.773733
++ Revised: 	2026/12/29 21:51:38.456448
 */
 
 //! Taking a file the reader picks and saving one where they choose, with what is said when it can't be done.
@@ -76,8 +76,8 @@ pub async fn save_file(file: File, kind: &'static str, words: Words) -> Result<S
     #[cfg(target_family = "wasm")]
     {
         renar_platform_files::download(&file.name, &file.bytes, kind).map_err(|error| {
-        tracing::warn!(%error, "a file couldn't be saved");
-        words.tr("Could not save the file").to_owned()
+            tracing::warn!(%error, "a file couldn't be saved");
+            words.tr("Could not save the file").to_owned()
         })
     }
 }

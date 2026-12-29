@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 14:19:27.483091
-+ Revised: 	2026/12/29 20:30:01.104452
++ Revised: 	2026/12/29 21:51:38.256877
 */
 
 //! A computer's feed: GitHub and GitLab, both asked at once, the newer answer taken, and the release proven (its
@@ -9,9 +9,9 @@
 
 use std::time::Duration;
 
+use futures_util::StreamExt;
 use futures_util::future::join;
 use reqwest::Client;
-use futures_util::StreamExt;
 use serde_json::Value;
 
 use super::forge_json::{ForgeRelease, parse_github, parse_gitlab};
@@ -69,7 +69,12 @@ async fn small(client: &Client, address: &str) -> Result<Vec<u8>, String> {
         return Err(format!("the server answered {}", answer.status().as_u16()));
     }
     let (mut body, mut chunks) = (Vec::new(), answer.bytes_stream());
-    while let Some(chunk) = chunks.next().await.transpose().map_err(|error| reason(&error))? {
+    while let Some(chunk) = chunks
+        .next()
+        .await
+        .transpose()
+        .map_err(|error| reason(&error))?
+    {
         body.extend_from_slice(&chunk);
         if body.len() > MAX_ANSWER_BYTES {
             return Err("the server's answer is too large".into());

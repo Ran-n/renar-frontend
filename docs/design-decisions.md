@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/29 15:35:25.470088
++ Revised: 	2026/12/29 21:59:46.596593
 -->
 
 # Design decisions
@@ -4508,6 +4508,16 @@ once `app.renar.app` is actually hosting a build, add a "Use it on the
 web" link pointing there. Don't put the Flet app on `renar.app`
 directly, and don't put marketing content inside the Flet app's own
 views — keep the split.
+
+### 2026-12-29 the web version is at `renar.app` itself
+
+Replaces the split above. The web version is the Rust app built for the
+browser, published on Cloudflare Pages at the root of `renar.app`, with the
+legal pages beside it. There is no `app.renar.app`, and the landing page stays
+unpublished (`BACKLOG.md` B20), so it needs another address if it goes live.
+
+**Why:** the owner chose the shorter address. The reason for the split, a
+crawlable static page at the root, waits until there is a home page to publish.
 
 ### 2026-08-11 full reassessment of every `[Blocking for 1.0]` backlog item
 

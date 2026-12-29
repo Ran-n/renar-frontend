@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/29 20:35:10.643522
-Revised: 2026/12/29 20:35:10.643522
+Revised: 2026/12/29 21:51:38.799450
 
 The web version in a browser, played by the same readers and journeys as the Windows program. `RENAR_WINDOW_TESTS=web`
 chooses it.
@@ -50,6 +50,8 @@ def serve(site: Path) -> subprocess.Popen[bytes]:
 class BrowserApp:
     """One person's browser with the page open."""
 
+    closes_by_itself = False
+
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         for name in ("data", "pick", "temp"):
@@ -68,8 +70,8 @@ class BrowserApp:
             str(self.folder / "browser"), viewport=_VIEW, accept_downloads=True, has_touch=False
         )
         self._context.add_init_script(
-            "if (location.port === '%d' && !localStorage.getItem('renar.settings'))"
-            " localStorage.setItem('renar.settings', %s);" % (PORT, json.dumps(settings))
+            f"if (location.port === '{PORT}' && !localStorage.getItem('renar.settings'))"
+            f" localStorage.setItem('renar.settings', {json.dumps(settings)});"
         )
         register()
         page = self._page = self._context.new_page()
@@ -132,7 +134,7 @@ class BrowserApp:
             self._page.close(run_before_unload=True)
             try:
                 self._page.wait_for_timeout(500)
-            except Exception:  # noqa: BLE001  the page is gone, which is what was waited for
+            except Exception:  # the page is gone, which is what was waited for
                 break
             if self._page.is_closed() or time.monotonic() > end:
                 break
@@ -144,6 +146,6 @@ class BrowserApp:
         if self._context:
             try:
                 self._context.close()
-            except Exception:  # noqa: BLE001  its Playwright was stopped already
+            except Exception:  # its Playwright was stopped already
                 shutil.rmtree(self.folder / "temp", ignore_errors=True)
             self._context = None

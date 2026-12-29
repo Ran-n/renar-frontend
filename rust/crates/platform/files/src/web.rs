@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/29 20:30:03.775086
-+ Revised: 	2026/12/29 20:30:03.775086
++ Revised: 	2026/12/29 21:51:38.143876
 */
 
 //! Files in a browser: its file picker, a download in place of "save as" and of the share sheet, and its clipboard.
@@ -46,7 +46,9 @@ pub async fn pick(kinds: &[&str], limit: usize) -> Result<Option<File>, FileErro
     if picked.size() > limit as f64 {
         return Err(FileError::TooLarge(limit));
     }
-    let bytes = JsFuture::from(picked.array_buffer()).await.map_err(refused)?;
+    let bytes = JsFuture::from(picked.array_buffer())
+        .await
+        .map_err(refused)?;
     Ok(Some(File {
         name: picked.name(),
         bytes: Uint8Array::new(&bytes).to_vec(),
@@ -63,7 +65,10 @@ pub fn download(name: &str, bytes: &[u8], kind: &str) -> Result<Saved, FileError
     typed.set_type(kind);
     let blob = Blob::new_with_u8_array_sequence_and_options(&parts, &typed).map_err(refused)?;
     let address = Url::create_object_url_with_blob(&blob).map_err(refused)?;
-    let link: HtmlAnchorElement = page()?.create_element("a").map_err(refused)?.unchecked_into();
+    let link: HtmlAnchorElement = page()?
+        .create_element("a")
+        .map_err(refused)?
+        .unchecked_into();
     link.set_href(&address);
     link.set_download(name);
     link.click();
@@ -75,7 +80,10 @@ pub fn download(name: &str, bytes: &[u8], kind: &str) -> Result<Saved, FileError
     Ok(Saved::Done)
 }
 
-#[expect(clippy::unused_async, reason = "the same call as Android's, which waits")]
+#[expect(
+    clippy::unused_async,
+    reason = "the same call as Android's, which waits"
+)]
 pub async fn save(_file: &Path, _name: &str, _kind: &str) -> Result<Saved, FileError> {
     // a browser has no files of the app's to copy: `download` takes the bytes
     Err(FileError::Unsupported)
@@ -84,7 +92,9 @@ pub async fn save(_file: &Path, _name: &str, _kind: &str) -> Result<Saved, FileE
 pub async fn copied_text() -> Result<Option<String>, FileError> {
     let clipboard = window().map(|window| window.navigator().clipboard());
     let clipboard = clipboard.ok_or_else(|| FileError::System("there is no page".into()))?;
-    let text = JsFuture::from(clipboard.read_text()).await.map_err(refused)?;
+    let text = JsFuture::from(clipboard.read_text())
+        .await
+        .map_err(refused)?;
     Ok(text.as_string().filter(|text| !text.is_empty()))
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/29 20:30:03.906714
-+ Revised: 	2026/12/29 20:30:03.906714
++ Revised: 	2026/12/29 21:51:38.228959
 */
 
 //! The store on a device: a file in the app's folder, which also takes over what the Flet app left.
@@ -121,7 +121,7 @@ impl Settings {
         settle();
     }
 
-    pub(super) fn write_soon(&self, mut kept: MutexGuard<'_, Kept>) {
+    pub(super) fn write_soon(&self, mut kept: MutexGuard<'_, Kept>, _key: &str) {
         kept.changed = true;
         drop(kept);
         let settings = self.clone();

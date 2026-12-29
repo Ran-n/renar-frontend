@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:28.928293
-Revised: 2026/12/29 00:26:38.155928
+Revised: 2026/12/29 22:10:40.615867
 
 A reader at the app: presses what is on the open screen by the name it has for everybody, types, and looks. After each
 step the app must still run, its output must tell of nothing broken, its page of no error, and nothing may have been
@@ -68,7 +68,9 @@ class Reader:
     def _hear(self, message: ConsoleMessage) -> None:
         # a picture that isn't there yet is asked for again by the app itself (root.rs)
         # a debug build of the web version looks for the server that reloads it, which only `dx serve` is
-        if message.type == "error" and not any(said in message.text for said in ("Failed to load resource", "/_dioxus?")):
+        if message.type == "error" and not any(
+            said in message.text for said in ("Failed to load resource", "/_dioxus?")
+        ):
             self._wrong.append(f"the page complained: {message.text}")
 
     def _watch(self, address: str) -> None:
@@ -213,7 +215,14 @@ class Reader:
         expect(send).to_be_enabled(timeout=_DRAWING_MS)
         self.press_on(send)
         shared = self.app.folder / "shared"
-        wait_until(lambda: shared.is_dir() and any(shared.iterdir()), "what is shared, handed to Windows")
+        # a browser hands a download over only while its page is asked something
+
+        def whole() -> bool:
+            files = list(shared.glob("*"))
+            # a download is under a `.part` name while it is written
+            return bool(files) and not any(file.suffix == ".part" for file in files)
+
+        wait_until(lambda: whole() or self.page.wait_for_timeout(100), "what is shared, handed to the system")
         shutil.rmtree(shared)
 
     def key(self, name: str) -> None:
@@ -323,8 +332,12 @@ class Reader:
 
     def close(self) -> None:
         """Press the window's X."""
-        self._let_go()
-        self.app.close()
+        if self.app.closes_by_itself:  # nothing of the test's need hold the window meanwhile
+            self._let_go()
+            self.app.close()
+        else:  # a browser lives as long as whoever started it
+            self.app.close()
+            self._let_go()
 
     @staticmethod
     def holds_after(is_so: Callable[[], Any], what: str) -> None:

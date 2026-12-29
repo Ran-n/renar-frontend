@@ -2,7 +2,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/24 11:35:11.877901
-#+ Revised: 	2026/12/28 03:38:52.856132
+#+ Revised: 	2026/12/29 21:51:38.827550
 # ------------------------------------------------------------------------------
 
 # The checks before every push to master or of a version tag, run by the dev PC's pre-push hook on the pushed commit
@@ -14,7 +14,7 @@
 #                          renar-backend checkout, its test database, the network and, for the desktop group, Windows
 #   scripts/ci.sh python   only the Python side: the Flet app and the packaging scripts' own tests (rust/packaging/tests,
 #                          which the default test run finds)
-#   scripts/ci.sh rust     only the Rust app, on Windows: format, clippy for the desktop and for Android, the tests,
+#   scripts/ci.sh rust     only the Rust app, on Windows: format, clippy for the desktop, Android and the web, the tests,
 #                          cargo audit, and the window tests: the real program pressed against a test server. Those build
 #                          the server from a renar-backend checkout, found beside this repository (or beside the one a
 #                          clone was made from) or named in RENAR_BACKEND_DIR, and need this PC's PostgreSQL. Without
@@ -87,6 +87,7 @@ window_tests() {
     fi
     uv sync --locked --extra desktop || exit 1
     check rust-window uv run --no-sync pytest -q -m window rust/window-tests
+    check web-window env RENAR_WINDOW_TESTS=web uv run --no-sync pytest -q -m window rust/window-tests
 }
 
 rust_checks() {
@@ -99,6 +100,7 @@ rust_checks() {
     check rust-format cargo fmt --all --check
     check rust-lint cargo clippy --locked --workspace --all-targets --features renar-rust/desktop -- -D warnings
     check rust-lint-android android_clippy
+    check rust-lint-web cargo clippy --locked -p renar-rust --target wasm32-unknown-unknown --features web -- -D warnings
     check rust-tests cargo test --locked --workspace --features renar-rust/desktop
     # a known vulnerability in any dependency fails (cargo install cargo-audit --locked)
     check rust-audit cargo audit

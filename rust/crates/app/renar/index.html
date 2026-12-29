@@ -1,11 +1,27 @@
+<!--
++ Authors: 	Ran# <ran.hash@proton.me>
++ Created: 	2026/12/29 21:51:49.812064
++ Revised: 	2026/12/29 21:51:49.812064
+-->
+
 <!DOCTYPE html>
 <html lang="en">
     <head>
         <meta charset="utf-8">
-        <title>Renar</title>
+        <title>{app_title}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="color-scheme" content="light dark">
         <link rel="icon" type="image/png" href="/assets/favicon.png">
+        <!-- until the app is here: a few megabytes on a first visit -->
+        <style>
+            html { color-scheme: light dark; background: light-dark(#fbf1c7, #282828); }
+            #main:empty {
+                position: fixed; inset: 50% auto auto 50%; translate: -50% -50%; width: 2.5rem; height: 2.5rem;
+                border: 3px solid light-dark(#d5c4a1, #504945); border-top-color: light-dark(#b57614, #fabd2f);
+                border-radius: 50%; animation: turn 0.9s linear infinite;
+            }
+            @keyframes turn { to { rotate: 1turn; } }
+        </style>
     </head>
     <body>
         <div id="main"></div>

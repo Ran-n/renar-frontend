@@ -1,7 +1,7 @@
 # ------------------------------------------------------------------------------
 #+ Authors: 	Ran# <ran.hash@proton.me>
 #+ Created: 	2026/12/25 14:19:26.824384
-#+ Revised: 	2026/12/28 09:03:20.910835
+#+ Revised: 	2026/12/29 21:51:37.919307
 # ------------------------------------------------------------------------------
 
 name: ci
@@ -34,7 +34,7 @@ jobs:
           version="$(sed -n 's/^rust-version = "\(.*\)".*/\1/p' rust/Cargo.toml)"
           rustup toolchain install "$version" --profile minimal --component rustfmt,clippy
           rustup default "$version"
-          rustup target add x86_64-linux-android
+          rustup target add x86_64-linux-android wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2
         with:
           workspaces: rust

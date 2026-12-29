@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.528088
-+ Revised: 	2026/12/29 20:30:01.634524
++ Revised: 	2026/12/29 21:51:38.367550
 */
 
 //! What the screens before the first one share: the frame, the language's button and the way to another server.
 
-use std::time::Duration;
 use renar_platform_time::Instant;
+use std::time::Duration;
 
 use dioxus::core::{provide_root_context, try_consume_context};
 use dioxus::prelude::*;
@@ -227,8 +227,8 @@ fn Language() -> Element {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
     use renar_platform_time::Instant;
+    use std::time::Duration;
 
     use super::Presses;
 

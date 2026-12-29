@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:29.613880
-Revised: 2026/12/29 00:26:38.184645
+Revised: 2026/12/29 21:51:38.771544
 
 Builds the app and the server, starts one server, and plays the areas several at once. Each area is a `journey_*.py`
 with a `play`; they share the server, never an account.
@@ -29,6 +29,8 @@ _log = logging.getLogger("window_run")
 RUST = Path(__file__).resolve().parents[1]
 # the longest first, so none of them is what the rest wait for at the end
 AREAS = ("titles", "series", "talk", "around", "doors", "account", "shelves", "guard", "looks")
+if WEB:
+    AREAS += ("tabs",)  # what only a browser has
 _AT_ONCE = 4
 _STACK_PART = 8  # of the 8 MB it ships with: the 1 MB Windows gives by itself, where a save once closed the app
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:42:17.608059
-+ Revised: 	2026/12/29 20:30:00.100970
++ Revised: 	2026/12/29 21:51:38.002004
 */
 
 //! What the whole app stands on besides its server and settings: the pictures.
@@ -120,33 +120,82 @@ fn serve_pictures(api: Api) {
     });
 }
 
-/// Has the browser ask before the tab is closed while something is still on its way to the server, which closing
-/// would lose.
+/// A link to another page opens beside the app, which it would otherwise replace in its tab.
 #[cfg(feature = "web")]
-fn hold_the_tab(api: Api) {
+const LINKS_BESIDE: &str = r#"
+document.addEventListener("click", ({ target }) => {
+    const link = target instanceof Element && target.closest('a[href^="http"]');
+    if (link) Object.assign(link, { target: "_blank", rel: "noopener noreferrer" });
+}, true);
+"#;
+
+/// Tabs share one saved session: a tab starts again when another signs in or out, or it would go on as who it was and
+/// could end the new session.
+#[cfg(feature = "web")]
+const ONE_SESSION: &str = r#"
+window.addEventListener("storage", ({ key }) => {
+    if (key === null || key === "renar.vault.session") location.reload();
+});
+"#;
+
+/// A closed tab takes what isn't on the server yet with it: it is sent as soon as the page is left or hidden, and the
+/// browser asks before the tab goes while something is still on its way. What only closing does waits for `pagehide`.
+#[cfg(feature = "web")]
+fn use_tab_guard(api: Api) {
+    use dioxus::core::{Runtime, current_scope_id};
+    use renar_ui_shared::unsent;
     use web_sys::wasm_bindgen::JsCast;
     use web_sys::wasm_bindgen::closure::Closure;
 
-    let ask = Closure::<dyn Fn(web_sys::BeforeUnloadEvent)>::new(move |event: web_sys::BeforeUnloadEvent| {
-        if api.writes_under_way() > 0 {
-            event.prevent_default();
-            event.set_return_value("");
+    use_hook(|| {
+        let (unsent, runtime, scope) = (unsent(), Runtime::current(), current_scope_id());
+        let ending = (unsent.clone(), runtime.clone());
+        let gone = Closure::<dyn Fn()>::new(move || ending.1.in_scope(scope, || ending.0.end()));
+        let send = move || {
+            runtime.in_scope(scope, || {
+                unsent.send();
+                unsent.is_waiting(&api)
+            })
+        };
+        let hidden = send.clone();
+        let leave = Closure::<dyn Fn(web_sys::BeforeUnloadEvent)>::new(
+            move |event: web_sys::BeforeUnloadEvent| {
+                if send() {
+                    event.prevent_default();
+                    event.set_return_value("");
+                }
+            },
+        );
+        // a phone's browser drops a hidden tab without a word
+        let hide = Closure::<dyn Fn()>::new(move || {
+            let page = web_sys::window().and_then(|window| window.document());
+            if page.is_some_and(|page| page.hidden()) {
+                hidden();
+            }
+        });
+        if let Some(window) = web_sys::window() {
+            window.set_onbeforeunload(Some(leave.as_ref().unchecked_ref()));
+            window.set_onpagehide(Some(gone.as_ref().unchecked_ref()));
+            if let Some(page) = window.document() {
+                page.set_onvisibilitychange(Some(hide.as_ref().unchecked_ref()));
+            }
         }
+        // the page's for as long as it is open
+        leave.forget();
+        hide.forget();
+        gone.forget();
     });
-    if let Some(window) = web_sys::window() {
-        window.set_onbeforeunload(Some(ask.as_ref().unchecked_ref()));
-    }
-    // the page's for as long as it is open
-    ask.forget();
 }
 
 /// In a browser the pictures come from the server itself. One that couldn't be had is asked for again each time the
 /// server may answer again.
 #[cfg(feature = "web")]
 fn serve_pictures(api: Api) {
+    use_tab_guard(api.clone());
     use_hook(|| {
         document::eval(crate::launch::PICTURES);
-        hold_the_tab(api.clone());
+        document::eval(LINKS_BESIDE);
+        document::eval(ONE_SESSION);
         spawn(async move {
             loop {
                 api.worth_asking_again().await;

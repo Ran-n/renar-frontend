@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:28.466573
-Revised: 2026/12/28 05:34:30.350036
+Revised: 2026/12/29 21:51:38.715764
 
 Stands between the app and its server, and writes down every request the app makes. Only the app goes through it: what
 a test asks the server by itself goes straight there, so nothing it does counts as the app's.
@@ -67,7 +67,11 @@ class Proxy:
 
     def taken(self) -> set[str]:
         """The app's writes that went well: one the server refused was never tried for real."""
-        return {f"{one.method} {one.path}" for one in list(self.asked) if one.method not in {"GET", "OPTIONS"} and one.went_well}
+        return {
+            f"{one.method} {one.path}"
+            for one in list(self.asked)
+            if one.method not in {"GET", "OPTIONS"} and one.went_well
+        }
 
     def seen(self, method: str, pattern: str, *, start: int = 0) -> bool:
         """Whether a request that went well has this method and a path that is `pattern`, `*` for one part of it."""
@@ -131,6 +135,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", canned.kind)
         self.send_header("Content-Length", str(len(canned.body)))
+        if origin := self.headers.get("Origin"):  # a browser shows the web version no answer without it
+            self.send_header("Access-Control-Allow-Origin", origin)
         self.end_headers()
         self.wfile.write(canned.body)
 

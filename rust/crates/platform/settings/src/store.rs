@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/24 23:38:05.584433
-+ Revised: 	2026/12/29 20:30:00.830922
++ Revised: 	2026/12/29 21:51:38.171866
 */
 
 //! The store: a small JSON file, read once and written whole.
@@ -11,14 +11,13 @@ use std::collections::BTreeMap;
 #[cfg_attr(not(target_family = "wasm"), path = "store/disk.rs")]
 mod kept_in;
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 #[cfg(not(target_family = "wasm"))]
 pub(crate) use kept_in::contents;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-
 
 type Values = BTreeMap<String, Value>;
 
@@ -67,7 +66,7 @@ impl Settings {
         let mut kept = self.kept();
         let before = kept.values.insert(key.to_owned(), value.clone());
         if before.as_ref() != Some(&value) {
-            self.write_soon(kept);
+            self.write_soon(kept, key);
         }
     }
 
@@ -75,7 +74,7 @@ impl Settings {
     pub fn remove(&self, key: &str) {
         let mut kept = self.kept();
         if kept.values.remove(key).is_some() {
-            self.write_soon(kept);
+            self.write_soon(kept, key);
         }
     }
 

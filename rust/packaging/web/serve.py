@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/29 20:32:59.680958
-Revised: 2026/12/29 20:32:59.680958
+Revised: 2026/12/29 21:51:38.629807
 
 Serves a built site on this computer the way Cloudflare Pages does, with its headers, to try it before it is published.
 
@@ -30,7 +30,11 @@ def rules(folder: Path) -> dict[str, list[tuple[str, str]]]:
 
 
 class Page(http.server.SimpleHTTPRequestHandler):
-    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".wasm": "application/wasm", ".js": "text/javascript"}
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".wasm": "application/wasm",
+        ".js": "text/javascript",
+    }
 
     def end_headers(self) -> None:
         found = rules(Path(self.directory))

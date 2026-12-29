@@ -319,7 +319,7 @@ uv run python rust/packaging/publish_forges.py check     # 5 files, each with a 
 
 | Step | Whom it reaches |
 |---|---|
-| [The website](#publish-the-website), when its files changed | Its readers. Android reads its file about links when the app is installed or updated, so it goes before the app |
+| [The website](#publish-the-website), with the web version | Whoever uses Renar in a browser, and readers of the legal pages. Android reads its file about links when the app is installed or updated, so it goes before the app |
 | `uv run python rust/packaging/publish_forges.py github` | Installed Windows copies, within the hour (0.31 within a day; they ask GitHub and GitLab), and whoever downloads from the release page |
 | `uv run python rust/packaging/publish_forges.py gitlab` | The same, where GitHub doesn't answer |
 | `uv run python rust/packaging/publish_backend.py` ([below](#publish-to-the-server)) | Installed Android phones, at once |
@@ -366,21 +366,31 @@ checked again before either is sent.
 
 ## Publish the website
 
-`renar.app` is the Cloudflare Pages project `renar-site`. It serves the four legal pages, sends `/` to `/privacy/` and a
-shared title's address (`/t/<id>`) to the server's page of it, and holds the file that lets Android open those addresses
-in the app. A deploy replaces the whole site, so copy just these files, from the release's tag, into an empty folder:
+`renar.app` is the Cloudflare Pages project `renar-site`. It serves the web version of the app at its root, the four
+legal pages, the address of a shared title (`/t/<id>`, which goes to the server's page of it) and the file that lets
+Android open those addresses in the app. **A deploy replaces the whole site**, so the app and the pages always go out
+together, from the release's tag:
 
 ```bash
-mkdir -p <folder>/assets
-cd landing
-cp -r --parents privacy terms es/privacy es/terms <folder>/
-cp assets/favicon.png <folder>/assets/
-cp -r _redirects .well-known <folder>/
-npx wrangler pages deploy <folder> --project-name renar-site --branch main
+cd rust
+uv run python packaging/web/build.py            # writes dist/web/, for https://api.renar.app
+npx wrangler pages deploy dist/web --project-name renar-site --branch main
 ```
 
-Publish them once the server release they describe is live, then check the "Last updated" date on all four: a page can
-show its old text for a few seconds.
+Publish after **every release**, and after a change to the legal pages, once the server release they need is live; then
+check the "Last updated" date on all four: a page can show its old text for a few seconds. The server must list
+`https://renar.app` in `CORS_ORIGINS`, or the web version can't read its answers.
+
+The web version has the app's screens, with what a browser does differently: it keeps the session and the settings in
+the site's storage (signed in until signing out), downloads a share picture or a copy of the data instead of opening a
+share sheet or a save dialog, has no barcode camera and no updater, and draws share pictures with Poppins alone, so a
+title in a script Poppins doesn't write is left out of the picture. To try it on this computer:
+
+```bash
+cd rust
+RENAR_BUILD_API_URL=http://127.0.0.1:8000 uv run python packaging/web/build.py --trial
+uv run python packaging/web/serve.py dist/web   # http://localhost:8550, which the server must list in CORS_ORIGINS
+```
 
 `landing/.well-known/assetlinks.json` names the app and the certificate its APKs are signed with
 (`apksigner verify --print-certs <apk>`). `python rust/packaging/android/links.py <sha256>...` prints
@@ -404,8 +414,8 @@ a phone, `adb shell pm get-app-links app.renar` says whether it accepted it (`ve
 - **Renar's own mark:** the bar and the footer draw a fox, with a line about one, instead of the spiral
   ([The name and the mark](name-and-mark.md)).
 - **Its picture for chats:** `og:image` has to be a whole address (`https://renar.app/assets/og-image-icon.png`).
-- **The site's own files:** `/ /privacy/ 302` out of `landing/_redirects`, and `index.html`, `styles.css`, `assets/`
-  added to the copy above.
+- **An address:** the root of `renar.app` is the web version of the app, so the home page needs a path of its own, or
+  to take the root back.
 
 Its fonts, Manrope and Instrument Serif, come from `landing/assets/fonts/`, so it asks no other site for anything.
 
@@ -417,7 +427,7 @@ and when started by hand (`gh workflow run ci.yml --ref <branch>`); GitLab runs 
 
 ```bash
 bash scripts/ci.sh          # the Flet app's format, lint and default tests; on Windows, the Rust app too
-bash scripts/ci.sh rust     # the Rust app alone: format, clippy (desktop and Android), tests, cargo audit, window tests
+bash scripts/ci.sh rust     # the Rust app alone: format, clippy (desktop, Android and web), tests, cargo audit, window tests
 bash scripts/ci.sh python   # the Python side alone, the packaging scripts' tests included
 bash scripts/ci.sh full     # before a release: every group below too (needs a sibling renar-backend and the network)
 ```
@@ -443,6 +453,9 @@ no panic, and its page of no error; what was saved is asked of the server. The l
 write in `platform/api/src/calls/` or a new `Screen` fails the check until a journey reaches it, or `UNSENT`/`UNSEEN` in
 `test_window_areas.py` says why none can. A failure tells the last steps and leaves a picture of the page in
 `rust/target/window-tests/`. `RENAR_SHOW_TEST_WINDOW=1` shows the windows, which otherwise stay out of sight.
+
+`RENAR_WINDOW_TESTS=web` plays the same areas on the web version instead, in Playwright's Chromium, against a build
+served on port 8550.
 
 `uv run pytest` alone covers the pure modules: locale-table completeness, the status-label and
 verb mappings, `ApiClient`'s result-cache, URL-building and request/response

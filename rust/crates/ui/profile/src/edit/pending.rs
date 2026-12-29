@@ -1,10 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.560044
-+ Revised: 	2026/12/25 02:50:32.560044
++ Revised: 	2026/12/29 09:25:36.770669
 */
 
-//! An address that waits for its codes.
+//! An address that waits for its code.
 
 use dioxus::prelude::*;
 use renar_model_api::User;
@@ -22,7 +22,7 @@ pub fn Pending(user: User, fields: Fields) -> Element {
     let Some(email) = user.pending_email.clone() else {
         return rsx! {};
     };
-    let line = words.tr("Your email changes to {email} once you enter the codes we sent.");
+    let line = words.tr("Your email changes to {email} once you enter the code we sent there.");
     rsx! {
         div { class: "profile-pending",
             p { class: "dim", {fill(line, &[("email", &email)])} }

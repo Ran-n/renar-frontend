@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.117154
-+ Revised: 	2026/12/28 08:18:32.051829
++ Revised: 	2026/12/29 09:25:36.542342
 */
 
 //! The confirmation screen as it is drawn.
@@ -94,15 +94,13 @@ fn SentTo(flow: Flow) -> Element {
     let who = flow.who.read();
     let target = flow.target.read();
     // a change is edited in the profile, and so is an address that counts as confirmed: the server refuses both here
-    let can_edit = who.pending.is_none() && !target.second && who.why != Why::Offered;
+    let can_edit = who.pending.is_none() && who.why != Why::Offered;
     rsx! {
         p { class: "sent-to",
             if let Some(address) = target.address() {
                 {before(words.tr("We sent a code to {email}"))}
                 b { {address} }
                 {after(words.tr("We sent a code to {email}"))}
-            } else if target.second {
-                {words.tr("Now check your new email address for another code.")}
             } else {
                 {words.tr("We sent a confirmation code to your email.")}
             }

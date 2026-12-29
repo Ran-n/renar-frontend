@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/29 02:11:30.633494
++ Revised: 	2026/12/29 10:17:06.617950
 -->
 
 # Changelog
@@ -11,6 +11,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Changed
+- Changing the email asks for the password every time, and for the authenticator's code when it is on. It needs server 0.36.0
+- The one code goes to the new address, and its screen opens by itself and names it. The first code used to go to the current address without a word about it, so nobody who couldn't read that one could change it
+- Correcting an address that was never confirmed asks for the password too
+
+### Fixed
+- When somebody else gets the new address before its code is entered, the profile no longer goes on saying that the change is waiting
+- Edit profile shows the new address as soon as its code was entered. It kept the old one, ready to be saved again
+
+### Added
+- The website's privacy policy, in both languages, says the same as server 0.36.0's, dated 29 December 2026
 
 ## [0.32.0] - 2026-12-29
 

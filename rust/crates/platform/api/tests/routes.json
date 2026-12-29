@@ -113,6 +113,8 @@
   "query": [],
   "query_needed": [],
   "body": [
+   "code",
+   "current_password",
    "email"
   ],
   "body_needed": [
@@ -162,6 +164,8 @@
    "avatar_crop",
    "background_b64",
    "background_crop",
+   "code",
+   "current_password",
    "email",
    "episode_label_style",
    "has_seen_welcome",

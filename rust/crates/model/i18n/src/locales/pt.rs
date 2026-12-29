@@ -321,6 +321,7 @@ pub static PT: &[(&str, &str)] = &[
     ("Catppuccin latte", "Catppuccin latte"),
     ("Catppuccin mocha", "Catppuccin mocha"),
     ("Change backdrop", "Mudar fundo"),
+    ("Change email", "Mudar o email"),
     ("Change episode still", "Mudar imagem do episódio"),
     ("Change password", "Alterar palavra-passe"),
     ("Change photo", "Mudar a foto"),
@@ -744,6 +745,7 @@ pub static PT: &[(&str, &str)] = &[
         "Enter your current password",
         "Introduza a sua palavra-passe atual",
     ),
+    ("Enter your password", "Introduza a sua palavra-passe"),
     (
         "Enter your password to set up an authenticator.",
         "Introduza a sua palavra-passe para configurar um autenticador.",
@@ -2228,6 +2230,10 @@ pub static PT: &[(&str, &str)] = &[
         "We sent a confirmation code to your email.",
         "Enviámos um código de confirmação para o seu email.",
     ),
+    (
+        "We'll send a code to {email}. Your email changes once you enter it.",
+        "Vamos enviar um código para {email}. O seu email muda assim que o introduzir.",
+    ),
     ("Web", "Web"),
     ("Wed", "qua"),
     ("Wednesday", "quarta-feira"),
@@ -2370,6 +2376,10 @@ pub static PT: &[(&str, &str)] = &[
     (
         "Your email change to {email} isn't confirmed yet. Until then you keep using your current one.",
         "A alteração do seu email para {email} ainda não está confirmada. Até lá, continua a usar o atual.",
+    ),
+    (
+        "Your email changes to {email} once you enter the code we sent there.",
+        "O seu email muda para {email} assim que introduzir o código que enviámos para lá.",
     ),
     (
         "Your email changes to {email} once you enter the codes we sent.",

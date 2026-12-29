@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:22.643337
-Revised: 2026/12/29 01:20:03.564704
+Revised: 2026/12/29 10:17:28.216563
 
 What guards an account: its password, the authenticator from turning it on to turning it off, and deleting the account
 or thinking better of it.
@@ -60,6 +60,24 @@ def _sign_in_with_a_code(reader: Reader, backend: Backend, account: Account) -> 
     reader.sees_screen("Home")
 
 
+def _change_email(reader: Reader, backend: Backend, account: Account) -> None:
+    reader.tab("Profile")
+    reader.press("Edit profile")
+    reader.type("Email", "guard_moved@example.org")
+    reader.press("Save changes")
+    reader.type("Current password", _NEW)
+    reader.press("Send code")
+    reader.sees("Enter the code")
+    reader.type("Authenticator code", backend.authenticator_code(account.name))
+    code = backend.code_of(lambda: reader.press("Send code"))
+    reader.sees_screen("ConfirmEmail")
+    reader.type("6-digit code", code)
+    reader.press("Confirm")
+    reader.holds(lambda: account.me["email"] == "guard_moved@example.org", "the new address")
+    reader.sees_screen("EditProfile")
+    reader.back()
+
+
 def _turn_off(reader: Reader, backend: Backend, account: Account) -> None:
     reader.tab("Profile")
     reader.press("Security")
@@ -103,6 +121,7 @@ def play(stage: Stage) -> None:
     account = _password(reader, backend, "guard_reader")
     _turn_on(reader, backend, account)
     _sign_in_with_a_code(reader, backend, account)
+    _change_email(reader, backend, account)
     _turn_off(reader, backend, account)
     _delete_and_come_back(reader, account)
     _made_to_have_one(reader, backend)

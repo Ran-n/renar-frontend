@@ -2,13 +2,13 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:19.728537
-Revised: 2026/12/28 12:19:21.854931
+Revised: 2026/12/29 10:17:28.246741
 
 The reader's own account: name, address, photo, language, switches and the size of a page. The name is saved three ways,
 because its dialog outlives the screen it was opened from: that once closed the program.
 """
 
-from window_backend import Account, Backend
+from window_backend import PASSWORD, Account, Backend
 from window_pictures import picture
 from window_reader import Reader
 from window_stage import Stage
@@ -48,20 +48,53 @@ def _name_while_closing(reader: Reader, me: Account) -> None:
     reader.open()
 
 
-def _address(reader: Reader, backend: Backend, me: Account) -> None:
+def _ask_for_address(reader: Reader, address: str) -> None:
     _edit(reader)
-    reader.type("Email", "elsewhere@example.org")
+    reader.type("Email", address)
     reader.press("Save changes")
-    reader.holds(lambda: me.me["pending_email"] == "elsewhere@example.org", "the address that waits")
+    reader.sees(f"We'll send a code to {address}.")
+
+
+def _address(reader: Reader, backend: Backend, me: Account) -> None:
+    """Another address takes the password, and the code that goes there."""
+    _ask_for_address(reader, "elsewhere@example.org")
+    reader.type("Current password", "not-the-password")
+    reader.press("Send code")
+    reader.sees("Current password is incorrect")
+    assert not me.me["pending_email"]
+    reader.type("Current password", PASSWORD)
+    reader.press("Send code")
+    reader.sees_screen("ConfirmEmail")
+    reader.sees("elsewhere@example.org")
     _edit(reader)
     reader.press("Cancel the change")
     reader.holds(lambda: not me.me["pending_email"], "no address waiting")
-    reader.type("Email", "nowhere@example.org")
-    reader.press("Save changes")
-    reader.holds(lambda: me.me["pending_email"], "the second address that waits")
-    _edit(reader)
-    reader.press("Enter the code")
+    _taken_meanwhile(reader, backend, me)
+    _ask_for_address(reader, "nowhere@example.org")
+    reader.type("Current password", PASSWORD)
+    code = backend.code_of(lambda: reader.press("Send code"))
     reader.sees_screen("ConfirmEmail")
+    reader.type("6-digit code", code)
+    reader.wrote("POST", "/auth/confirm-email-session", lambda: reader.press("Confirm"))
+    reader.holds(lambda: me.me["email"] == "nowhere@example.org", "the new address")
+    assert me.me["email_confirmed"]
+    reader.sees_screen("EditProfile")
+    assert reader.field("Email").input_value() == "nowhere@example.org"
+
+
+def _taken_meanwhile(reader: Reader, backend: Backend, me: Account) -> None:
+    """Somebody signs up with the new address before its code is entered: the change is off and no longer waits."""
+    _ask_for_address(reader, "address_taker@example.org")
+    reader.type("Current password", PASSWORD)
+    code = backend.code_of(lambda: reader.press("Send code"))
+    reader.sees_screen("ConfirmEmail")
+    backend.register("address_taker")
+    reader.type("6-digit code", code)
+    reader.press("Confirm")
+    reader.page.get_by_text("Email already taken").first.wait_for()
+    reader.sees_screen("EditProfile")
+    reader.sees_no_more("Cancel the change")
+    assert not me.me["pending_email"]
 
 
 def _with_the_keyboard(reader: Reader) -> None:

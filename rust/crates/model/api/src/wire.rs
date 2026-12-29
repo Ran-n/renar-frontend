@@ -271,6 +271,10 @@ pub struct ChangeUnconfirmedEmailResult {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ChangeUnconfirmedEmailSessionRequest {
     pub email: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_password: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
 }
 
 /// The server's `CommentOut`.
@@ -1133,6 +1137,10 @@ pub struct ProfileUpdate {
     pub episode_label_style: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub has_seen_welcome: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_password: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
 }
 
 /// The server's `PublicUserOut`.

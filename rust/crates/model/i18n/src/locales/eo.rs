@@ -318,6 +318,7 @@ pub static EO: &[(&str, &str)] = &[
     ("Catppuccin latte", "Catppuccin latte"),
     ("Catppuccin mocha", "Catppuccin mocha"),
     ("Change backdrop", "Ŝanĝi fonbildon"),
+    ("Change email", "Ŝanĝi la retpoŝtadreson"),
     ("Change episode still", "Ŝanĝi epizodan bildon"),
     ("Change password", "Ŝanĝi pasvorton"),
     ("Change photo", "Ŝanĝi la foton"),
@@ -672,6 +673,7 @@ pub static EO: &[(&str, &str)] = &[
     ),
     ("Enter the code", "Enigu la kodon"),
     ("Enter your current password", "Enigu vian nunan pasvorton"),
+    ("Enter your password", "Enigu vian pasvorton"),
     (
         "Enter your password to set up an authenticator.",
         "Enigu vian pasvorton por agordi aŭtentigilon.",
@@ -2129,6 +2131,10 @@ pub static EO: &[(&str, &str)] = &[
         "We sent a confirmation code to your email.",
         "Ni sendis konfirman kodon al via retpoŝto.",
     ),
+    (
+        "We'll send a code to {email}. Your email changes once you enter it.",
+        "Ni sendos kodon al {email}. Via retpoŝtadreso ŝanĝiĝos, kiam vi enigos ĝin.",
+    ),
     ("Web", "Retejo"),
     ("Wed", "mer"),
     ("Wednesday", "merkredo"),
@@ -2262,6 +2268,10 @@ pub static EO: &[(&str, &str)] = &[
     (
         "Your email change to {email} isn't confirmed yet. Until then you keep using your current one.",
         "La ŝanĝo de via retpoŝto al {email} ankoraŭ ne estas konfirmita. Ĝis tiam vi uzas la nunan.",
+    ),
+    (
+        "Your email changes to {email} once you enter the code we sent there.",
+        "Via retpoŝtadreso ŝanĝiĝos al {email}, kiam vi enigos la kodon, kiun ni sendis tien.",
     ),
     (
         "Your email changes to {email} once you enter the codes we sent.",

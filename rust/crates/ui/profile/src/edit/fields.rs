@@ -1,16 +1,17 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.518373
-+ Revised: 	2026/12/27 23:47:02.114885
++ Revised: 	2026/12/29 09:25:36.743094
 */
 
 //! The name and the address, saved one at a time or together.
 
 use dioxus::prelude::*;
 use renar_model_api::{ProfileUpdate, User};
-use renar_ui_auth::ended;
+use renar_platform_api::ApiError;
+use renar_ui_auth::{confirming, ended};
 use renar_ui_shared::{
-    Account, Field, Holds, IconButton, Nav, Screen, Symbol, Toasts, Words, use_words,
+    Account, Field, Holds, IconButton, Nav, Screen, Symbol, Toasts, Why, Words, use_words,
 };
 
 use super::change::{change, waits};
@@ -31,6 +32,8 @@ pub struct Fields {
     email: Row,
     /// Something is being saved.
     pub busy: Signal<bool>,
+    /// What is saved once the reader has given the password that another address needs.
+    pub unproven: Signal<Option<ProfileUpdate>>,
     account: Account,
     words: Words,
 }
@@ -40,6 +43,7 @@ pub fn use_fields() -> Fields {
         name: use_row(Which::Name),
         email: use_row(Which::Email),
         busy: use_signal(|| false),
+        unproven: use_signal(|| None),
         account: use_context::<Account>(),
         words: use_words(),
     }
@@ -106,20 +110,40 @@ impl Fields {
         });
     }
 
-    fn send(self, change: ProfileUpdate, then: Then) {
-        let sent = [self.name, self.email].map(|row| row.typed.peek().clone());
+    fn send(mut self, change: ProfileUpdate, then: Then) {
+        if change.email.is_some() {
+            return self.unproven.set(Some(change));
+        }
+        let sent = self.typed();
         self.once(change.clone(), move |user| {
-            let has_code = waits(&user, change.email.as_ref());
-            if then == Then::Leave && !has_code {
+            if then == Then::Leave {
                 return self.leave();
             }
             self.show_saved(sent, &change, &user);
-            say(if has_code {
-                self.words.tr("A new code has been sent")
-            } else {
-                self.words.tr("Saved")
-            });
+            say(self.words.tr("Saved"));
         });
+    }
+
+    /// Saves another address with the proof in `change`, and goes on to the code that was sent there. `refused` hears
+    /// why it wasn't saved.
+    pub fn send_proven(self, change: ProfileUpdate, refused: impl FnOnce(&ApiError) + 'static) {
+        let sent = self.typed();
+        let saved = move |user: User, change: &ProfileUpdate| {
+            let mut unproven = self.unproven;
+            unproven.set(None);
+            self.show_saved(sent, change, &user);
+            if waits(&user, change.email.as_ref()) {
+                let who = Box::new(confirming(&user, Why::Reminded));
+                consume_context::<Nav>().go(Screen::ConfirmEmail(who));
+            } else {
+                say(self.words.tr("Saved"));
+            }
+        };
+        self.once_or(change.clone(), move |user| saved(user, &change), refused);
+    }
+
+    fn typed(self) -> [String; 2] {
+        [self.name, self.email].map(|row| row.typed.peek().clone())
     }
 
     /// Shows what `user` has now in the fields that `change` wrote, when they still hold what was `sent`.
@@ -133,7 +157,19 @@ impl Fields {
     }
 
     /// Saves `change` unless something is already being saved, then runs `done` if the screen is still there.
-    fn once(mut self, change: ProfileUpdate, done: impl FnOnce(User) + 'static) {
+    fn once(self, change: ProfileUpdate, done: impl FnOnce(User) + 'static) {
+        self.once_or(change, done, move |error| {
+            consume_context::<Toasts>().complain(self.words.error(error));
+        });
+    }
+
+    /// As [`Fields::once`]; `refused` hears why it wasn't saved.
+    fn once_or(
+        mut self,
+        change: ProfileUpdate,
+        done: impl FnOnce(User) + 'static,
+        refused: impl FnOnce(&ApiError) + 'static,
+    ) {
         if *self.busy.peek() {
             return;
         }
@@ -145,7 +181,7 @@ impl Fields {
             match answer {
                 Ok(user) => done(user),
                 Err(error) if ended(&error) => {}
-                Err(error) => consume_context::<Toasts>().complain(self.words.error(&error)),
+                Err(error) => refused(&error),
             }
         });
     }

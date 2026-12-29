@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/28 05:51:10.345410
-+ Revised: 	2026/12/28 05:51:10.345410
++ Revised: 	2026/12/29 10:17:06.489475
 */
 
 //! An answer about an address or its code that comes when its screen has closed: the server did it all the same, so the
@@ -14,7 +14,6 @@ use renar_platform_settings::Settings;
 use renar_ui_shared::{Toasts, Words};
 
 use super::Target;
-use super::actions::NEXT_STEP;
 use super::stamp;
 use crate::account::{amend, ended, refresh};
 
@@ -43,24 +42,20 @@ impl Left {
     pub fn resent(self, answer: Result<(), ApiError>) {
         match answer {
             Ok(()) => self.sent("A new code has been sent"),
-            Err(error) => self.complain(&error),
+            Err(error) => self.refused(&error),
         }
     }
 
     /// The code was taken, or not.
-    pub fn confirmed(mut self, answer: Result<ConfirmEmailResult, ApiError>) {
+    pub fn confirmed(self, answer: Result<ConfirmEmailResult, ApiError>) {
         match answer {
-            Ok(answer) if answer.status == NEXT_STEP => {
-                self.target.second = true;
-                self.sent("A new code was sent to your new email address");
-            }
             Ok(_) => {
                 stamp::forget(&consume_context::<Settings>());
                 if self.by_session {
-                    spawn(note_confirmed());
+                    spawn(read_again());
                 }
             }
-            Err(error) => self.complain(&error),
+            Err(error) => self.refused(&error),
         }
     }
 
@@ -68,6 +63,17 @@ impl Left {
         self.target.sent(&consume_context::<Settings>());
         let words = consume_context::<Words>();
         consume_context::<Toasts>().say(words.tr(news));
+    }
+
+    /// A 409 says that somebody else got the new address, which ended the change.
+    fn refused(&self, error: &ApiError) {
+        if matches!(error, ApiError::Refused { status: 409, .. }) {
+            stamp::forget(&consume_context::<Settings>());
+            if self.by_session {
+                spawn(read_again());
+            }
+        }
+        self.complain(error);
     }
 
     fn complain(&self, error: &ApiError) {
@@ -78,10 +84,10 @@ impl Left {
     }
 }
 
-/// The reminders go once the account says that its address is confirmed.
-async fn note_confirmed() {
+/// The reminders go once the account says that no address waits to be confirmed.
+pub(super) async fn read_again() {
     if let Err(error) = refresh(&consume_context::<Api>()).await {
-        tracing::warn!(%error, "the confirmed account couldn't be read again");
+        tracing::warn!(%error, "the account couldn't be read again");
     }
 }
 

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:39.855539
-+ Revised: 	2026/12/25 00:06:39.855539
++ Revised: 	2026/12/29 09:25:36.326242
 */
 
 //! Signing up, signing in, and the authenticator.
@@ -24,6 +24,15 @@ pub struct Credentials<'a> {
     pub username: &'a str,
     /// The password.
     pub password: &'a str,
+}
+
+/// What proves, with the session, that whoever changes the account's address owns it.
+#[derive(Clone, Copy)]
+pub struct Owner<'a> {
+    /// The account's password.
+    pub password: &'a str,
+    /// Its authenticator's code, when it has one.
+    pub code: Option<&'a str>,
 }
 
 /// What proves that whoever sets up an authenticator owns the account.
@@ -110,9 +119,14 @@ impl Api {
     pub async fn correct_email(
         &self,
         email: &str,
+        owner: Owner<'_>,
     ) -> Result<ChangeUnconfirmedEmailResult, ApiError> {
+        let mut body = json!({ "email": email, "current_password": owner.password });
+        if let Some(code) = owner.code {
+            body["code"] = code.into();
+        }
         let call = self.call(Method::POST, "/auth/change-unconfirmed-email-session");
-        call.json(&json!({ "email": email })).answer().await
+        call.json(&body).answer().await
     }
 
     /// Corrects an address that was never confirmed, for an account that can't sign in until it is. `code` is its

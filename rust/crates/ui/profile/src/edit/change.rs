@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.495562
-+ Revised: 	2026/12/25 02:50:32.495562
++ Revised: 	2026/12/29 10:17:06.524333
 */
 
 //! What of the name and the address is sent, and what the answer means.
@@ -10,10 +10,12 @@ use renar_model_api::{ProfileUpdate, User};
 
 use super::row::{Which, same_address};
 
-/// Whether saving `email` sent a code: the server answers a change that waits.
+/// Whether saving `email` sent a code there: the server answers a change that waits, or already the new address when the
+/// one before was never confirmed.
 pub fn waits(user: &User, email: Option<&String>) -> bool {
-    let pending = user.pending_email.as_deref();
-    email.is_some_and(|email| pending.is_some_and(|pending| same_address(pending, email)))
+    let unproven = Some(user.email.as_str()).filter(|_| !user.email_confirmed);
+    let waiting = user.pending_email.as_deref().or(unproven);
+    email.is_some_and(|email| waiting.is_some_and(|waiting| same_address(waiting, email)))
 }
 
 impl Which {
@@ -75,6 +77,13 @@ mod tests {
             "only the name was saved"
         );
         assert!(!waits(&user(None), Some(&asked)));
+        let mut mended = User {
+            email: asked.clone(),
+            ..user(None)
+        };
+        assert!(waits(&mended, Some(&asked)), "it was never confirmed");
+        mended.email_confirmed = true;
+        assert!(!waits(&mended, Some(&asked)));
     }
 
     #[test]

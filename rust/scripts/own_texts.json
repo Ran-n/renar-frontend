@@ -726,5 +726,33 @@
     "pt-BR": "O prazo para confirmar seu e-mail acabou: se você sair, não poderá entrar de novo até confirmá-lo. Contas não confirmadas são excluídas após {cleanup_days} dias.",
     "es": "El plazo para confirmar tu correo ha terminado: si cierras sesión, no podrás volver a iniciarla hasta que lo confirmes. Las cuentas sin confirmar se eliminan pasados {cleanup_days} días.",
     "eo": "La tempo por konfirmi vian retpoŝton finiĝis: se vi elsalutos, vi ne povos denove ensaluti, ĝis vi konfirmos ĝin. Nekonfirmitaj kontoj estas forigitaj post {cleanup_days} tagoj."
+  },
+  "Change email": {
+    "gl": "Cambiar o correo",
+    "pt": "Mudar o email",
+    "pt-BR": "Mudar o e-mail",
+    "es": "Cambiar el correo",
+    "eo": "Ŝanĝi la retpoŝtadreson"
+  },
+  "Enter your password": {
+    "gl": "Introduce o teu contrasinal",
+    "pt": "Introduza a sua palavra-passe",
+    "pt-BR": "Digite sua senha",
+    "es": "Introduce tu contraseña",
+    "eo": "Enigu vian pasvorton"
+  },
+  "We'll send a code to {email}. Your email changes once you enter it.": {
+    "gl": "Enviarémosche un código a {email}. O teu correo cambiará cando o introduzas.",
+    "pt": "Vamos enviar um código para {email}. O seu email muda assim que o introduzir.",
+    "pt-BR": "Vamos enviar um código para {email}. Seu e-mail muda assim que você digitá-lo.",
+    "es": "Te enviaremos un código a {email}. Tu correo cambiará cuando lo introduzcas.",
+    "eo": "Ni sendos kodon al {email}. Via retpoŝtadreso ŝanĝiĝos, kiam vi enigos ĝin."
+  },
+  "Your email changes to {email} once you enter the code we sent there.": {
+    "gl": "O teu correo cambiará a {email} cando introduzas o código que che enviamos alí.",
+    "pt": "O seu email muda para {email} assim que introduzir o código que enviámos para lá.",
+    "pt-BR": "Seu e-mail muda para {email} assim que você digitar o código que enviamos para lá.",
+    "es": "Tu correo cambiará a {email} cuando introduzcas el código que te enviamos allí.",
+    "eo": "Via retpoŝtadreso ŝanĝiĝos al {email}, kiam vi enigos la kodon, kiun ni sendis tien."
   }
 }

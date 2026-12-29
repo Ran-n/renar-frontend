@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.588161
-+ Revised: 	2026/12/28 05:51:16.945751
++ Revised: 	2026/12/29 10:25:10.251398
 */
 
 //! What happens when an account comes, changes or goes, wherever that starts.
@@ -17,7 +17,7 @@ use renar_ui_shared::{
     Account, Nav, Screen, Theme, Words, forget_half_done, outlive, speak_like_the_account, unsent,
 };
 
-use crate::confirm::{Target, stamp};
+use crate::confirm::stamp;
 use crate::draft::draft;
 use crate::kept;
 use crate::welcome::landing;
@@ -128,7 +128,7 @@ async fn with_language(api: &Api, user: User, picked: Lang) -> User {
 pub fn remember(user: &User) -> bool {
     let (account, settings) = (consume_context::<Account>(), consume_context::<Settings>());
     let before = account.now().filter(|before| before.id == user.id);
-    if user.pending_email.is_none() && had_a_change(before.as_ref(), user, &settings) {
+    if user.pending_email.is_none() && before.is_some_and(|before| before.pending_email.is_some()) {
         stamp::forget(&settings); // confirmed or cancelled, here or elsewhere: its codes went with it
     }
     if account.now().as_ref() != Some(user) {
@@ -157,11 +157,6 @@ pub fn amend(change: impl FnOnce(&mut User)) {
         kept::save(&user, &settings);
         account.set(Some(user));
     }
-}
-
-fn had_a_change(before: Option<&User>, user: &User, settings: &Settings) -> bool {
-    let known = before.is_some_and(|before| before.pending_email.is_some());
-    known || Target::of(user).is_at_second_step(stamp::last(settings).as_ref())
 }
 
 /// The reader signs out: what they did last is sent first, which without the session would be lost.

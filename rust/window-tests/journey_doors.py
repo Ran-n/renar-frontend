@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:21.891371
-Revised: 2026/12/28 06:59:50.724897
+Revised: 2026/12/29 09:26:05.038674
 
 Coming in: a wrong password, signing up with the check for people, the tour, the ways to confirm or correct an address,
 and signing out.
@@ -91,6 +91,9 @@ def _late_confirmation(stage: Stage) -> None:
     backend.code_of(lambda: reader.press("Send code"))
     reader.press("Wrong email? Edit")
     reader.type("Email", "door_later2@example.org")
+    reader.press("Save")
+    reader.sees("Enter your password")
+    reader.type("Current password", PASSWORD)
     code = backend.code_of(lambda: reader.press("Save"))
     reader.type("6-digit code", code)
     reader.wrote("POST", "/auth/confirm-email-session", lambda: reader.press("Confirm"))

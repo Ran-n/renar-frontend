@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.901950
-+ Revised: 	2026/12/28 00:25:38.574620
++ Revised: 	2026/12/29 09:25:36.659497
 */
 
 //! What the screens that ask for a password or a code, or save the account, need after the server's answer.
@@ -68,7 +68,7 @@ fn unheard(answer: Result<User, ApiError>) {
     }
 }
 
-/// Notes that saving `user`'s new address just sent a code to the current one, so the confirmation screen waits for it.
+/// Notes that saving `user`'s new address just sent a code there, so the confirmation screen waits for it.
 pub fn code_sent(user: &User) {
     Target::of(user).sent(&consume_context::<Settings>());
 }

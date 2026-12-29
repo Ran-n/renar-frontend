@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.195678
-+ Revised: 	2026/12/28 05:51:17.601004
++ Revised: 	2026/12/29 09:25:36.572847
 */
 
 //! When the last code went out, and to whom: what lets the screen take up a code sent from another screen or by an
@@ -14,9 +14,7 @@ use renar_platform_vault::Secret;
 
 /// Seconds since 1970, a whole number (Flet's had a fraction under another name).
 pub(super) const SENT_AT: &str = "renar.confirm_code_sent";
-const OWNERS: Secret = Secret("confirm-code");
-/// Between the owners of one code: no address or username has a line break.
-const BETWEEN: char = '\n';
+const OWNER: Secret = Secret("confirm-code");
 /// How long the server accepts a code.
 const LASTS: u64 = 15 * 60;
 /// The shortest wait before asking for another. The server's own limit is wider.
@@ -26,23 +24,20 @@ const PAUSE: u64 = 60;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stamp {
     pub(super) at: u64,
-    pub(super) owners: String,
+    pub(super) owner: String,
 }
 
 impl Stamp {
-    pub(super) fn new(at: u64, owners: &[String]) -> Self {
-        let owners: Vec<_> = owners.iter().map(|owner| normal(owner)).collect();
+    pub(super) fn new(at: u64, owner: &str) -> Self {
         Self {
             at,
-            owners: owners.join(&BETWEEN.to_string()),
+            owner: normal(owner),
         }
     }
 
-    /// When it went out, if one of `owners` is its.
-    pub(super) fn found_by(&self, owners: &[String]) -> Option<u64> {
-        let mut own = self.owners.split(BETWEEN);
-        own.any(|own| owners.iter().any(|owner| normal(owner) == own))
-            .then_some(self.at)
+    /// When it went out, if it is `owner`'s.
+    pub(super) fn found_by(&self, owner: &str) -> Option<u64> {
+        (normal(owner) == self.owner).then_some(self.at)
     }
 }
 
@@ -61,11 +56,11 @@ pub fn now() -> u64 {
 /// The last code sent, if this device knows of one.
 pub fn last(settings: &Settings) -> Option<Stamp> {
     let at = settings.get(SENT_AT)?;
-    let owners = OWNERS.load().unwrap_or_else(|error| {
+    let owner = OWNER.load().unwrap_or_else(|error| {
         tracing::warn!(%error, "could not read whom the last code went to");
         None
     })?;
-    Some(Stamp { at, owners })
+    Some(Stamp { at, owner })
 }
 
 /// Remembers that a code was sent just now, for this run and the next.
@@ -73,7 +68,7 @@ pub(super) fn save(settings: &Settings, stamp: &Stamp) {
     if cfg!(test) {
         return settings.set(SENT_AT, &stamp.at); // the store is this computer's own
     }
-    if let Err(error) = OWNERS.save(&stamp.owners) {
+    if let Err(error) = OWNER.save(&stamp.owner) {
         tracing::warn!(%error, "could not save whom the code went to: the next start asks for a new one");
         return;
     }
@@ -86,7 +81,7 @@ pub fn forget(settings: &Settings) {
         return;
     }
     settings.remove(SENT_AT);
-    if let Err(error) = OWNERS.forget() {
+    if let Err(error) = OWNER.forget() {
         tracing::warn!(%error, "could not forget whom the last code went to");
     }
 }
@@ -124,11 +119,10 @@ mod tests {
     use super::{Stamp, Waiting};
 
     #[test]
-    fn a_code_is_found_by_any_of_its_owners_however_they_are_written() {
-        let stamp = Stamp::new(5, &["Reader@Example.org ".into(), "reader".into()]);
-        assert_eq!(stamp.found_by(&["reader@example.org".into()]), Some(5));
-        assert_eq!(stamp.found_by(&["x".into(), " READER".into()]), Some(5));
-        assert_eq!(stamp.found_by(&["read".into()]), None);
+    fn a_code_is_found_by_its_owner_however_it_is_written() {
+        let stamp = Stamp::new(5, "Reader@Example.org ");
+        assert_eq!(stamp.found_by(" reader@example.org"), Some(5));
+        assert_eq!(stamp.found_by("reader"), None);
     }
 
     #[test]

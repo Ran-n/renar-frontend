@@ -1,13 +1,13 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.993032
-+ Revised: 	2026/12/28 05:51:17.431394
++ Revised: 	2026/12/29 09:25:36.480476
 */
 
 //! Correcting an address that was never confirmed.
 
 use dioxus::prelude::*;
-use renar_platform_api::{Api, ApiError, Credentials};
+use renar_platform_api::{Api, ApiError, Credentials, Owner};
 use renar_ui_shared::{Dialog, Field, Holds, Problem, Toasts, Words, use_words};
 
 use super::actions::Flow;
@@ -18,10 +18,18 @@ use crate::typed::{self, address};
 /// The server's word for an account whose authenticator must say yes too.
 const CODE_NEEDED: &str = "code_required";
 
+/// Whether `error` asks for the authenticator's code.
+#[must_use]
+pub fn wants_code(error: &ApiError) -> bool {
+    matches!(error, ApiError::Refused { detail, .. } if detail == CODE_NEEDED)
+}
+
 #[derive(Clone, Copy, PartialEq)]
 struct Edit {
     flow: Flow,
     email: Signal<String>,
+    /// Asked of a session: a sign-in that was refused has it already.
+    password: Signal<String>,
     code: Signal<String>,
     asks_code: Signal<bool>,
     busy: Signal<bool>,
@@ -38,6 +46,11 @@ impl Edit {
         if email.is_empty() {
             self.problem
                 .set(self.words.tr("Enter an email address").to_owned());
+            return;
+        }
+        if self.flow.by_session() && self.password.peek().is_empty() {
+            let line = "Enter your password";
+            self.problem.set(self.words.tr(line).to_owned());
             return;
         }
         if *self.asks_code.peek() && code.is_empty() {
@@ -63,9 +76,16 @@ impl Edit {
         code: Option<String>,
     ) -> impl Future<Output = Result<String, ApiError>> + use<> {
         let (api, login) = (consume_context::<Api>(), self.flow.login());
+        let password = self.password.peek().clone();
         async move {
             let answer = match login {
-                None => api.correct_email(&email).await?,
+                None => {
+                    let owner = Owner {
+                        password: &password,
+                        code: code.as_deref(),
+                    };
+                    api.correct_email(&email, owner).await?
+                }
                 Some((username, password)) => {
                     let who = Credentials {
                         username: &username,
@@ -92,9 +112,7 @@ impl Edit {
         if self.flow.by_session() && ended(error) {
             return;
         }
-        let needs_code =
-            matches!(error, ApiError::Refused { status: 401, detail } if detail == CODE_NEEDED);
-        if needs_code && !*self.asks_code.peek() {
+        if wants_code(error) && !*self.asks_code.peek() {
             self.asks_code.set(true);
             let line = "This account has an authenticator: enter its code too.";
             self.complain(self.words.tr(line).to_owned());
@@ -120,6 +138,7 @@ pub(super) fn EditEmail(flow: Flow) -> Element {
     let edit = Edit {
         flow,
         email: use_signal(|| flow.target.peek().email.clone()),
+        password: use_signal(String::new),
         code: use_signal(String::new),
         asks_code: flow.asks_code,
         busy: flow.correcting,
@@ -142,6 +161,9 @@ pub(super) fn EditEmail(flow: Flow) -> Element {
                     edit.save();
                 },
                 Field { label: "Email", value: edit.email, holds: Holds::Email, first: true }
+                if flow.by_session() {
+                    Field { label: "Current password", value: edit.password, holds: Holds::Password }
+                }
                 if (edit.asks_code)() {
                     Field { label: "Authenticator code", value: edit.code, holds: Holds::Code }
                 }

@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:07.898799
-+ Revised: 	2026/12/28 05:51:17.331445
++ Revised: 	2026/12/29 10:17:06.454365
 */
 
 //! What the confirmation screen does: enter a code, ask for another, sign in once the address is confirmed.
@@ -13,15 +13,13 @@ use renar_platform_settings::Settings;
 use renar_ui_shared::{Confirming, Nav, Screen, Toasts, Words, outlive_or, spawn_in, use_words};
 
 use super::Target;
-use super::left::Left;
+use super::left::{Left, read_again};
 use super::stamp::{self, Waiting};
 use crate::account::{ended, go_in, refresh};
 use crate::draft::draft;
 
 /// The server's words for a code that no try can use any more.
 const SPENT: [&str; 2] = ["too many attempts", "no confirmation is pending"];
-/// The answer of a first step: the next code went to the new address.
-pub(super) const NEXT_STEP: &str = "change_pending_new_email";
 
 /// The screen's state.
 #[derive(Clone, Copy, PartialEq)]
@@ -33,7 +31,7 @@ pub(super) struct Flow {
     /// Counts the times the code's field was emptied.
     pub round: Signal<u32>,
     pub busy: Signal<bool>,
-    /// The last code was accepted: what is left is to sign in.
+    /// The code was accepted: what is left is to sign in.
     accepted: Signal<bool>,
     pub problem: Signal<String>,
     pub editing: Signal<bool>,
@@ -51,8 +49,8 @@ pub(super) struct Flow {
 pub(super) fn use_flow(who: Confirming) -> Flow {
     let words = use_words();
     use_hook(|| {
-        let mut target = Target::new(&who);
-        let sent = target.take_up(stamp::last(&consume_context::<Settings>()).as_ref());
+        let target = Target::new(&who);
+        let sent = target.sent_at(stamp::last(&consume_context::<Settings>()).as_ref());
         Flow {
             who: CopyValue::new(who),
             target: Signal::new(target),
@@ -146,33 +144,24 @@ impl Flow {
         }
         self.once(
             async move {
-                if *self.accepted.peek() || self.accepts(&code).await? {
+                if !*self.accepted.peek() {
+                    self.send(&code).await?;
                     self.accepted.set(true);
-                    self.go_on().await?;
                 }
-                Ok(())
+                self.go_on().await
             },
             Self::refused,
         );
     }
 
-    /// Whether `code` was the last one; else the second step has begun.
-    async fn accepts(mut self, code: &str) -> Result<bool, ApiError> {
+    /// Has the server take `code`.
+    async fn send(self, code: &str) -> Result<(), ApiError> {
         let (api, settings) = (consume_context::<Api>(), consume_context::<Settings>());
         let (login, code) = (self.login(), code.to_owned());
         let asking = async move { api.confirm_email(credentials(login.as_ref()), &code).await };
-        let answer = self.lasting(asking, Left::confirmed).await?;
-        if answer.status != NEXT_STEP {
-            stamp::forget(&settings);
-            return Ok(true);
-        }
-        self.target.write().second = true;
-        self.sent_again();
-        let news = self
-            .words
-            .tr("A new code was sent to your new email address");
-        consume_context::<Toasts>().say(news);
-        Ok(false)
+        self.lasting(asking, Left::confirmed).await?;
+        stamp::forget(&settings);
+        Ok(())
     }
 
     /// A code went out just now: wait for that one.
@@ -236,9 +225,21 @@ impl Flow {
 
     /// Another code wasn't sent: the one there is stays as good as it was.
     fn not_sent(self, error: &ApiError) {
-        if !(self.by_session() && ended(error)) {
+        if matches!(error, ApiError::Refused { status: 409, .. }) {
+            self.called_off(error);
+        } else if !(self.by_session() && ended(error)) {
             consume_context::<Toasts>().complain(self.words.error(error));
         }
+    }
+
+    /// Somebody else got the new address meanwhile, which ends the change: there is no code to wait for any more.
+    fn called_off(self, error: &ApiError) {
+        stamp::forget(&consume_context::<Settings>());
+        consume_context::<Toasts>().complain(self.words.error(error));
+        self.run(async {
+            read_again().await;
+            consume_context::<Nav>().back();
+        });
     }
 
     fn refused(mut self, error: &ApiError) {
@@ -250,10 +251,11 @@ impl Flow {
             _ => (0, String::new()),
         };
         let spent = SPENT.iter().any(|words| detail.contains(words));
-        if spent || status == 409 {
-            // no code is left: the next one goes to the current address again
-            stamp::forget(&consume_context::<Settings>());
-            self.target.write().second = false;
+        if status == 409 {
+            return self.called_off(error);
+        }
+        if spent {
+            stamp::forget(&consume_context::<Settings>()); // no code is left
         }
         if spent || detail.contains("expired") {
             self.waiting.write().spent = true;

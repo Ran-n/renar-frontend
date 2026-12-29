@@ -321,6 +321,7 @@ pub static GL: &[(&str, &str)] = &[
     ("Catppuccin latte", "Catppuccin latte"),
     ("Catppuccin mocha", "Catppuccin mocha"),
     ("Change backdrop", "Cambiar fondo"),
+    ("Change email", "Cambiar o correo"),
     ("Change episode still", "Cambiar imaxe do episodio"),
     ("Change password", "Cambiar o contrasinal"),
     ("Change photo", "Cambiar a foto"),
@@ -720,6 +721,7 @@ pub static GL: &[(&str, &str)] = &[
         "Enter your current password",
         "Introduce o teu contrasinal actual",
     ),
+    ("Enter your password", "Introduce o teu contrasinal"),
     (
         "Enter your password to set up an authenticator.",
         "Introduce o teu contrasinal para configurar un autenticador.",
@@ -2195,6 +2197,10 @@ pub static GL: &[(&str, &str)] = &[
         "We sent a confirmation code to your email.",
         "Enviámosche un código de confirmación ao teu correo.",
     ),
+    (
+        "We'll send a code to {email}. Your email changes once you enter it.",
+        "Enviarémosche un código a {email}. O teu correo cambiará cando o introduzas.",
+    ),
     ("Web", "Web"),
     ("Wed", "mér"),
     ("Wednesday", "mércores"),
@@ -2337,6 +2343,10 @@ pub static GL: &[(&str, &str)] = &[
     (
         "Your email change to {email} isn't confirmed yet. Until then you keep using your current one.",
         "O cambio do teu correo a {email} aínda non está confirmado. Mentres tanto segues usando o actual.",
+    ),
+    (
+        "Your email changes to {email} once you enter the code we sent there.",
+        "O teu correo cambiará a {email} cando introduzas o código que che enviamos alí.",
     ),
     (
         "Your email changes to {email} once you enter the codes we sent.",

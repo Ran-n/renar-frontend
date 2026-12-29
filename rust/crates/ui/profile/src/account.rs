@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:50:32.326771
-+ Revised: 	2026/12/28 00:25:38.503372
++ Revised: 	2026/12/29 09:25:36.687318
 */
 
 //! Reading and saving the account, and telling the whole app.
@@ -37,7 +37,6 @@ pub fn save(change: ProfileUpdate) -> impl Future<Output = Result<User, ApiError
     renar_ui_auth::save(move |api| async move {
         let answer = api.update_profile(&change).await;
         drop(language);
-        // to the current address, which allows the change first
         answer.inspect(|user| {
             if waits(user, change.email.as_ref()) {
                 code_sent(user);

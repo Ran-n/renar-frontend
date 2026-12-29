@@ -1,11 +1,10 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.278254
-+ Revised: 	2026/12/25 02:17:08.278254
++ Revised: 	2026/12/29 09:25:36.601544
 */
 
-//! Who gets the codes of one account. Changing an address asks the current one first, and the new one, the second step,
-//! only once that was authorised.
+//! Who gets the codes of one account: the address it moves to when it is changing, else the one it has.
 
 use renar_model_api::User;
 use renar_platform_settings::Settings;
@@ -22,8 +21,6 @@ pub struct Target {
     pub(super) email: String,
     /// The address asked for in its place.
     pending: Option<String>,
-    /// The code went to the new address.
-    pub(super) second: bool,
 }
 
 impl Target {
@@ -34,7 +31,6 @@ impl Target {
             username: user.username.clone(),
             email: user.email.clone(),
             pending: user.pending_email.clone(),
-            second: false,
         }
     }
 
@@ -43,48 +39,25 @@ impl Target {
             username: who.username.clone(),
             email: who.email.clone(),
             pending: who.pending.clone(),
-            second: false,
         }
     }
 
-    /// Whether `last` went to the new address of a change.
-    #[must_use]
-    pub fn is_at_second_step(&self, last: Option<&Stamp>) -> bool {
-        last.is_some_and(|last| last.found_by(&self.second_step_owners()).is_some())
-    }
-
-    /// Takes up `last` when it is this account's, at its step; answers when it went out.
-    pub(super) fn take_up(&mut self, last: Option<&Stamp>) -> Option<u64> {
-        let last = last?;
-        let second = last.found_by(&self.second_step_owners());
-        self.second = second.is_some();
-        second.or_else(|| last.found_by(&[self.first_step_owner()]))
+    /// When `last` went out, if it is this account's.
+    pub(super) fn sent_at(&self, last: Option<&Stamp>) -> Option<u64> {
+        last?.found_by(self.owner())
     }
 
     /// A code was sent just now; answers when.
     pub fn sent(&self, settings: &Settings) -> u64 {
-        let stamp = self.stamp(now());
+        let stamp = Stamp::new(now(), self.owner());
         stamp::save(settings, &stamp);
         stamp.at
     }
 
-    fn stamp(&self, at: u64) -> Stamp {
-        if self.second {
-            let mut owners = self.marks();
-            owners.extend(self.pending.clone());
-            Stamp::new(at, &owners)
-        } else {
-            Stamp::new(at, &[self.first_step_owner()])
-        }
-    }
-
     /// Where the code went, when it is known.
     pub(super) fn address(&self) -> Option<&str> {
-        if self.second {
-            self.pending.as_deref()
-        } else {
-            Some(self.email.as_str()).filter(|email| !email.is_empty())
-        }
+        let known = Some(self.email.as_str()).filter(|email| !email.is_empty());
+        self.pending.as_deref().or(known)
     }
 
     /// The address was replaced: the old one no longer signs in either.
@@ -95,67 +68,43 @@ impl Target {
         email.clone_into(&mut self.email);
     }
 
-    fn first_step_owner(&self) -> String {
-        if self.email.is_empty() {
-            self.username.clone()
-        } else {
-            self.email.clone()
-        }
-    }
-
-    fn second_step_owners(&self) -> Vec<String> {
-        match &self.pending {
-            Some(pending) => vec![pending.clone()],
-            None => self.marks(),
-        }
-    }
-
-    /// What finds a second step's code where its address isn't known: a refused sign-in. Not addresses.
-    fn marks(&self) -> Vec<String> {
-        let names = [&self.username, &self.email];
-        let known = names.into_iter().filter(|name| !name.is_empty());
-        known.map(|name| format!("{name} second step")).collect()
+    /// What a code of this account is known by: its address, or the name while that isn't known.
+    fn owner(&self) -> &str {
+        self.address().unwrap_or(&self.username)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::Target;
+    use crate::confirm::stamp::Stamp;
 
     fn target(username: &str, email: &str, pending: Option<&str>) -> Target {
         Target {
             username: username.into(),
             email: email.into(),
             pending: pending.map(str::to_owned),
-            second: false,
         }
     }
 
     #[test]
-    fn a_code_is_taken_up_at_the_step_it_was_sent_for() {
-        let mut changing = target("reader", "old@example.org", Some("new@example.org"));
-        let first = changing.stamp(7);
-        assert_eq!(changing.take_up(Some(&first)), Some(7));
-        assert_eq!(changing.address(), Some("old@example.org"));
-        changing.second = true;
-        let second = changing.stamp(8);
-        changing.second = false;
-        assert_eq!(changing.take_up(Some(&second)), Some(8));
+    fn the_code_of_a_change_goes_to_the_new_address() {
+        let changing = target("reader", "old@example.org", Some("new@example.org"));
         assert_eq!(changing.address(), Some("new@example.org"));
-        // a refused sign-in doesn't know the new address, and still finds it
-        let mut refused = target("reader", "", None);
-        assert!(refused.is_at_second_step(Some(&second)));
-        assert_eq!(refused.take_up(Some(&second)), Some(8));
-        assert_eq!(refused.address(), None);
+        let sent = Stamp::new(7, changing.owner());
+        assert_eq!(changing.sent_at(Some(&sent)), Some(7));
+        let called_off = target("reader", "old@example.org", None);
+        assert_eq!(called_off.sent_at(Some(&sent)), None);
     }
 
     #[test]
     fn a_code_of_another_account_is_left_alone() {
-        let other = target("other", "other@example.org", None).stamp(7);
-        let mut mine = target("reader", "reader@example.org", None);
-        assert_eq!(mine.take_up(Some(&other)), None);
-        assert_eq!(mine.take_up(None), None);
-        assert!(!mine.second);
+        let other = Stamp::new(7, target("other", "other@example.org", None).owner());
+        let mine = target("reader", "reader@example.org", None);
+        assert_eq!(mine.sent_at(Some(&other)), None);
+        assert_eq!(mine.sent_at(None), None);
+        let unknown = target("reader", "", None);
+        assert_eq!((unknown.address(), unknown.owner()), (None, "reader"));
     }
 
     #[test]

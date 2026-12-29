@@ -1,7 +1,7 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 00:06:40.192671
-+ Revised: 	2026/12/28 06:59:46.183456
++ Revised: 	2026/12/29 09:25:36.357733
 */
 
 //! Every call asks for a route the server has, with a query and a body it takes, and every route the app needs has a
@@ -17,7 +17,8 @@ use renar_model_api::{
 use renar_model_i18n::Lang;
 use renar_platform_api::{
     Api, ArtworkKind, Credentials, DiaryFilter, EpisodeRef, LibraryFilter, Mark, NewPicture, Order,
-    Part, PictureOf, Post, Proof, Span, Thread, TitleRef, UpcomingFilter, Watch, WatchPlace, When,
+    Owner, Part, PictureOf, Post, Proof, Span, Thread, TitleRef, UpcomingFilter, Watch, WatchPlace,
+    When,
 };
 use serde::Deserialize;
 use wiremock::matchers::any;
@@ -156,7 +157,11 @@ async fn sign_in_calls(api: &Api) {
         drop(api.confirm_email(who, "123456").await);
         drop(api.resend_confirmation(who).await);
     }
-    drop(api.correct_email("a@example.com").await);
+    let owner = Owner {
+        password: "pass",
+        code: Some("1"),
+    };
+    drop(api.correct_email("a@example.com", owner).await);
     drop(api.correct_email_of(WHO, "a@example.com", Some("1")).await);
     drop(api.authenticator().await);
     drop(api.begin_authenticator(Proof::Password("pass")).await);

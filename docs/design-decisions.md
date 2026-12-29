@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:10:02.006265
-+ Revised: 	2026/12/28 12:19:20.650092
++ Revised: 	2026/12/29 10:17:06.649379
 -->
 
 # Design decisions
@@ -3169,8 +3169,8 @@ seconds earlier was still perfectly valid for another 15 minutes.
 `views/auth/confirm_code.py` stamps `time.time()` (wall-clock, not
 `time.monotonic()`: it has to stay meaningful across a process restart) and the
 address, as the server stores it (no spaces around, small letters), whenever a
-code goes out: creating the account, Resend, editing the address, saving a new
-one in Edit profile, or authorizing a change. `page._persisted_confirm_code`
+code goes out: creating the account, Resend, editing the address, or saving a new
+one in Edit profile. `page._persisted_confirm_code`
 holds it for the run and `SharedPreferences` (`renar.confirm_code_sent_at` /
 `renar.confirm_code_email`) for the next one, which `main.py` reads at startup,
 since `confirm_email_view` is built without being able to wait. Nothing else
@@ -3196,17 +3196,14 @@ question — "how long ago did a code last go out" — so a second timestamp
 would just be this one, duplicated, with its own chance to drift out of
 sync across the same navigate-away/app-restart cases above.
 
-The stamp's address also tells which step an address change is at: the current
-address authorizes it first, then the new one confirms it, and the screen names
-the one the code went to. A blocked login with a username doesn't know the
+The screen names the address the code went to. For a change that is the new
+one: since server 0.36.0 there is no code to the current address, see
+[Changing the email](#changing-the-email-asks-for-the-password-and-then-one-code-rust-app). A blocked login with a username doesn't know the
 address, so its code is stamped under the username. Typed as an e-mail, that
 address is also the credential: it follows "Wrong email? Edit", and once a change
 is complete the login that follows may be refused, so the login screen then asks
-for the new one. The second step is also
-stamped with a mark of the account: a blocked login, or an older server after a
-restart, doesn't know the new address, and the mark is how the screen finds the
-code again without taking it for one sent to the old address. The stamp goes
-when the server answers that no change is waiting.
+for the new one. The stamp goes when the server answers that no change is
+waiting.
 
 ### The account waiting to be confirmed is kept in one place
 
@@ -5585,3 +5582,18 @@ Talked through on 2026-12-15; nothing is built and nothing is planned in TODO.md
 - **Sign in with Renar.** If separate apps ever share the account, the Renar backend acts as the OAuth/OIDC identity
   provider; splitting auth into its own service is not needed for that.
 - **A "your own renar" generator** (each person's mark drawn from their own life) was judged a gimmick for now.
+
+### Changing the email asks for the password, and then one code (Rust app)
+
+Saving another address in Edit profile first opens a dialog that asks for the
+password, and for the authenticator's code when the account has one, and says
+which address the code will go to. Then the code's screen opens by itself and
+names that address. Correcting an address that was never confirmed asks for the
+same when signed in; after a refused sign-in the password is already known.
+(`ui/profile/src/edit/proof.rs`, `ui/auth/src/confirm/edit.rs`.)
+
+**Why:** the first code used to go to the current address and only the second to
+the new one. The app said "a new code has been sent" and not where, so whoever
+couldn't read the old address waited for a letter that never came, and could
+never change it. The password proves more than an old mailbox does, and a phone
+left unlocked is no longer enough to begin the change.

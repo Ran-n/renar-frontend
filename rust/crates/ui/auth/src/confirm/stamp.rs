@@ -1,12 +1,14 @@
 /*
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/12/25 02:17:08.195678
-+ Revised: 	2026/12/29 09:25:36.572847
++ Revised: 	2026/12/29 17:48:43.856144
 */
 
 //! When the last code went out, and to whom: what lets the screen take up a code sent from another screen or by an
-//! earlier run. The address is kept in the system's secret store, the time with the settings.
+//! earlier run. The address is kept in the system's secret store, the time with the settings; this run remembers both by
+//! itself, as a store may refuse.
 
+use std::cell::RefCell;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use renar_platform_settings::Settings;
@@ -19,6 +21,11 @@ const OWNER: Secret = Secret("confirm-code");
 const LASTS: u64 = 15 * 60;
 /// The shortest wait before asking for another. The server's own limit is wider.
 const PAUSE: u64 = 60;
+
+thread_local! {
+    /// The last code this run sent. Screens live on one thread.
+    static LAST: RefCell<Option<Stamp>> = const { RefCell::new(None) };
+}
 
 /// A code that went out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,6 +62,11 @@ pub fn now() -> u64 {
 
 /// The last code sent, if this device knows of one.
 pub fn last(settings: &Settings) -> Option<Stamp> {
+    LAST.with_borrow(Clone::clone).or_else(|| kept(settings))
+}
+
+/// The one an earlier run kept.
+fn kept(settings: &Settings) -> Option<Stamp> {
     let at = settings.get(SENT_AT)?;
     let owner = OWNER.load().unwrap_or_else(|error| {
         tracing::warn!(%error, "could not read whom the last code went to");
@@ -65,11 +77,12 @@ pub fn last(settings: &Settings) -> Option<Stamp> {
 
 /// Remembers that a code was sent just now, for this run and the next.
 pub(super) fn save(settings: &Settings, stamp: &Stamp) {
+    LAST.set(Some(stamp.clone()));
     if cfg!(test) {
         return settings.set(SENT_AT, &stamp.at); // the store is this computer's own
     }
     if let Err(error) = OWNER.save(&stamp.owner) {
-        tracing::warn!(%error, "could not save whom the code went to: the next start asks for a new one");
+        tracing::warn!(%error, "could not save whom the code went to: the next start won't know of it");
         return;
     }
     settings.set(SENT_AT, &stamp.at);
@@ -77,6 +90,7 @@ pub(super) fn save(settings: &Settings, stamp: &Stamp) {
 
 /// The last code can't be entered any more: used, void, or its account signed out.
 pub fn forget(settings: &Settings) {
+    LAST.set(None);
     if settings.get::<u64>(SENT_AT).is_none() {
         return;
     }
@@ -116,7 +130,20 @@ impl Waiting {
 
 #[cfg(test)]
 mod tests {
-    use super::{Stamp, Waiting};
+    use renar_platform_settings::Settings;
+
+    use super::{SENT_AT, Stamp, Waiting, forget, last, save};
+
+    #[test]
+    fn a_code_sent_by_this_run_is_known_without_the_store() {
+        let settings = Settings::default();
+        let stamp = Stamp::new(5, "reader@example.org");
+        save(&settings, &stamp);
+        settings.remove(SENT_AT); // as if nothing had been kept
+        assert_eq!(last(&settings), Some(stamp));
+        forget(&settings);
+        assert_eq!(last(&settings), None);
+    }
 
     #[test]
     fn a_code_is_found_by_its_owner_however_it_is_written() {

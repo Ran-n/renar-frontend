@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/29 15:41:01.628369
++ Revised: 	2026/12/29 17:48:43.884927
 -->
 
 # Changelog
@@ -27,6 +27,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A profile shows the best streak alone among its five badges, as it does with the years
 - The streak's card counts towards badges at 3, 7, 14, 30, 60, 100, 200, 365, 730 and 1095 days. They were 7, 30, 100 and every year
 - The reason of a Binge from Gold up says the days it took, as in "21 episodes in 3 days"
+
+### Fixed
+- The screen for an email's code always has the field for a code that was sent since the app was opened. When the system's secret store refused to keep a note of it, the screen offered to send another one instead
 
 ## [0.33.0] - 2026-12-29
 

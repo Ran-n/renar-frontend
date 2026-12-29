@@ -2,7 +2,7 @@
 """
 Authors: Ran# <ran.hash@proton.me>
 Created: 2026/12/28 01:51:30.096047
-Revised: 2026/12/28 04:18:28.163875
+Revised: 2026/12/29 17:48:54.728494
 
 One area of the app under test: the real program with a reader at it, and a proxy of its own before the server. Areas
 share only the server, so several run at once; whatever happens, nothing of an area stays.
@@ -68,15 +68,16 @@ def stage(tools: Tools, area: str) -> Iterator[Stage]:
 
 
 def _tell(reader: Reader, area: str, exc: Exception) -> None:
-    """Add to a failure what was pressed before it, and keep the page as a picture and in words."""
+    """Add to a failure what was pressed before it, and keep the page, as a picture and in words, and the app's log."""
     _log.error("%s failed after: %s", area, " > ".join(reader.steps[-12:]))
     exc.add_note(f"{area}: the last steps were {' > '.join(reader.steps[-12:])}")
     FAILED.mkdir(parents=True, exist_ok=True)
     picture = FAILED / f"{area}.png"
     try:
+        (FAILED / f"{area}-app.txt").write_text(reader.app.said(), encoding="utf-8")
         reader.page.screenshot(path=picture, timeout=5000)
         whole = reader.page.locator("body").aria_snapshot(timeout=5000)
         picture.with_suffix(".txt").write_text(whole, encoding="utf-8")
         exc.add_note(f"the page then: {picture}, and all of it in words beside it")
-    except (AttributeError, PageError) as gone:
+    except (AttributeError, OSError, PageError) as gone:
         _log.warning("no picture of %s: %s", area, gone)

@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/11/09 11:43:55.422000
-+ Revised: 	2026/12/29 02:12:10.645929
++ Revised: 	2026/12/29 10:55:51.901401
 -->
 
 # TODO
@@ -163,16 +163,10 @@ publicación". Still needed, in this order:
    `rust/dist/` beside the APKs; it isn't on the forges.
 5. **Owner:** let renar.app links open the copy installed from Play. Google
    signs that copy with a certificate of its own, and
-   `landing/.well-known/assetlinks.json` names only the upload key's.
-   - In Play Console open Renar, then in the menu **Protected with Play** →
-     **Play Store distribution** → **Go to Play app signing**, or
-     **Protected with Play** → **Play Store protection** → **Manage Play app
-     signing**. Under **App signing key**, not "Upload key certificate", copy
-     the **SHA-256** fingerprint, and each of them if there is more than one
-     key (<https://support.google.com/googleplay/android-developer/answer/9842756>).
-   - Paste it, in quotes, as another line of `sha256_cert_fingerprints` in
-     `landing/.well-known/assetlinks.json`, with a comma after the first. The
-     first stays: the downloaded APKs are signed with it.
+   `landing/.well-known/assetlinks.json` has to name them too.
+   - Done 2026-12-29: the three SHA-256 of **App signing key** (Google's present one, its post-quantum one and the one before;
+     **Protected with Play** → app signing → "Copy all the certificate fingerprints") are in
+     `landing/.well-known/assetlinks.json` beside the downloaded APKs'.
    - Publish the website again (`docs/development.md`, "Publish the website").
    - Install or update Renar from Play on a phone:
      `adb shell pm get-app-links app.renar` says `verified` for renar.app.

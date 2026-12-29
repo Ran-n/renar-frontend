@@ -1,7 +1,7 @@
 <!--
 + Authors: 	Ran# <ran.hash@proton.me>
 + Created: 	2026/07/09 08:00:53.945793
-+ Revised: 	2026/12/29 10:32:08.275757
++ Revised: 	2026/12/29 10:55:51.934648
 -->
 
 # Changelog
@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - The website's privacy policy, in both languages, says the same as server 0.36.0's, dated 29 December 2026
+- renar.app names the certificates that Google Play signs Renar with, so links to a title open the copy installed from Play too
 
 ## [0.32.0] - 2026-12-29
 
